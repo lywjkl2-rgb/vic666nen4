@@ -48,7 +48,8 @@ from vic6.endgame.victory_finisher import (
     plan_science_finisher,
     select_victory_strategy,
 )
-from vic6.eval.evaluator import HeuristicPositionEvaluator
+from vic6.eval.evaluator import PositionEvaluator
+from vic6.eval.local_winprob import LocalMLPositionEvaluator
 from vic6.rules.civ_profiles import CivProfile, resolve_civ_profile
 from vic6.rules.formulas import rank_secret_societies
 from vic6.tactics.beam_solver import BeamCombatSolver
@@ -276,12 +277,12 @@ def evaluate_with_live_advisor(
     state: GameState,
     profile: CivProfile | None = None,
     *,
-    evaluator: HeuristicPositionEvaluator | None = None,
+    evaluator: PositionEvaluator | None = None,
     planner: CivFishPlanner | None = None,
 ) -> TurnEvaluation:
-    """Stockfish/KataGo read-only coaching evaluation combining WinProb + top planner PV lines."""
+    """Stockfish/KataGo read-only coaching evaluation combining calibrated WinProb + top PV lines."""
     prof = profile or resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
-    ev = (evaluator or HeuristicPositionEvaluator()).evaluate(state, prof)
+    ev = (evaluator or LocalMLPositionEvaluator()).evaluate(state, prof)
     pl = planner or CivFishPlanner()
     pl.plan_turn(state, prof)
 
@@ -297,6 +298,6 @@ def evaluate_with_live_advisor(
     return ev.model_copy(
         update={
             "decisions": tuple(merged),
-            "model_source": f"{ev.model_source}+civfish_pv_v4",
+            "model_source": f"{ev.model_source}+civfish_pv_v5",
         }
     )

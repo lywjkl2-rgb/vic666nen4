@@ -7,6 +7,14 @@ from vic6.sim.combat_arena import (
     build_scenario,
     run_arena_battle,
 )
+from vic6.sim.deity_benchmark import (
+    RANDOM_FULL_DLC_POOL,
+    DeityBenchmarkReport,
+    DeityCampaignOutcome,
+    LabeledTurnSample,
+    benchmark_deity_suite,
+    run_deity_campaign,
+)
 from vic6.sim.endgame_sim import (
     EndgameBenchmarkReport,
     EndgameTrialOutcome,
@@ -31,8 +39,11 @@ from vic6.sim.fake_tuner_server import (
 from vic6.sim.macro_sim import MacroMilestoneSnapshot, MacroSimResult, simulate_macro_curve
 
 __all__ = [
+    "RANDOM_FULL_DLC_POOL",
     "ArenaBattleOutcome",
     "ArenaBenchmarkReport",
+    "DeityBenchmarkReport",
+    "DeityCampaignOutcome",
     "EndgameBenchmarkReport",
     "EndgameTrialOutcome",
     "FakeCity",
@@ -44,14 +55,17 @@ __all__ = [
     "FakePlayer",
     "FakePlot",
     "FakeUnit",
+    "LabeledTurnSample",
     "MacroMilestoneSnapshot",
     "MacroSimResult",
     "MutableFakeGameSession",
     "benchmark_combat_arena",
+    "benchmark_deity_suite",
     "benchmark_endgame_finisher",
     "build_scenario",
     "load_snapshot_lua_source",
     "run_arena_battle",
+    "run_deity_campaign",
     "run_endgame_trial",
     "simulate_macro_curve",
 ]

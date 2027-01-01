@@ -438,7 +438,7 @@ def test_live_advisor_pv_and_endgame_benchmark_exit_gate() -> None:
         tiles=tiles,
     )
     ev = evaluate_with_live_advisor(state)
-    assert "civfish_pv_v4" in ev.model_source
+    assert "civfish_pv_" in ev.model_source
     assert len(ev.decisions) >= 2
     rendered = ev.format_korean_summary()
     assert "핵심 추천 수 / PV" in rendered

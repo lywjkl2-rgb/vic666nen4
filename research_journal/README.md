@@ -17,7 +17,7 @@
 | **Phase 2** | 1UPT 전투 물리·빔 서치 전술 솔버·개척지 최적화·초반 생존 FSM | 완료 | `e974389` | [phase2_tactics_and_survival.md](./phase2_tactics_and_survival.md) |
 | **Phase 3** | 수학적 거시 경제 엔진 (구획 클러스터·40% 할인·60% 유레카·ROI·정책/교역) | 완료 | `88e7f0b` | [phase3_mathematical_economy.md](./phase3_mathematical_economy.md) |
 | **Phase 4** | 종반 과학 피니셔·적응형 타이밍 전쟁·라이벌 방해/스파이·Live Advisor 고도화 | 완료 | `9e71f4e` | [phase4_endgame_and_counterplay.md](./phase4_endgame_and_counterplay.md) |
-| **Phase 5** | 대규모 신 난이도 무작위 문명 검증·오토시 자동 회귀·로컬 경량 WinProb 모델 학습 | 예정 | — | *(진행 시 기록)* |
+| **Phase 5** | 대규모 신 난이도 무작위 문명 검증·오토시 자동 회귀·로컬 경량 WinProb 모델 학습 | 완료 | *(최신)* | [phase5_validation_and_local_ml.md](./phase5_validation_and_local_ml.md) |
 
 ---
 

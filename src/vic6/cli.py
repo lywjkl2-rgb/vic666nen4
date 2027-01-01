@@ -16,10 +16,18 @@ from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
 from vic6.domain.state import SecretSocietyType, TileVisibility
 from vic6.engine.civfish_planner import CivFishPlanner, evaluate_with_live_advisor
 from vic6.engine.mvp_runner import TurnRunner
-from vic6.eval.evaluator import HeuristicPositionEvaluator
+from vic6.eval.autopsy_regression import export_regression_fixtures_from_trace
+from vic6.eval.local_winprob import (
+    DEFAULT_MODEL_PATH,
+    LocalMLPositionEvaluator,
+    TrainingSample,
+    samples_from_telemetry_records,
+    train_local_winprob_model,
+)
 from vic6.eval.telemetry import TurnTelemetryLogger, detect_blunder_turns, load_telemetry_jsonl
 from vic6.rules.civ_profiles import resolve_civ_profile
 from vic6.sim.combat_arena import benchmark_combat_arena
+from vic6.sim.deity_benchmark import benchmark_deity_suite, run_deity_campaign
 from vic6.sim.endgame_sim import benchmark_endgame_finisher
 from vic6.sim.fake_civ6_lua import (
     FakeCity,
@@ -63,6 +71,16 @@ def doctor(port: int) -> None:
         f"Lua 5.1 FoW Check  : PASS (turn={state.turn}, revealed_tiles={len(state.tiles)}, "
         "hidden_leaks=0)"
     )
+    ml_eval = LocalMLPositionEvaluator()
+    if ml_eval.model is not None and ml_eval.model.metrics is not None:
+        m = ml_eval.model.metrics
+        click.echo(
+            f"Local WinProb ML   : READY ({ml_eval.model.model_version}, "
+            f"Brier={m.val_brier_score:.4f}, Acc={m.val_accuracy * 100:.1f}%, "
+            f"{m.avg_inference_ms:.3f}ms/call)"
+        )
+    else:
+        click.echo("Local WinProb ML   : HEURISTIC FALLBACK (`vic6 train-winprob`로 학습 가능)")
 
     cfg = inspect_tuner_config(port=port, check_port=True)
     click.echo(f"AppOptions.txt     : {cfg.path if cfg.exists else 'NOT FOUND on this machine'}")
@@ -142,7 +160,7 @@ def live_check(port: int) -> None:
 def advise(port: int, watch: bool, interval: float) -> None:
     """Stockfish / KataGo read-only live advisor on your running Civ 6 game (zero mutations)."""
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
-    evaluator = HeuristicPositionEvaluator()
+    evaluator = LocalMLPositionEvaluator()
     planner = CivFishPlanner()
     try:
         bridge.connect()
@@ -171,7 +189,7 @@ def advise(port: int, watch: bool, interval: float) -> None:
 @click.option("--max-turns", default=20, show_default=True, help="Maximum turns to play autonomously")
 @click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
 def play(port: int, max_turns: int, log_dir: Path) -> None:
-    """Play turns autonomously on a loaded Civ 6 match (CivFish Phase 4 engine) and log JSONL telemetry."""
+    """Play turns autonomously on a loaded Civ 6 match (CivFish v1.0 Full Engine) and log JSONL telemetry."""
     run_id = datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S")
     log_path = log_dir / run_id / "turn_trace.jsonl"
     logger = TurnTelemetryLogger(log_path, run_id=run_id)
@@ -179,12 +197,13 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
     runner = TurnRunner(
         bridge,
         planner=CivFishPlanner(),
+        evaluator=LocalMLPositionEvaluator(),
         telemetry=logger,
         dry_run=False,
     )
     try:
         bridge.connect()
-        click.echo(f"[vic6 play] 시작 (CivFish Phase 4 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
+        click.echo(f"[vic6 play] 시작 (CivFish v1.0 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
         summaries = runner.run_turns(max_turns=max_turns)
         for s in summaries:
             click.echo(
@@ -258,6 +277,91 @@ def bench_endgame(trials: int) -> None:
         f"  => Phase 4 우위 : 평균 {rep.avg_turns_saved:+.1f}턴 단축, "
         f"승률 {(rep.phase4_win_rate - rep.naive_win_rate) * 100:+.1f}%p"
     )
+
+
+@main.command("bench-deity")
+@click.option("--seeds", default=50, show_default=True, help="Number of unseen random Civ/Leader seeds")
+@click.option("--base-seed", default=5000, show_default=True, help="Starting RNG seed")
+def bench_deity(seeds: int, base_seed: int) -> None:
+    """Run full-game T1-T260 Random Civ/Leader Deity benchmark (Secret Societies + Monopolies ON)."""
+    rep = benchmark_deity_suite(num_seeds=seeds, base_seed=base_seed)
+    click.echo(
+        f"=== [신(Deity) 난이도 100% 무작위 문명·지도자 종합 벤치마크 | "
+        f"N={rep.num_seeds}판 ({rep.unique_leaders_tested}종 지도자)] ==="
+    )
+    click.echo(
+        f"  CivFish v1.0   : 승률 {rep.civfish_win_rate * 100:5.1f}% | "
+        f"평균 승리 턴 T{rep.civfish_avg_win_turn:.1f} | 승리 분포 {rep.victory_breakdown}"
+    )
+    click.echo(f"  Naive Baseline : 승률 {rep.naive_win_rate * 100:5.1f}%")
+    click.echo(
+        f"  => 최종 우위   : 승률 {rep.win_rate_gain * 100:+.1f}%p | "
+        f"패인 분석 {rep.loss_breakdown or '없음'}"
+    )
+
+
+@main.command("train-winprob")
+@click.option("--campaigns", default=140, show_default=True, help="Paired synthetic campaigns for training")
+@click.option("--out", "out_path", type=click.Path(path_type=Path), default=DEFAULT_MODEL_PATH, show_default=True)
+@click.option("--trace-won", multiple=True, type=click.Path(exists=True, path_type=Path), help="Optional won live JSONL traces")
+@click.option("--trace-lost", multiple=True, type=click.Path(exists=True, path_type=Path), help="Optional lost live JSONL traces")
+def train_winprob(
+    campaigns: int,
+    out_path: Path,
+    trace_won: tuple[Path, ...],
+    trace_lost: tuple[Path, ...],
+) -> None:
+    """Train 100% local L2-Logistic + Boosted-Stumps WinProb Value Model (zero cloud API)."""
+    samples: list[TrainingSample] = []
+    # Mix both CivFish & Naive runs so the model sees rich winning AND losing states!
+    for i in range(campaigns):
+        seed_id = 10000 + i
+        for opt in (True, False):
+            camp = run_deity_campaign(seed=seed_id, optimized=opt)
+            for s in camp.samples:
+                samples.append(
+                    TrainingSample(
+                        seed=seed_id * 2 + (1 if opt else 0),
+                        features=s.features,
+                        label=1.0 if s.won else 0.0,
+                    )
+                )
+
+    next_seed = 900000
+    for p in trace_won:
+        samples.extend(samples_from_telemetry_records(load_telemetry_jsonl(p), won=True, seed=next_seed))
+        next_seed += 1
+    for p in trace_lost:
+        samples.extend(samples_from_telemetry_records(load_telemetry_jsonl(p), won=False, seed=next_seed))
+        next_seed += 1
+
+    model = train_local_winprob_model(samples)
+    saved = model.save_json(out_path)
+    m = model.metrics
+    assert m is not None
+    click.echo(f"로컬 WinProb 모델 저장 완료: {saved}")
+    click.echo(
+        f"  학습/검증 샘플 : {m.train_samples} / {m.val_samples} (시드 엄격 분리)"
+    )
+    click.echo(
+        f"  Held-out 지표  : Accuracy={m.val_accuracy * 100:.1f}% | Brier={m.val_brier_score:.4f} "
+        f"| LogLoss={m.val_log_loss:.4f} | ECE={m.val_ece:.4f} | 추론속도={m.avg_inference_ms:.3f}ms/턴"
+    )
+
+
+@main.command("export-regression")
+@click.argument("trace_path", type=click.Path(exists=True, path_type=Path))
+@click.option("--out", "out_dir", type=click.Path(path_type=Path), default=Path("fixtures/regressions"), show_default=True)
+@click.option("--drop", default=0.10, show_default=True, help="Win-probability drop threshold")
+def export_regression(trace_path: Path, out_dir: Path, drop: float) -> None:
+    """Export blunder turns from a recorded `turn_trace.jsonl` into JSON regression fixtures."""
+    written = export_regression_fixtures_from_trace(trace_path, out_dir, drop_threshold=drop)
+    if not written:
+        click.echo(f"승률 -{drop * 100:.0f}%p 이상 블런더 없음 — 추출된 회귀 픽스처 0건.")
+        return
+    click.echo(f"회귀 테스트 픽스처 {len(written)}건 생성 완료:")
+    for path in written:
+        click.echo(f"  - {path}")
 
 
 @main.command()
