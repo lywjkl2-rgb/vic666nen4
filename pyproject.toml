@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vic6"
+version = "0.1.0"
+description = "100% local Stockfish-grade Civilization VI (Gathering Storm Full DLC) Deity AI engine"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10.0",
+    "click>=8.1.0",
+]
+
+[project.optional-dependencies]
+lua = [
+    "lupa>=2.4",
+]
+opt = [
+    "numpy>=2.0.0",
+    "ortools>=9.10.0",
+]
+ml = [
+    "lightgbm>=4.5.0",
+    "onnxruntime>=1.19.0",
+]
+dev = [
+    "lupa>=2.4",
+    "pytest>=8.3.0",
+    "ruff>=0.10.0",
+    "mypy>=1.14.0",
+]
+
+[project.scripts]
+vic6 = "vic6.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vic6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["vic6"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["lupa", "lupa.*"]
+ignore_missing_imports = true
