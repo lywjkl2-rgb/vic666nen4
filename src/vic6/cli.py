@@ -15,9 +15,11 @@ from vic6.bridge.tuner_client import DEFAULT_PORT, FireTunerClient, FireTunerErr
 from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
 from vic6.domain.state import SecretSocietyType, TileVisibility
 from vic6.engine.mvp_runner import TurnRunner
+from vic6.engine.tactical_planner import TacticalSurvivalPlanner
 from vic6.eval.evaluator import HeuristicPositionEvaluator
 from vic6.eval.telemetry import TurnTelemetryLogger, detect_blunder_turns, load_telemetry_jsonl
 from vic6.rules.civ_profiles import resolve_civ_profile
+from vic6.sim.combat_arena import benchmark_combat_arena
 from vic6.sim.fake_civ6_lua import (
     FakeCity,
     FakeCiv6LuaSource,
@@ -171,10 +173,15 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
     log_path = log_dir / run_id / "turn_trace.jsonl"
     logger = TurnTelemetryLogger(log_path, run_id=run_id)
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
-    runner = TurnRunner(bridge, telemetry=logger, dry_run=False)
+    runner = TurnRunner(
+        bridge,
+        planner=TacticalSurvivalPlanner(),
+        telemetry=logger,
+        dry_run=False,
+    )
     try:
         bridge.connect()
-        click.echo(f"[vic6 play] 시작 (run_id={run_id}, max_turns={max_turns}, log={log_path})")
+        click.echo(f"[vic6 play] 시작 (Phase 2 전술+생존 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
         summaries = runner.run_turns(max_turns=max_turns)
         for s in summaries:
             click.echo(
@@ -187,6 +194,30 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
         raise SystemExit(1) from None
     finally:
         bridge.close()
+
+
+@main.command("bench-combat")
+@click.option(
+    "--scenario",
+    type=click.Choice(["deity_5_warrior_rush", "open_field_skirmish"]),
+    default="deity_5_warrior_rush",
+    show_default=True,
+)
+@click.option("--trials", default=20, show_default=True, help="Number of seeded battles")
+def bench_combat(scenario: str, trials: int) -> None:
+    """Run offline 1UPT Hex Combat Arena benchmark: BeamCombatSolver vs Greedy AI."""
+    rep = benchmark_combat_arena(scenario=scenario, num_trials=trials)
+    click.echo(f"=== [1UPT 전술 아레나 벤치마크 | {rep.scenario} | N={rep.num_trials}판] ===")
+    click.echo(
+        f"  BeamCombatSolver : 승률 {rep.beam_win_rate * 100:5.1f}% | "
+        f"생존율 {rep.beam_survival_rate * 100:5.1f}% | 교환비(K/L) {rep.beam_exchange_ratio:.2f}x"
+    )
+    click.echo(
+        f"  Greedy Baseline  : 승률 {rep.greedy_win_rate * 100:5.1f}% | "
+        f"생존율 {rep.greedy_survival_rate * 100:5.1f}% | 교환비(K/L) {rep.greedy_exchange_ratio:.2f}x"
+    )
+    delta_sr = (rep.beam_survival_rate - rep.greedy_survival_rate) * 100.0
+    click.echo(f"  => 빔 서치 우위  : 생존율 {delta_sr:+.1f}%p, 교환비 {rep.beam_exchange_ratio / max(0.01, rep.greedy_exchange_ratio):.2f}배")
 
 
 @main.command()
