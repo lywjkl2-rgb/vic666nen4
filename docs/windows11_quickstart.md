@@ -7,6 +7,9 @@
 ## 1. 최초 1회 설치 (PowerShell)
 
 ```powershell
+# 0) uv가 아직 설치되어 있지 않은 경우 1회 설치 (설치 후 PowerShell 창을 닫고 다시 열기!)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+
 # 1) 리포지토리 클론 및 진입
 git clone https://github.com/lywjkl2-rgb/vic666nen4.git
 cd vic666nen4
