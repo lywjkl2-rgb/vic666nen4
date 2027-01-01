@@ -242,7 +242,7 @@ class FireTunerClient:
                 self.connect()
 
             state_idx = self._resolve_state_index(state_name)
-            wrapped = f"{lua_code}\nprint({sentinel!r})"
+            wrapped = f"(function()\n{lua_code}\nend)()\nprint({sentinel!r})"
             cmd = f"CMD:{state_idx}:{wrapped}"
 
             self._send_raw(TAG_COMMAND, cmd)

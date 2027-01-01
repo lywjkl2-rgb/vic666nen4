@@ -1,4 +1,4 @@
-"""Offline simulators, Lua 5.1 Fake Civ 6 harness, Fake FireTuner TCP server, and Combat Arena."""
+"""Offline simulators: Lua 5.1 harness, FireTuner TCP server, Combat Arena, and Macro Economy Sim."""
 
 from vic6.sim.combat_arena import (
     ArenaBattleOutcome,
@@ -22,6 +22,7 @@ from vic6.sim.fake_tuner_server import (
     FakeNotification,
     MutableFakeGameSession,
 )
+from vic6.sim.macro_sim import MacroMilestoneSnapshot, MacroSimResult, simulate_macro_curve
 
 __all__ = [
     "ArenaBattleOutcome",
@@ -35,9 +36,12 @@ __all__ = [
     "FakePlayer",
     "FakePlot",
     "FakeUnit",
+    "MacroMilestoneSnapshot",
+    "MacroSimResult",
     "MutableFakeGameSession",
     "benchmark_combat_arena",
     "build_scenario",
     "load_snapshot_lua_source",
     "run_arena_battle",
+    "simulate_macro_curve",
 ]

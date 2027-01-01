@@ -140,6 +140,12 @@ def compile_action_lua(action: Action) -> str:
         imp_q = _lua_str(action.improvement_type)
         return (
             _unit_preamble(action.unit_id)
+            + "if UnitManager.CanStartOperation ~= nil and UnitOperationTypes.REPAIR ~= nil "
+            + "and UnitManager.CanStartOperation(unit, UnitOperationTypes.REPAIR, nil) then\n"
+            + "  UnitManager.RequestOperation(unit, UnitOperationTypes.REPAIR)\n"
+            + f"  print('__VIC6_ACT__|OK|repair:{action.unit_id}:{action.improvement_type}')\n"
+            + "  return\n"
+            + "end\n"
             + f"local row = GameInfo.Improvements[{imp_q}]\n"
             + "if row == nil then print('__VIC6_ACT__|ERR|Unknown improvement') return end\n"
             + "local params = {}\n"

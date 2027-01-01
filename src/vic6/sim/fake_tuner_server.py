@@ -125,9 +125,10 @@ class MutableFakeGameSession:
 
         civic_names = [
             "CIVIC_CODE_OF_LAWS",
-            "CIVIC_CRAFTMANSHIP",
+            "CIVIC_CRAFTSMANSHIP",
             "CIVIC_FOREIGN_TRADE",
             "CIVIC_EARLY_EMPIRE",
+            "CIVIC_STATE_WORKFORCE",
             "CIVIC_POLITICAL_PHILOSOPHY",
             "CIVIC_FEUDALISM",
         ]
@@ -142,6 +143,7 @@ class MutableFakeGameSession:
                 (0, "DistrictType", "DISTRICT_CAMPUS", 54),
                 (1, "DistrictType", "DISTRICT_COMMERCIAL_HUB", 54),
                 (2, "DistrictType", "DISTRICT_INDUSTRIAL_ZONE", 54),
+                (3, "DistrictType", "DISTRICT_GOVERNMENT", 30),
             ]
         )
         gi.Units = make_named_table(
@@ -152,12 +154,16 @@ class MutableFakeGameSession:
                 (3, "UnitType", "UNIT_SETTLER", 80),
                 (4, "UnitType", "UNIT_ARCHER", 60),
                 (5, "UnitType", "UNIT_AZTEC_EAGLE_WARRIOR", 65),
+                (6, "UnitType", "UNIT_BUILDER", 50),
+                (7, "UnitType", "UNIT_TRADER", 40),
             ]
         )
         gi.Buildings = make_named_table(
             [
                 (0, "BuildingType", "BUILDING_MONUMENT", 60),
                 (1, "BuildingType", "BUILDING_GRANARY", 65),
+                (2, "BuildingType", "BUILDING_LIBRARY", 90),
+                (3, "BuildingType", "BUILDING_MARKET", 120),
             ]
         )
         gi.Improvements = make_named_table(
@@ -166,6 +172,12 @@ class MutableFakeGameSession:
                 (1, "ImprovementType", "IMPROVEMENT_MINE", 0),
                 (2, "ImprovementType", "IMPROVEMENT_INDUSTRY", 0),
                 (3, "ImprovementType", "IMPROVEMENT_CORPORATION", 0),
+                (4, "ImprovementType", "IMPROVEMENT_PLANTATION", 0),
+                (5, "ImprovementType", "IMPROVEMENT_QUARRY", 0),
+                (6, "ImprovementType", "IMPROVEMENT_PASTURE", 0),
+                (7, "ImprovementType", "IMPROVEMENT_CAMP", 0),
+                (8, "ImprovementType", "IMPROVEMENT_LUMBER_MILL", 0),
+                (9, "ImprovementType", "IMPROVEMENT_FISHING_BOATS", 0),
             ]
         )
         gi.Governors = make_named_table(

@@ -14,8 +14,8 @@ from vic6.bridge.live_bridge import LiveFireTunerBridge
 from vic6.bridge.tuner_client import DEFAULT_PORT, FireTunerClient, FireTunerError
 from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
 from vic6.domain.state import SecretSocietyType, TileVisibility
+from vic6.engine.civfish_planner import CivFishPlanner
 from vic6.engine.mvp_runner import TurnRunner
-from vic6.engine.tactical_planner import TacticalSurvivalPlanner
 from vic6.eval.evaluator import HeuristicPositionEvaluator
 from vic6.eval.telemetry import TurnTelemetryLogger, detect_blunder_turns, load_telemetry_jsonl
 from vic6.rules.civ_profiles import resolve_civ_profile
@@ -29,6 +29,7 @@ from vic6.sim.fake_civ6_lua import (
     FakePlot,
     FakeUnit,
 )
+from vic6.sim.macro_sim import simulate_macro_curve
 
 
 @click.group()
@@ -168,20 +169,20 @@ def advise(port: int, watch: bool, interval: float) -> None:
 @click.option("--max-turns", default=20, show_default=True, help="Maximum turns to play autonomously")
 @click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
 def play(port: int, max_turns: int, log_dir: Path) -> None:
-    """Play turns autonomously on a loaded Civ 6 match (Phase 1 MVP) and log JSONL telemetry."""
+    """Play turns autonomously on a loaded Civ 6 match (CivFish Phase 3 engine) and log JSONL telemetry."""
     run_id = datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S")
     log_path = log_dir / run_id / "turn_trace.jsonl"
     logger = TurnTelemetryLogger(log_path, run_id=run_id)
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
     runner = TurnRunner(
         bridge,
-        planner=TacticalSurvivalPlanner(),
+        planner=CivFishPlanner(),
         telemetry=logger,
         dry_run=False,
     )
     try:
         bridge.connect()
-        click.echo(f"[vic6 play] 시작 (Phase 2 전술+생존 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
+        click.echo(f"[vic6 play] 시작 (CivFish Phase 3 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
         summaries = runner.run_turns(max_turns=max_turns)
         for s in summaries:
             click.echo(
@@ -218,6 +219,23 @@ def bench_combat(scenario: str, trials: int) -> None:
     )
     delta_sr = (rep.beam_survival_rate - rep.greedy_survival_rate) * 100.0
     click.echo(f"  => 빔 서치 우위  : 생존율 {delta_sr:+.1f}%p, 교환비 {rep.beam_exchange_ratio / max(0.01, rep.greedy_exchange_ratio):.2f}배")
+
+
+@main.command("bench-economy")
+@click.option("--civ", "civ_type", default="CIVILIZATION_GERMANY", show_default=True)
+@click.option("--leader", "leader_type", default="LEADER_BARBAROSSA", show_default=True)
+def bench_economy(civ_type: str, leader_type: str) -> None:
+    """Run offline T1-T150 Macro Economy Snowball benchmark: Phase 3 vs Naive Baseline."""
+    opt = simulate_macro_curve(civ_type=civ_type, leader_type=leader_type, optimized=True)
+    base = simulate_macro_curve(civ_type=civ_type, leader_type=leader_type, optimized=False)
+    click.echo(f"=== [T1~T150 거시 경제 스노우볼 벤치마크 | {leader_type} ({civ_type})] ===")
+    for label, res in (("CivFish Phase 3", opt), ("Naive Baseline ", base)):
+        click.echo(
+            f"  {label} | T50: {res.t50.cities:2d}도시 / 과학 {res.t50.science_per_turn:5.1f} "
+            f"| T100: {res.t100.cities:2d}도시 / 과학 {res.t100.science_per_turn:5.1f} "
+            f"| T130: {res.t130.cities:2d}도시 / 과학 {res.t130.science_per_turn:5.1f} "
+            f"| 예상 과학승리: T{res.projected_science_victory_turn}"
+        )
 
 
 @main.command()
