@@ -39,8 +39,32 @@ uv run mypy src
 
 # CLI 상태 확인 및 샘플 문명/평가 데모
 uv run vic6 doctor
-uv run vic6 inspect-civ LEADER_HAMMURABI
+uv run vic6 inspect-civ LEADER_HAMMURABI --civ CIVILIZATION_BABYLON_STK
 uv run vic6 demo-eval
+```
+
+## Windows 11 Steam 실게임 연결 (Phase 1)
+
+> ⚠️ 반드시 **Windows 11 네이티브 PowerShell / 터미널**에서 실행하세요 (WSL2에서는 FireTuner TCP 브리지가 불안정합니다).
+
+```powershell
+# 1. AppOptions.txt 자동 탐색 및 EnableTuner 1 적용 (원본 백업 자동 생성)
+uv run vic6 setup-win11 --apply
+
+# 2. 문명 6(Steam) 완전 재시작 후 인게임 옵션 -> 게임에서 '자동 턴 종료' OFF
+#    (비밀 결사 + 독점 기업 ON, 신 난이도 싱글플레이 게임 진입 — FireTuner.exe는 닫아두기)
+
+# 3. FireTuner TCP 4318 핸드셰이크 + FoW 스냅샷 + 블로커 진단
+uv run vic6 live-check
+
+# 4-A. Stockfish형 실시간 코치 (읽기 전용, 게임 조작 없음)
+uv run vic6 advise --watch
+
+# 4-B. Phase 1 완주 MVP 자율 플레이 + turn_trace.jsonl 기록
+uv run vic6 play --max-turns 20
+
+# 5. 기록된 게임 복기 및 블런더 턴 탐지
+uv run vic6 autopsy runs/<run_id>/turn_trace.jsonl
 ```
 
 ---

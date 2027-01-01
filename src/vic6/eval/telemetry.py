@@ -1,0 +1,182 @@
+"""Structured JSONL Turn Telemetry Logger & Stockfish Blunder Detector.
+
+Every turn played or analyzed writes a self-contained `TurnTelemetryRecord` containing:
+- Compact numeric feature vector (directly usable for Phase 5 Local LightGBM/ONNX WinProb training)
+- Full `TurnEvaluation` (win_probability, tempo_score, alerts, PV decisions)
+- Executed actions, resolved blockers, and turn latency in milliseconds
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from vic6.domain.actions import ActionResult
+from vic6.domain.state import GameState
+from vic6.domain.trace import AlertSeverity, TurnEvaluation
+
+
+class TurnTelemetryRecord(BaseModel):
+    """One turn's complete structured trace record persisted to `turn_trace.jsonl`."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: str
+    timestamp_utc: str
+    turn: int
+    civ_type: str
+    leader_type: str
+    secret_societies_on: bool
+    monopolies_on: bool
+    features: dict[str, float]
+    win_probability: float
+    tempo_score: float
+    estimated_victory_turn: int | None
+    primary_victory_plan: str
+    phase: str
+    critical_alerts: tuple[str, ...] = ()
+    high_alerts: tuple[str, ...] = ()
+    actions_ok: int = 0
+    actions_failed: int = 0
+    blockers_resolved: tuple[str, ...] = ()
+    turn_duration_ms: float = 0.0
+
+
+class BlunderEvent(BaseModel):
+    """Detected win-probability drop turn (Stockfish / KataGo post-game autopsy)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    turn: int
+    prev_win_prob: float
+    curr_win_prob: float
+    win_prob_delta: float
+    critical_alerts: tuple[str, ...] = Field(default_factory=tuple)
+    summary: str
+
+
+def extract_ml_features(state: GameState, evaluation: TurnEvaluation) -> dict[str, float]:
+    """Extract fixed-schema numeric features for local WinProb Value Net & autopsy."""
+    max_hostile_mil = max(
+        (r.military_strength for r in state.met_major_rivals if not r.is_friend and not r.is_ally),
+        default=0,
+    )
+    industries = sum(1 for lx in state.empire.monopolies.luxuries.values() if lx.has_industry)
+    corps = sum(1 for lx in state.empire.monopolies.luxuries.values() if lx.has_corporation)
+    monopolies = sum(1 for lx in state.empire.monopolies.luxuries.values() if lx.is_monopoly)
+    crit_cnt = sum(1 for a in evaluation.alerts if a.severity == AlertSeverity.CRITICAL)
+    high_cnt = sum(1 for a in evaluation.alerts if a.severity == AlertSeverity.HIGH)
+
+    return {
+        "turn": float(state.turn),
+        "my_cities": float(len(state.my_cities)),
+        "my_units": float(len(state.my_units)),
+        "visible_enemies": float(len(state.visible_enemy_units)),
+        "science_pt": float(state.empire.science_per_turn),
+        "culture_pt": float(state.empire.culture_per_turn),
+        "faith_pt": float(state.empire.faith_per_turn),
+        "gold": float(state.empire.treasury_gold),
+        "gpt": float(state.empire.gold_per_turn),
+        "my_military": float(state.my_military_strength),
+        "max_hostile_military": float(max_hostile_mil),
+        "trade_routes_used": float(state.empire.trade_routes_used),
+        "trade_routes_cap": float(state.empire.trade_routes_cap),
+        "secret_society_joined": 1.0 if state.empire.secret_societies.joined is not None else 0.0,
+        "secret_society_level": float(state.empire.secret_societies.promotion_level),
+        "industries": float(industries),
+        "corporations": float(corps),
+        "monopolies": float(monopolies),
+        "monopoly_tourism_pct": float(state.empire.monopolies.total_monopoly_tourism_pct),
+        "alerts_critical": float(crit_cnt),
+        "alerts_high": float(high_cnt),
+        "tempo_score": float(evaluation.tempo_score),
+    }
+
+
+class TurnTelemetryLogger:
+    """Append-only JSONL turn trace writer."""
+
+    def __init__(self, log_path: Path, run_id: str) -> None:
+        self.log_path = log_path
+        self.run_id = run_id
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def record_turn(
+        self,
+        *,
+        state: GameState,
+        evaluation: TurnEvaluation,
+        action_results: list[ActionResult],
+        blockers_resolved: list[str],
+        turn_duration_ms: float,
+    ) -> TurnTelemetryRecord:
+        rec = TurnTelemetryRecord(
+            run_id=self.run_id,
+            timestamp_utc=datetime.now(UTC).isoformat(),
+            turn=state.turn,
+            civ_type=state.empire.civ_type,
+            leader_type=state.empire.leader_type,
+            secret_societies_on=state.modes.secret_societies,
+            monopolies_on=state.modes.monopolies_and_corporations,
+            features=extract_ml_features(state, evaluation),
+            win_probability=evaluation.win_probability,
+            tempo_score=evaluation.tempo_score,
+            estimated_victory_turn=evaluation.estimated_victory_turn,
+            primary_victory_plan=evaluation.primary_victory_plan.value,
+            phase=evaluation.phase.value,
+            critical_alerts=tuple(
+                a.code for a in evaluation.alerts if a.severity == AlertSeverity.CRITICAL
+            ),
+            high_alerts=tuple(
+                a.code for a in evaluation.alerts if a.severity == AlertSeverity.HIGH
+            ),
+            actions_ok=sum(1 for r in action_results if r.ok),
+            actions_failed=sum(1 for r in action_results if not r.ok),
+            blockers_resolved=tuple(blockers_resolved),
+            turn_duration_ms=round(turn_duration_ms, 2),
+        )
+        with self.log_path.open("a", encoding="utf-8") as fh:
+            fh.write(rec.model_dump_json() + "\n")
+        return rec
+
+
+def load_telemetry_jsonl(path: Path) -> list[TurnTelemetryRecord]:
+    """Read all `TurnTelemetryRecord` entries from a JSONL file."""
+    records: list[TurnTelemetryRecord] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        records.append(TurnTelemetryRecord.model_validate(json.loads(s)))
+    return records
+
+
+def detect_blunder_turns(
+    records: list[TurnTelemetryRecord],
+    *,
+    drop_threshold: float = 0.10,
+) -> list[BlunderEvent]:
+    """Identify turns where estimated Win Probability dropped by >= `drop_threshold`."""
+    blunders: list[BlunderEvent] = []
+    for prev, curr in itertools.pairwise(records):
+        delta = curr.win_probability - prev.win_probability
+        if delta <= -drop_threshold:
+            blunders.append(
+                BlunderEvent(
+                    turn=curr.turn,
+                    prev_win_prob=prev.win_probability,
+                    curr_win_prob=curr.win_probability,
+                    win_prob_delta=round(delta, 4),
+                    critical_alerts=curr.critical_alerts,
+                    summary=(
+                        f"Turn {curr.turn}: 승률 {prev.win_probability * 100:.1f}% -> "
+                        f"{curr.win_probability * 100:.1f}% ({delta * 100:+.1f}%p 급락)"
+                    ),
+                )
+            )
+    blunders.sort(key=lambda b: b.win_prob_delta)
+    return blunders

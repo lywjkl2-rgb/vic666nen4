@@ -3,12 +3,20 @@
 from __future__ import annotations
 
 import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 import click
 
 from vic6 import __version__
+from vic6.bridge.live_bridge import LiveFireTunerBridge
+from vic6.bridge.tuner_client import DEFAULT_PORT, FireTunerClient, FireTunerError
+from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
 from vic6.domain.state import SecretSocietyType, TileVisibility
+from vic6.engine.mvp_runner import TurnRunner
 from vic6.eval.evaluator import HeuristicPositionEvaluator
+from vic6.eval.telemetry import TurnTelemetryLogger, detect_blunder_turns, load_telemetry_jsonl
 from vic6.rules.civ_profiles import resolve_civ_profile
 from vic6.sim.fake_civ6_lua import (
     FakeCity,
@@ -28,8 +36,9 @@ def main() -> None:
 
 
 @main.command()
-def doctor() -> None:
-    """Verify local runtime, Lua 5.1 sandbox, and Fog-of-War self-check."""
+@click.option("--port", default=DEFAULT_PORT, show_default=True, help="FireTuner TCP port")
+def doctor(port: int) -> None:
+    """Verify local runtime, Lua 5.1 sandbox, FoW self-check, and Windows 11 Civ 6 config."""
     click.echo(f"vic6 version       : {__version__}")
     click.echo(f"Python             : {sys.version.split()[0]}")
     click.echo("Default DLC Modes  : Secret Societies ON + Monopolies & Corporations ON")
@@ -40,7 +49,7 @@ def doctor() -> None:
 
         click.echo(f"Embedded Lua 5.1   : OK (lupa {getattr(lupa, '__version__', 'installed')})")
     except ImportError:
-        click.echo("Embedded Lua 5.1   : MISSING (install with `uv sync --dev`)")
+        click.echo("Embedded Lua 5.1   : MISSING (install with `uv sync --extra dev`)")
         raise SystemExit(1) from None
 
     world = _build_demo_world()
@@ -48,8 +57,165 @@ def doctor() -> None:
     state = source.capture_state()
     click.echo(
         f"Lua 5.1 FoW Check  : PASS (turn={state.turn}, revealed_tiles={len(state.tiles)}, "
-        f"hidden_leaks=0)"
+        "hidden_leaks=0)"
     )
+
+    cfg = inspect_tuner_config(port=port, check_port=True)
+    click.echo(f"AppOptions.txt     : {cfg.path if cfg.exists else 'NOT FOUND on this machine'}")
+    if cfg.exists:
+        click.echo(f"EnableTuner        : {cfg.enable_tuner} ({'ON' if cfg.is_enabled else 'OFF'})")
+    if cfg.is_wsl:
+        click.echo("WARNING            : WSL 감지됨 — Windows 11 네이티브 PowerShell에서 실행하세요!")
+    click.echo(f"FireTuner :{port:<4d}    : {'LISTENING' if cfg.port_open else 'CLOSED (게임 미실행/메인메뉴)'}")
+
+
+@main.command("setup-win11")
+@click.option("--apply", "apply_changes", is_flag=True, help="Back up AppOptions.txt and set EnableTuner 1")
+@click.option("--path", "custom_path", type=click.Path(path_type=Path), default=None, help="Explicit AppOptions.txt path")
+def setup_win11(apply_changes: bool, custom_path: Path | None) -> None:
+    """Inspect or enable Civ 6 FireTuner (`EnableTuner 1`) on Windows 11 Steam."""
+    env = {"VIC6_APPOPTIONS": str(custom_path)} if custom_path is not None else None
+    cfg = inspect_tuner_config(env=env, check_port=True)
+
+    if cfg.is_wsl:
+        click.echo("[경고] WSL 환경에서는 FireTuner TCP 브리지가 불안정합니다. Windows 11 PowerShell에서 실행하세요.")
+
+    if not cfg.exists or cfg.path is None:
+        click.echo("AppOptions.txt를 찾지 못했습니다. 확인한 경로:")
+        for p in cfg.checked_paths:
+            click.echo(f"  - {p}")
+        click.echo("팁: 문명 6를 한 번 실행한 뒤 다시 시도하거나 `--path`로 직접 지정하세요.")
+        raise SystemExit(1)
+
+    click.echo(f"발견된 설정 파일 : {cfg.path}")
+    click.echo(f"현재 EnableTuner : {cfg.enable_tuner} ({'활성' if cfg.is_enabled else '비활성'})")
+
+    if not apply_changes:
+        if not cfg.is_enabled:
+            click.echo("\n적용하려면 `vic6 setup-win11 --apply`를 실행하세요 (원본 백업 자동 생성).")
+        click.echo("추가 필수 설정 (인게임 옵션 -> 게임): '자동 턴 종료(Auto End Turn)' OFF, FireTuner.exe 닫기.")
+        return
+
+    backup = enable_tuner_in_file(cfg.path, backup=True)
+    click.echo(f"백업 완료        : {backup}")
+    click.echo("적용 완료        : EnableTuner 1 설정됨! 문명 6를 완전히 재시작하고 싱글 게임을 로드하세요.")
+
+
+@main.command("live-check")
+@click.option("--port", default=DEFAULT_PORT, show_default=True, help="FireTuner TCP port")
+def live_check(port: int) -> None:
+    """Connect to a live Civ 6 match on localhost:4318 and verify handshake + FoW snapshot."""
+    client = FireTunerClient(port=port)
+    bridge = LiveFireTunerBridge(client)
+    try:
+        bridge.connect()
+        click.echo(f"App Identity       : {client.app_identity}")
+        click.echo(f"Lua States         : {client.lua_states}")
+        state = bridge.capture_state()
+        probe = bridge.probe_blockers()
+        click.echo(
+            f"Loaded Match       : Turn {state.turn} | {state.empire.leader_type} ({state.empire.civ_type})"
+        )
+        click.echo(
+            f"Active Modes       : SecretSocieties={state.modes.secret_societies}, "
+            f"Monopolies={state.modes.monopolies_and_corporations}"
+        )
+        click.echo(
+            f"FoW Snapshot OK    : tiles={len(state.tiles)}, my_cities={len(state.my_cities)}, "
+            f"my_units={len(state.my_units)}, can_end_turn={probe.can_end_turn}, blockers={len(probe.blockers)}"
+        )
+    except FireTunerError as exc:
+        click.echo(f"[연결 실패] {exc}", err=True)
+        raise SystemExit(1) from None
+    finally:
+        bridge.close()
+
+
+@main.command()
+@click.option("--port", default=DEFAULT_PORT, show_default=True, help="FireTuner TCP port")
+@click.option("--watch", is_flag=True, help="Continuously re-evaluate whenever the turn advances")
+@click.option("--interval", default=2.0, show_default=True, help="Watch poll interval in seconds")
+def advise(port: int, watch: bool, interval: float) -> None:
+    """Stockfish / KataGo read-only live advisor on your running Civ 6 game (zero mutations)."""
+    bridge = LiveFireTunerBridge(FireTunerClient(port=port))
+    evaluator = HeuristicPositionEvaluator()
+    try:
+        bridge.connect()
+        last_turn = -1
+        while True:
+            state = bridge.capture_state()
+            if state.turn != last_turn:
+                ev = evaluator.evaluate(state)
+                click.echo(ev.format_korean_summary())
+                click.echo("")
+                last_turn = state.turn
+            if not watch:
+                break
+            time.sleep(max(0.5, interval))
+    except KeyboardInterrupt:
+        click.echo("\nAdvisor 중지됨.")
+    except FireTunerError as exc:
+        click.echo(f"[연결 실패] {exc}", err=True)
+        raise SystemExit(1) from None
+    finally:
+        bridge.close()
+
+
+@main.command()
+@click.option("--port", default=DEFAULT_PORT, show_default=True, help="FireTuner TCP port")
+@click.option("--max-turns", default=20, show_default=True, help="Maximum turns to play autonomously")
+@click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
+def play(port: int, max_turns: int, log_dir: Path) -> None:
+    """Play turns autonomously on a loaded Civ 6 match (Phase 1 MVP) and log JSONL telemetry."""
+    run_id = datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S")
+    log_path = log_dir / run_id / "turn_trace.jsonl"
+    logger = TurnTelemetryLogger(log_path, run_id=run_id)
+    bridge = LiveFireTunerBridge(FireTunerClient(port=port))
+    runner = TurnRunner(bridge, telemetry=logger, dry_run=False)
+    try:
+        bridge.connect()
+        click.echo(f"[vic6 play] 시작 (run_id={run_id}, max_turns={max_turns}, log={log_path})")
+        summaries = runner.run_turns(max_turns=max_turns)
+        for s in summaries:
+            click.echo(
+                f"  T{s.turn:>3d} | P(Win)={s.evaluation.win_probability * 100:5.1f}% "
+                f"| actions={len(s.action_results)} | blockers={len(s.blockers_resolved)} "
+                f"| end={s.ended_turn} | {s.duration_ms:.0f}ms"
+            )
+    except FireTunerError as exc:
+        click.echo(f"[실행 실패] {exc}", err=True)
+        raise SystemExit(1) from None
+    finally:
+        bridge.close()
+
+
+@main.command()
+@click.argument("trace_path", type=click.Path(exists=True, path_type=Path))
+@click.option("--drop", default=0.10, show_default=True, help="Win-probability drop threshold for blunders")
+def autopsy(trace_path: Path, drop: float) -> None:
+    """Analyze a recorded `turn_trace.jsonl` and report Stockfish-style blunder turns."""
+    records = load_telemetry_jsonl(trace_path)
+    if not records:
+        click.echo("텔레메트리 레코드가 비어 있습니다.")
+        return
+
+    first, last = records[0], records[-1]
+    click.echo(
+        f"=== [CivFish 복기] {first.leader_type} ({first.civ_type}) | "
+        f"T{first.turn} -> T{last.turn} ({len(records)}턴 기록) ==="
+    )
+    click.echo(
+        f"승률 추이: {first.win_probability * 100:.1f}% -> {last.win_probability * 100:.1f}% "
+        f"(최종 템포 {last.tempo_score:+.2f})"
+    )
+    blunders = detect_blunder_turns(records, drop_threshold=drop)
+    if not blunders:
+        click.echo(f"치명적 실수(승률 -{drop * 100:.0f}%p 이상 급락) 없음.")
+        return
+    click.echo(f"\n[탐지된 블런더 턴 ({len(blunders)}건)]")
+    for b in blunders:
+        alerts_txt = ", ".join(b.critical_alerts) if b.critical_alerts else "없음"
+        click.echo(f"  - {b.summary} | 긴급경보: {alerts_txt}")
 
 
 @main.command("inspect-civ")
@@ -93,7 +259,6 @@ def _build_demo_world() -> FakeCiv6World:
         (3, 2): FakePlot(3, 2, TileVisibility.VISIBLE, "TERRAIN_GRASS", resource="RESOURCE_TEA", improvement="IMPROVEMENT_PLANTATION", owner=0),
         (2, 3): FakePlot(2, 3, TileVisibility.VISIBLE, "TERRAIN_GRASS", resource="RESOURCE_TEA", improvement="IMPROVEMENT_PLANTATION", owner=0),
         (4, 2): FakePlot(4, 2, TileVisibility.REVEALED, "TERRAIN_PLAINS"),
-        # Planted hidden tile & hidden barbarian camp (MUST NEVER LEAK!)
         (8, 6): FakePlot(8, 6, TileVisibility.UNREVEALED, "TERRAIN_DESERT", resource="RESOURCE_DIAMONDS"),
     }
     p0 = FakePlayer(
@@ -131,7 +296,6 @@ def _build_demo_world() -> FakeCiv6World:
         culture_yield=25.0,
         delegation_from_local=False,
     )
-    # Unmet hidden rival (MUST NEVER LEAK!)
     p2 = FakePlayer(
         player_id=2,
         civ_type="CIVILIZATION_RUSSIA",
@@ -151,17 +315,13 @@ def _build_demo_world() -> FakeCiv6World:
             FakeCity(1, 0, "Aachen", 2, 2, is_capital=True, population=6, amenities=4, amenities_needed=2),
             FakeCity(2, 0, "Magdeburg", 3, 2, population=4, amenities=2, amenities_needed=2),
             FakeCity(3, 0, "Berlin", 2, 3, population=3, amenities=2, amenities_needed=1),
-            # Hidden enemy city on UNREVEALED plot (MUST NEVER LEAK!)
             FakeCity(99, 2, "St. Petersburg", 8, 6, is_capital=True, population=9),
         ],
         units=[
             FakeUnit(10, 0, "UNIT_SETTLER", 3, 2, combat=0, ranged_combat=0),
             FakeUnit(11, 0, "UNIT_ARCHER", 2, 2, combat=15, ranged_combat=25),
-            # Visible Aztec Eagle Warrior near unescorted Settler!
             FakeUnit(20, 1, "UNIT_AZTEC_EAGLE_WARRIOR", 2, 3, combat=28, max_moves=2.0),
-            # Fogged enemy unit on REVEALED (not VISIBLE) tile (MUST NEVER LEAK!)
             FakeUnit(21, 1, "UNIT_WARRIOR", 4, 2, combat=20),
-            # Hidden enemy unit on UNREVEALED tile (MUST NEVER LEAK!)
             FakeUnit(99, 2, "UNIT_COSSACK", 8, 6, combat=67),
         ],
     )

@@ -1,0 +1,298 @@
+"""Phase 1 Playable End-to-End MVP Engine & Turn Runner.
+
+Clean modular loop designed so Phase 2 (1UPT Tactical Beam-Search Solver) and
+Phase 3 (CP-SAT District & Economic Optimizer) plug into `TurnPlanner` seamlessly
+without changing the bridge, blocker resolution, telemetry, or evaluation pipeline.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Protocol
+
+from vic6.bridge.blocker_resolver import plan_blocker_resolutions
+from vic6.bridge.live_bridge import BlockerProbeResult
+from vic6.bridge.ports import TurnBridge
+from vic6.domain.actions import (
+    Action,
+    ActionResult,
+    EndTurnAction,
+    JoinSecretSocietyAction,
+    SendDelegationAction,
+    UnitAttackAction,
+    UnitFortifyAction,
+    UnitFoundCityAction,
+    UnitHealAction,
+    UnitMoveAction,
+)
+from vic6.domain.hex_grid import HexCoord, hex_distance
+from vic6.domain.state import GameState, UnitState
+from vic6.domain.trace import TurnEvaluation
+from vic6.eval.evaluator import HeuristicPositionEvaluator, PositionEvaluator
+from vic6.eval.telemetry import TurnTelemetryLogger
+from vic6.rules.civ_profiles import CivProfile, resolve_civ_profile
+from vic6.rules.formulas import rank_secret_societies
+
+
+class BlockerCapableBridge(TurnBridge, Protocol):
+    """TurnBridge supporting live `probe_blockers()` before EndTurn."""
+
+    def probe_blockers(self) -> BlockerProbeResult: ...
+
+
+class TurnPlanner(Protocol):
+    """Modular decision planner producing ordered legal Actions for one turn."""
+
+    def plan_turn(self, state: GameState, profile: CivProfile) -> list[Action]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class TurnStepSummary:
+    """Outcome summary of one complete turn step."""
+
+    turn: int
+    evaluation: TurnEvaluation
+    action_results: tuple[ActionResult, ...]
+    blockers_resolved: tuple[str, ...]
+    ended_turn: bool
+    duration_ms: float
+
+
+class BaselineMvpPlanner:
+    """Safe, strictly UI-legal Phase 1 baseline planner (proves zero-hang full completion)."""
+
+    def plan_turn(self, state: GameState, profile: CivProfile) -> list[Action]:
+        actions: list[Action] = []
+
+        # 1. Early Survival Rule: send Turn-1 Delegation to met non-hostile neighbors.
+        remaining_gold = state.empire.treasury_gold
+        if state.turn <= 80:
+            for rival in state.met_major_rivals:
+                if (
+                    not rival.at_war
+                    and not rival.is_friend
+                    and not rival.delegation_sent
+                    and remaining_gold >= 25.0
+                ):
+                    actions.append(SendDelegationAction(target_player_id=rival.player_id))
+                    remaining_gold -= 25.0
+
+        # 2. Secret Societies: immediately appoint #1 ranked discovered society if title ready.
+        ss = state.empire.secret_societies
+        if (
+            state.modes.secret_societies
+            and ss.enabled
+            and ss.joined is None
+            and ss.discovered
+            and state.empire.governor_titles_unspent > 0
+        ):
+            ranked = rank_secret_societies(state, profile)
+            if ranked[0].society in ss.discovered:
+                actions.append(JoinSecretSocietyAction(society=ranked[0].society))
+
+        # 3. Unit orders: settle capital, protect civilians, engage weak adjacent foes, explore.
+        for unit in state.my_units:
+            if unit.moves_remaining <= 0:
+                continue
+            act = self._plan_unit_action(unit, state, profile)
+            if act is not None:
+                actions.append(act)
+
+        return actions
+
+    def _plan_unit_action(
+        self,
+        unit: UnitState,
+        state: GameState,
+        profile: CivProfile,
+    ) -> Action | None:
+        # Turn 1 Settler on land -> found capital immediately (Kupe sails to land instead)
+        if unit.unit_type == "UNIT_SETTLER" and len(state.my_cities) == 0:
+            tile = state.tile_at(unit.coord)
+            if tile is not None and not tile.is_water and not profile.settle_modifiers.starts_in_ocean:
+                return UnitFoundCityAction(unit_id=unit.unit_id)
+
+        # Unescorted civilian near visible hostile -> step away to safest revealed land tile
+        if unit.is_civilian:
+            nearby_enemies = [
+                e
+                for e in state.visible_enemy_units
+                if not e.is_civilian
+                and hex_distance(unit.coord, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 3
+            ]
+            if nearby_enemies:
+                retreat = self._furthest_safe_neighbor(unit.coord, nearby_enemies, state)
+                if retreat is not None:
+                    return UnitMoveAction(unit_id=unit.unit_id, target=retreat)
+            return None
+
+        # Wounded combat unit -> heal
+        if unit.hp <= 55:
+            return UnitHealAction(unit_id=unit.unit_id)
+
+        # Adjacent weaker enemy -> attack!
+        for enemy in state.visible_enemy_units:
+            dist = hex_distance(
+                unit.coord, enemy.coord, map_width=state.map_width, wrap_x=state.wrap_x
+            )
+            if dist == 1 and unit.combat_strength >= enemy.combat_strength:
+                return UnitAttackAction(unit_id=unit.unit_id, target=enemy.coord)
+
+        # Explore toward nearest tile adjacent to fog frontier, else fortify
+        explore_target = self._best_explore_neighbor(unit.coord, state)
+        if explore_target is not None:
+            return UnitMoveAction(unit_id=unit.unit_id, target=explore_target)
+
+        return UnitFortifyAction(unit_id=unit.unit_id)
+
+    def _furthest_safe_neighbor(
+        self,
+        origin: HexCoord,
+        enemies: list[UnitState],
+        state: GameState,
+    ) -> HexCoord | None:
+        best: HexCoord | None = None
+        best_dist = -1
+        for nb in origin.neighbors(
+            map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+        ):
+            t = state.tile_at(nb)
+            if t is None or t.is_water or t.is_mountain:
+                continue
+            min_e_dist = min(
+                hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                for e in enemies
+            )
+            if min_e_dist > best_dist:
+                best_dist = min_e_dist
+                best = nb
+        return best
+
+    def _best_explore_neighbor(self, origin: HexCoord, state: GameState) -> HexCoord | None:
+        best: HexCoord | None = None
+        best_score = -1
+        occupied = {u.coord for u in state.my_units} | {u.coord for u in state.visible_enemy_units}
+        for nb in origin.neighbors(
+            map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+        ):
+            if nb in occupied:
+                continue
+            t = state.tile_at(nb)
+            if t is None or t.is_water or t.is_mountain:
+                continue
+            # Prefer stepping next to unrevealed tiles (frontier exploration)
+            unrevealed_adj = sum(
+                1
+                for n2 in nb.neighbors(
+                    map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+                )
+                if state.tile_at(n2) is None
+            )
+            if unrevealed_adj > best_score:
+                best_score = unrevealed_adj
+                best = nb
+        return best if best_score > 0 else None
+
+
+class TurnRunner:
+    """Executes one or many Civ 6 turns with evaluation, blocker resolution, and telemetry."""
+
+    def __init__(
+        self,
+        bridge: BlockerCapableBridge,
+        *,
+        planner: TurnPlanner | None = None,
+        evaluator: PositionEvaluator | None = None,
+        telemetry: TurnTelemetryLogger | None = None,
+        max_blocker_passes: int = 5,
+        dry_run: bool = False,
+    ) -> None:
+        self.bridge = bridge
+        self.planner: TurnPlanner = planner if planner is not None else BaselineMvpPlanner()
+        self.evaluator: PositionEvaluator = (
+            evaluator if evaluator is not None else HeuristicPositionEvaluator()
+        )
+        self.telemetry = telemetry
+        self.max_blocker_passes = max_blocker_passes
+        self.dry_run = dry_run
+
+    def step_turn(self) -> TurnStepSummary:
+        """Run one complete turn cycle: Capture -> Evaluate -> Plan/Act -> Clear Blockers -> EndTurn."""
+        t0 = time.perf_counter()
+        state = self.bridge.capture_state()
+        profile = resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
+        evaluation = self.evaluator.evaluate(state, profile)
+
+        results: list[ActionResult] = []
+        blockers_resolved: list[str] = []
+        ended_turn = False
+
+        if not self.dry_run:
+            for action in self.planner.plan_turn(state, profile):
+                results.append(self.bridge.execute(action))
+
+            # Clear any remaining end-turn blockers before sending ACTION_ENDTURN.
+            for _ in range(self.max_blocker_passes):
+                probe = self.bridge.probe_blockers()
+                if probe.can_end_turn:
+                    end_res = self.bridge.execute(EndTurnAction())
+                    results.append(end_res)
+                    ended_turn = end_res.ok
+                    break
+
+                resolutions = plan_blocker_resolutions(probe, state, profile)
+                if not resolutions:
+                    break
+                for res_act in resolutions:
+                    r = self.bridge.execute(res_act)
+                    results.append(r)
+                    if r.ok:
+                        blockers_resolved.append(res_act.kind)
+
+        duration_ms = (time.perf_counter() - t0) * 1000.0
+        if self.telemetry is not None:
+            self.telemetry.record_turn(
+                state=state,
+                evaluation=evaluation,
+                action_results=results,
+                blockers_resolved=blockers_resolved,
+                turn_duration_ms=duration_ms,
+            )
+
+        return TurnStepSummary(
+            turn=state.turn,
+            evaluation=evaluation,
+            action_results=tuple(results),
+            blockers_resolved=tuple(blockers_resolved),
+            ended_turn=ended_turn,
+            duration_ms=round(duration_ms, 2),
+        )
+
+    def run_turns(
+        self,
+        *,
+        max_turns: int = 10,
+        turn_advance_timeout_s: float = 45.0,
+        poll_interval_s: float = 0.25,
+    ) -> list[TurnStepSummary]:
+        """Run up to `max_turns` consecutive turns, waiting cleanly for Civ 6 AI turn processing."""
+        summaries: list[TurnStepSummary] = []
+        for idx in range(max_turns):
+            summary = self.step_turn()
+            summaries.append(summary)
+            if self.dry_run or not summary.ended_turn or idx + 1 >= max_turns:
+                break
+
+            # Wait for Civ 6 to advance the turn counter after AI players finish moving.
+            prev_turn = summary.turn
+            deadline = time.monotonic() + turn_advance_timeout_s
+            while time.monotonic() < deadline:
+                time.sleep(poll_interval_s)
+                next_state = self.bridge.capture_state()
+                if next_state.turn > prev_turn:
+                    break
+            else:
+                break
+
+        return summaries
