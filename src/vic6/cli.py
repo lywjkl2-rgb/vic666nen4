@@ -14,12 +14,13 @@ from vic6.bridge.live_bridge import LiveFireTunerBridge
 from vic6.bridge.tuner_client import DEFAULT_PORT, FireTunerClient, FireTunerError
 from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
 from vic6.domain.state import SecretSocietyType, TileVisibility
-from vic6.engine.civfish_planner import CivFishPlanner
+from vic6.engine.civfish_planner import CivFishPlanner, evaluate_with_live_advisor
 from vic6.engine.mvp_runner import TurnRunner
 from vic6.eval.evaluator import HeuristicPositionEvaluator
 from vic6.eval.telemetry import TurnTelemetryLogger, detect_blunder_turns, load_telemetry_jsonl
 from vic6.rules.civ_profiles import resolve_civ_profile
 from vic6.sim.combat_arena import benchmark_combat_arena
+from vic6.sim.endgame_sim import benchmark_endgame_finisher
 from vic6.sim.fake_civ6_lua import (
     FakeCity,
     FakeCiv6LuaSource,
@@ -142,13 +143,14 @@ def advise(port: int, watch: bool, interval: float) -> None:
     """Stockfish / KataGo read-only live advisor on your running Civ 6 game (zero mutations)."""
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
     evaluator = HeuristicPositionEvaluator()
+    planner = CivFishPlanner()
     try:
         bridge.connect()
         last_turn = -1
         while True:
             state = bridge.capture_state()
             if state.turn != last_turn:
-                ev = evaluator.evaluate(state)
+                ev = evaluate_with_live_advisor(state, evaluator=evaluator, planner=planner)
                 click.echo(ev.format_korean_summary())
                 click.echo("")
                 last_turn = state.turn
@@ -169,7 +171,7 @@ def advise(port: int, watch: bool, interval: float) -> None:
 @click.option("--max-turns", default=20, show_default=True, help="Maximum turns to play autonomously")
 @click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
 def play(port: int, max_turns: int, log_dir: Path) -> None:
-    """Play turns autonomously on a loaded Civ 6 match (CivFish Phase 3 engine) and log JSONL telemetry."""
+    """Play turns autonomously on a loaded Civ 6 match (CivFish Phase 4 engine) and log JSONL telemetry."""
     run_id = datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S")
     log_path = log_dir / run_id / "turn_trace.jsonl"
     logger = TurnTelemetryLogger(log_path, run_id=run_id)
@@ -182,7 +184,7 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
     )
     try:
         bridge.connect()
-        click.echo(f"[vic6 play] 시작 (CivFish Phase 3 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
+        click.echo(f"[vic6 play] 시작 (CivFish Phase 4 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
         summaries = runner.run_turns(max_turns=max_turns)
         for s in summaries:
             click.echo(
@@ -236,6 +238,26 @@ def bench_economy(civ_type: str, leader_type: str) -> None:
             f"| T130: {res.t130.cities:2d}도시 / 과학 {res.t130.science_per_turn:5.1f} "
             f"| 예상 과학승리: T{res.projected_science_victory_turn}"
         )
+
+
+@main.command("bench-endgame")
+@click.option("--trials", default=30, show_default=True, help="Number of seeded racing Deity trials")
+def bench_endgame(trials: int) -> None:
+    """Run offline T150-T280 Science Finisher & Rival Interdiction benchmark: Phase 4 vs Naive."""
+    rep = benchmark_endgame_finisher(num_trials=trials)
+    click.echo(f"=== [T150~T280 종반 과학 피니셔 & 라이벌 방해 벤치마크 | N={rep.num_trials}판] ===")
+    click.echo(
+        f"  CivFish Phase 4 : 승률 {rep.phase4_win_rate * 100:5.1f}% | "
+        f"평균 승리 턴 T{rep.phase4_avg_finish_turn:.1f} | 최고 가속 {rep.phase4_avg_peak_ly:.1f}광년/턴"
+    )
+    click.echo(
+        f"  Naive Endgame   : 승률 {rep.naive_win_rate * 100:5.1f}% | "
+        f"평균 승리 턴 T{rep.naive_avg_finish_turn:.1f}"
+    )
+    click.echo(
+        f"  => Phase 4 우위 : 평균 {rep.avg_turns_saved:+.1f}턴 단축, "
+        f"승률 {(rep.phase4_win_rate - rep.naive_win_rate) * 100:+.1f}%p"
+    )
 
 
 @main.command()
@@ -293,11 +315,10 @@ def inspect_civ(leader_type: str, civ_type: str) -> None:
 
 @main.command("demo-eval")
 def demo_eval() -> None:
-    """Run an offline Lua 5.1 + FoW + Guardrails + Stockfish-style evaluation demo."""
+    """Run an offline Lua 5.1 + FoW + Guardrails + Stockfish-style PV advisor demo."""
     world = _build_demo_world()
     state = FakeCiv6LuaSource(world).capture_state()
-    evaluator = HeuristicPositionEvaluator()
-    evaluation = evaluator.evaluate(state)
+    evaluation = evaluate_with_live_advisor(state)
     click.echo(evaluation.format_korean_summary())
 
 

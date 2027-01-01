@@ -219,6 +219,13 @@ class MutableFakeGameSession:
                 "HARVEST_RESOURCE": 8,
                 "REMOVE_FEATURE": 9,
                 "PILLAGE": 10,
+                "REPAIR": 11,
+                "PROJECT_PRODUCTION": 12,
+                "SPY_COUNTERSPY": 13,
+                "SPY_DISRUPT_ROCKETRY": 14,
+                "SPY_STEAL_TECH_BOOST": 15,
+                "SPY_SIPHON_FUNDS": 16,
+                "SPY_STEAL_GREAT_WORK": 17,
                 "PARAM_X": "X",
                 "PARAM_Y": "Y",
                 "PARAM_IMPROVEMENT_TYPE": "IMP",
@@ -303,10 +310,20 @@ class MutableFakeGameSession:
             u.moves_remaining = 0.0
             self.executed_ops.append(f"UNIT_SKIP:{uid}")
 
+        def can_start_op(u_proxy: Any, op_type: int, _p: Any = None) -> bool:
+            if int(op_type) == 11:  # REPAIR -> only legal if tile under unit is pillaged!
+                uid = int(u_proxy["_id"])
+                u = next((x for x in world.units if x.unit_id == uid), None)
+                if u is None:
+                    return False
+                plot = world.plots.get((u.x, u.y))
+                return bool(plot is not None and getattr(plot, "is_pillaged", False))
+            return True
+
         lua.globals().UnitManager = lua.table_from(
             {
                 "GetUnit": get_unit,
-                "CanStartOperation": lambda _u, _op, _p=None: True,
+                "CanStartOperation": can_start_op,
                 "RequestOperation": unit_req_op,
                 "RequestCommand": lambda u, cmd, _p=None: self.executed_ops.append(
                     f"UNIT_CMD:{int(u['_id'])}:{cmd}"

@@ -13,6 +13,7 @@ from vic6.domain.actions import (
     Action,
     ActionResult,
     AppointGovernorAction,
+    AssignSpyMissionAction,
     ChangeGovernmentAction,
     ChooseDedicationAction,
     ChoosePantheonAction,
@@ -44,6 +45,7 @@ from vic6.domain.actions import (
     UnitPillageAction,
     UnitPromoteAction,
     UnitRangedAttackAction,
+    UnitRushProjectAction,
     UnitSkipAction,
     UnitUpgradeAction,
 )
@@ -189,6 +191,27 @@ def compile_action_lua(action: Action) -> str:
             _unit_preamble(action.unit_id)
             + "UnitManager.RequestOperation(unit, UnitOperationTypes.PILLAGE)\n"
             + f"print('__VIC6_ACT__|OK|pillage:{action.unit_id}')\n"
+        )
+
+    if isinstance(action, UnitRushProjectAction):
+        return (
+            _unit_preamble(action.unit_id)
+            + "local op = UnitOperationTypes.PROJECT_PRODUCTION\n"
+            + "if op == nil then print('__VIC6_ACT__|ERR|PROJECT_PRODUCTION unavailable') return end\n"
+            + "UnitManager.RequestOperation(unit, op)\n"
+            + f"print('__VIC6_ACT__|OK|rush_project:{action.unit_id}')\n"
+        )
+
+    if isinstance(action, AssignSpyMissionAction):
+        mission_q = _lua_str(action.mission_type)
+        return (
+            _unit_preamble(action.unit_id)
+            + f"local op = UnitOperationTypes[{mission_q}] or UnitOperationTypes.SPY_COUNTERSPY\n"
+            + "local params = {}\n"
+            + f"params[UnitOperationTypes.PARAM_X] = {action.target_coord.x}\n"
+            + f"params[UnitOperationTypes.PARAM_Y] = {action.target_coord.y}\n"
+            + "if op ~= nil then UnitManager.RequestOperation(unit, op, params) end\n"
+            + f"print('__VIC6_ACT__|OK|spy:{action.unit_id}:{action.mission_type}@{action.target_coord.x},{action.target_coord.y}')\n"
         )
 
     if isinstance(action, CitySetProductionAction):

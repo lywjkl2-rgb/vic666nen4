@@ -109,9 +109,12 @@ class TurnEvaluation(BaseModel):
                 lines.append(f"  - [{a.severity.value}] {a.title}: {a.detail} -> {a.recommended_fix}")
         if self.decisions:
             lines.append(f"\n[핵심 추천 수 / PV ({len(self.decisions)}건)]")
-            for d in self.decisions[:5]:
+            for d in self.decisions[:6]:
                 lines.append(
                     f"  * ({d.subsystem}) {d.subject}: {d.chosen.rationale} "
                     f"[점수 {d.chosen.score:+.2f}, 차선 격차 {d.margin_over_second:+.2f}]"
                 )
+                if d.alternatives:
+                    alt = d.alternatives[0]
+                    lines.append(f"      └ 차선: {alt.rationale} [점수 {alt.score:+.2f}]")
         return "\n".join(lines)

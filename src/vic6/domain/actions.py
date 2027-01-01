@@ -79,6 +79,23 @@ class UnitPillageAction(_BaseAction):
     unit_id: int
 
 
+class UnitRushProjectAction(_BaseAction):
+    """Spend 1 Builder charge on a Spaceport via Royal Society (+2% space project)."""
+
+    kind: Literal["unit_rush_project"] = "unit_rush_project"
+    unit_id: int
+
+
+class AssignSpyMissionAction(_BaseAction):
+    """Assign a Spy to counterspy or execute an offensive espionage mission."""
+
+    kind: Literal["assign_spy_mission"] = "assign_spy_mission"
+    unit_id: int
+    mission_type: str  # e.g. SPY_COUNTERSPY, SPY_DISRUPT_ROCKETRY, SPY_STEAL_TECH_BOOST, SPY_SIPHON_FUNDS
+    target_coord: HexCoord
+    target_player_id: int | None = None
+
+
 class CitySetProductionAction(_BaseAction):
     kind: Literal["city_set_production"] = "city_set_production"
     city_id: int
@@ -218,6 +235,8 @@ Action = Annotated[
     | UnitPromoteAction
     | UnitUpgradeAction
     | UnitPillageAction
+    | UnitRushProjectAction
+    | AssignSpyMissionAction
     | CitySetProductionAction
     | CityPurchaseAction
     | CityPurchaseTileAction

@@ -1,25 +1,29 @@
-"""Unified Phase 2 + Phase 3 CivFishPlanner (Tactics + Survival + Mathematical Economy).
+"""Unified Phase 2 + Phase 3 + Phase 4 CivFishPlanner & Read-Only Stockfish Live Advisor.
 
 Combines all engine layers into a single deterministic, explainable per-turn pipeline:
   1. Early Survival Diplomacy (Turn-1 Delegations)
   2. Optimal Secret Society Selection (Owls / Voidsingers / Sanguine)
   3. Exact Policy Card Delta Optimization (free policy swap turns)
-  4. 60%/50%/0% Eureka & Inspiration Stop Tech/Civic Scheduler
-  5. 3-State Early Survival Threat Assessment (overrides economy during EMERGENCY_SURVIVAL)
-  6. 40%/25% District Discount Lock-In (lowest-production cities first!)
-  7. Marginal ROI Dynamic City Production Queue (Monopolies, Kilwa, Obelisk, Settlers)
-  8. Automated AI Trade Arbitrage (surplus luxuries, safe Open Borders, early favor)
-  9. 1UPT Joint-Order Beam-Search Tactical Combat Solver
- 10. Builder Monopoly Industry / Magnus Chop / Improvement Router
- 11. Turn 1-2 & Expansion Settle Optimizer + Frontier/Goody-Hut Explorer
+  4. Early Survival Threat Assessment + Macro Victory Strategy FSM + Rival Counterplay & Spies
+  5. Dynamic 60%/50%/0% Eureka & Inspiration Stop Tech/Civic Scheduler
+  6. Loyalty Stabilization (Victor +8, Garrison, Monument) for newly captured cities
+  7. Endgame Victory Finisher (Multi-Spaceport, Pingala, Royal Society Builder Rush, Lasers,
+     Monopolies Culture Turbo, Opportunistic Diplomacy Statue of Liberty)
+  8. Adaptive Timing-War Pivot (Siege unit production, War declaration, Pillage-Before-Capture,
+     City Siege encirclement)
+  9. 40%/25% District Discount Lock-In + Marginal ROI City Production Queue
+ 10. Automated AI Trade Arbitrage (respecting Culture-threat Open Borders blocks)
+ 11. 1UPT Joint-Order Beam-Search Tactical Combat Solver
+ 12. Builder Monopoly Industry / Magnus Chop / Improvement Router
+ 13. Settler Optimizer & Frontier/Goody-Hut Explorer
 """
 
 from __future__ import annotations
 
-from vic6.domain.actions import Action, JoinSecretSocietyAction
+from vic6.domain.actions import Action, JoinSecretSocietyAction, ProposeDealAction
 from vic6.domain.hex_grid import HexCoord
-from vic6.domain.state import GameState
-from vic6.domain.trace import DecisionTrace
+from vic6.domain.state import GameState, VictoryPath
+from vic6.domain.trace import DecisionTrace, TurnEvaluation
 from vic6.economy.discount_and_tech import (
     plan_civic_choice,
     plan_district_discount_lock_ins,
@@ -31,7 +35,21 @@ from vic6.economy.policies_and_trade import (
     plan_trade_arbitrage,
 )
 from vic6.economy.production_roi import plan_builder_actions, plan_city_production_roi
-from vic6.rules.civ_profiles import CivProfile
+from vic6.endgame.counterplay_and_spies import plan_rival_counterplay_and_spies
+from vic6.endgame.timing_war import (
+    assess_timing_war_pivot,
+    plan_loyalty_stabilization,
+    plan_siege_and_pillage_actions,
+)
+from vic6.endgame.victory_finisher import (
+    EndgameFinisherResult,
+    plan_culture_finisher,
+    plan_diplomacy_finisher,
+    plan_science_finisher,
+    select_victory_strategy,
+)
+from vic6.eval.evaluator import HeuristicPositionEvaluator
+from vic6.rules.civ_profiles import CivProfile, resolve_civ_profile
 from vic6.rules.formulas import rank_secret_societies
 from vic6.tactics.beam_solver import BeamCombatSolver
 from vic6.tactics.early_survival import (
@@ -45,7 +63,7 @@ from vic6.tactics.settle_planner import plan_settler_action
 
 
 class CivFishPlanner:
-    """Unified Phase 2+3 TurnPlanner powering `vic6 play` and `vic6 advise`."""
+    """Unified Phase 2+3+4 TurnPlanner powering `vic6 play` and read-only `vic6 advise`."""
 
     def __init__(self, combat_solver: BeamCombatSolver | None = None) -> None:
         self.combat_solver = combat_solver if combat_solver is not None else BeamCombatSolver()
@@ -54,6 +72,8 @@ class CivFishPlanner:
     def plan_turn(self, state: GameState, profile: CivProfile) -> list[Action]:
         actions: list[Action] = []
         traces: list[DecisionTrace] = []
+        assigned_city_ids: set[int] = set()
+        handled_unit_ids: set[int] = set()
 
         # 1. Early Survival Diplomacy
         actions.extend(plan_early_diplomacy(state))
@@ -78,9 +98,10 @@ class CivFishPlanner:
         if pol_trace is not None:
             traces.append(pol_trace)
 
-        # 4. Assess Early Survival Threat + Era Score Pacing
+        # 4. Assess Early Survival, Era Pacing, Macro Victory Strategy & Rival Counterplay
         assessment = assess_early_survival(state)
         _era_status = evaluate_era_score_pacing(state)
+        victory_plan = select_victory_strategy(state, profile)
         under_threat = assessment.stance != SurvivalStance.PEACEFUL_TEMPO
 
         # 5. Dynamic 60%/50%/0% Eureka & Inspiration Stop Tech/Civic Scheduler
@@ -94,8 +115,28 @@ class CivFishPlanner:
             actions.append(civic_choice.action)
             traces.append(civic_choice.trace)
 
-        # 6. City Production & Emergency Purchases
-        assigned_city_ids: set[int] = set()
+        # 6. Rival Victory Counter-Interdiction & Espionage Spy Manager
+        counterplay = plan_rival_counterplay_and_spies(
+            state,
+            profile,
+            already_handled_units=frozenset(handled_unit_ids),
+            assigned_city_ids=frozenset(assigned_city_ids),
+        )
+        actions.extend(counterplay.actions)
+        traces.extend(counterplay.traces)
+        assigned_city_ids.update(counterplay.handled_city_ids)
+        handled_unit_ids.update(counterplay.handled_unit_ids)
+
+        # 7. Post-Capture / Low-Loyalty City Stabilization (Victor +8, Garrison, Monument)
+        loy_acts, loy_traces, loy_cities, loy_units = plan_loyalty_stabilization(
+            state, already_handled_units=frozenset(handled_unit_ids)
+        )
+        actions.extend(loy_acts)
+        traces.extend(loy_traces)
+        assigned_city_ids.update(loy_cities)
+        handled_unit_ids.update(loy_units)
+
+        # 8. City Production & Endgame Finishers (Emergency Survival ALWAYS overrides!)
         if assessment.stance == SurvivalStance.EMERGENCY_SURVIVAL:
             surv_acts, surv_traces = plan_survival_production_and_purchases(
                 state, profile, assessment
@@ -107,16 +148,48 @@ class CivFishPlanner:
                 if isinstance(cid, int):
                     assigned_city_ids.add(cid)
         else:
-            # First lock in any active 40%/25% Discounted Districts in lowest-prod eligible cities!
+            # 8A. Endgame Victory Finisher (Science Spaceports/Lasers/Royal Society, Culture Turbo, Diplo)
+            finisher: EndgameFinisherResult | None = None
+            if victory_plan.primary_path == VictoryPath.DIPLOMACY:
+                finisher = plan_diplomacy_finisher(state)
+            elif victory_plan.primary_path == VictoryPath.CULTURE:
+                finisher = plan_culture_finisher(state)
+            else:
+                finisher = plan_science_finisher(
+                    state, profile, already_handled_units=frozenset(handled_unit_ids)
+                )
+
+            if finisher is not None:
+                actions.extend(finisher.actions)
+                traces.extend(finisher.traces)
+                assigned_city_ids.update(finisher.handled_city_ids)
+                handled_unit_ids.update(finisher.handled_unit_ids)
+
+            # 8B. Adaptive Timing-War Pivot (Siege units, War declaration, Pillage, Encirclement)
+            war_assess = assess_timing_war_pivot(state, profile)
+            war_acts, war_traces, war_units, war_cities = plan_siege_and_pillage_actions(
+                state,
+                war_assess,
+                already_handled_units=frozenset(handled_unit_ids),
+                assigned_city_ids=frozenset(assigned_city_ids),
+            )
+            actions.extend(war_acts)
+            traces.extend(war_traces)
+            handled_unit_ids.update(war_units)
+            assigned_city_ids.update(war_cities)
+
+            # 8C. 40%/25% Discounted District Lock-In in remaining lowest-prod eligible cities
             disc_acts, disc_traces = plan_district_discount_lock_ins(state, profile)
-            actions.extend(disc_acts)
-            traces.extend(disc_traces)
-            for a in disc_acts:
+            for a, tr in zip(disc_acts, disc_traces, strict=False):
                 cid = getattr(a, "city_id", None)
+                if isinstance(cid, int) and cid in assigned_city_ids:
+                    continue
+                actions.append(a)
+                traces.append(tr)
                 if isinstance(cid, int):
                     assigned_city_ids.add(cid)
 
-            # Then assign all remaining idle cities using Marginal ROI Production Queue!
+            # 8D. Marginal ROI Production Queue for all remaining idle cities
             settlers_in_flight = sum(
                 1 for u in state.my_units if u.unit_type == "UNIT_SETTLER"
             ) + sum(1 for c in state.my_cities if c.current_production == "UNIT_SETTLER")
@@ -143,34 +216,43 @@ class CivFishPlanner:
                 if roi_trace is not None:
                     traces.append(roi_trace)
 
-        # 7. Automated Trade Arbitrage (surplus luxuries, safe Open Borders, early favor)
+        # 9. Automated Trade Arbitrage (filter out Open Borders to Culture threats flagged by counterplay)
         trade_acts, trade_traces = plan_trade_arbitrage(state)
-        actions.extend(trade_acts)
+        for ta in trade_acts:
+            if (
+                isinstance(ta, ProposeDealAction)
+                and "OPEN_BORDERS" in ta.offer_items
+                and ta.target_player_id in counterplay.block_open_borders_player_ids
+            ):
+                continue
+            actions.append(ta)
         traces.extend(trade_traces)
 
-        # 8. 1UPT Joint-Order Beam-Search Tactical Combat Solver
+        # 10. 1UPT Joint-Order Beam-Search Tactical Combat Solver
         tac_plan = self.combat_solver.solve_turn(state)
         actions.extend(tac_plan.actions)
         traces.extend(tac_plan.decision_traces)
+        handled_unit_ids.update(tac_plan.handled_unit_ids)
 
-        # 9. Builder Monopoly Industry / Magnus Chop / Improvement Router
+        # 11. Builder Monopoly Industry / Magnus Chop / Improvement Router (skip Royal Society rush builders!)
         b_acts, b_traces = plan_builder_actions(
-            state, profile, already_handled_units=tac_plan.handled_unit_ids
+            state, profile, already_handled_units=frozenset(handled_unit_ids)
         )
         actions.extend(b_acts)
         traces.extend(b_traces)
-        handled_ids = set(tac_plan.handled_unit_ids)
         for a in b_acts:
             uid = getattr(a, "unit_id", None)
             if isinstance(uid, int):
-                handled_ids.add(uid)
+                handled_unit_ids.add(uid)
 
-        # 10. Settler Optimizer & Non-Engaged Frontier / Goody-Hut Explorer
+        # 12. Settler Optimizer & Non-Engaged Frontier / Goody-Hut Explorer
         reserved: set[HexCoord] = {u.coord for u in state.my_units} | {
             e.coord for e in state.visible_enemy_units
         }
         for unit in state.my_units:
-            if unit.moves_remaining <= 0 or unit.unit_id in handled_ids:
+            if unit.moves_remaining <= 0 or unit.unit_id in handled_unit_ids:
+                continue
+            if unit.unit_type == "UNIT_SPY":
                 continue
             if unit.unit_type == "UNIT_SETTLER":
                 s_act, s_trace = plan_settler_action(unit, state, profile)
@@ -188,3 +270,33 @@ class CivFishPlanner:
 
         self.last_decision_traces = tuple(traces)
         return actions
+
+
+def evaluate_with_live_advisor(
+    state: GameState,
+    profile: CivProfile | None = None,
+    *,
+    evaluator: HeuristicPositionEvaluator | None = None,
+    planner: CivFishPlanner | None = None,
+) -> TurnEvaluation:
+    """Stockfish/KataGo read-only coaching evaluation combining WinProb + top planner PV lines."""
+    prof = profile or resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
+    ev = (evaluator or HeuristicPositionEvaluator()).evaluate(state, prof)
+    pl = planner or CivFishPlanner()
+    pl.plan_turn(state, prof)
+
+    # Merge evaluator decisions (e.g., Secret Society) + planner top PV traces (deduped by subsystem+subject)
+    seen: set[tuple[str, str]] = {(d.subsystem, d.subject) for d in ev.decisions}
+    merged: list[DecisionTrace] = list(ev.decisions)
+    for tr in pl.last_decision_traces:
+        key = (tr.subsystem, tr.subject)
+        if key not in seen:
+            merged.append(tr)
+            seen.add(key)
+
+    return ev.model_copy(
+        update={
+            "decisions": tuple(merged),
+            "model_source": f"{ev.model_source}+civfish_pv_v4",
+        }
+    )
