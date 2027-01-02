@@ -197,6 +197,12 @@ def advise(port: int, watch: bool, interval: float) -> None:
     show_default=True,
     help="Automatically upload stall/match diagnostics to GitHub branch `live-diag` (zero conflict with `main`)",
 )
+@click.option(
+    "--reload-timeout",
+    default=0,
+    show_default=True,
+    help="Max seconds to wait for next game load/start button (0 = wait indefinitely, auto-clicking LoadScreen)",
+)
 def play(
     port: int,
     max_turns: int,
@@ -204,14 +210,86 @@ def play(
     turbo: bool,
     games: int,
     auto_report: bool,
+    reload_timeout: int,
 ) -> None:
     """Play turns autonomously on a loaded Civ 6 match (CivFish v1.0 Full Engine) and log JSONL telemetry."""
     from vic6.bridge.live_bridge import BlockerProbeResult, GameOverStatus
+    from vic6.domain.actions import DismissPopupAction
     from vic6.eval.diag_reporter import push_diag_to_git_branch, save_stall_diagnostic
+
+    def _wait_for_match_ready(
+        live_bridge: LiveFireTunerBridge,
+        *,
+        require_early_turn: bool,
+        timeout_s: float,
+    ) -> bool:
+        start_t = time.monotonic()
+        last_log_t = start_t
+        clicked_announced = False
+        while True:
+            elapsed = time.monotonic() - start_t
+            if timeout_s > 0 and elapsed >= timeout_s:
+                return False
+            ls_status = "NONE"
+            try:
+                if not live_bridge.client.is_connected:
+                    live_bridge.connect()
+                ls_status = live_bridge.try_dismiss_load_screen()
+                if ls_status == "CLICKED":
+                    if not clicked_announced:
+                        click.echo(
+                            "  [로딩 화면 자동 시작] '게임 시작(ActivateButton)' 버튼을 자동으로 클릭했습니다!"
+                        )
+                        clicked_announced = True
+                    time.sleep(1.5)
+                st = live_bridge.capture_state()
+                pr = live_bridge.probe_blockers()
+                turn_ok = (st.turn <= 2) if require_early_turn else (st.turn >= 1)
+                if turn_ok:
+                    # Dismiss any Turn-1 intro modal (e.g. ExpansionIntro) blocking turn_ready.
+                    if not pr.turn_ready:
+                        for b in pr.blockers:
+                            if b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP":
+                                live_bridge.execute(
+                                    DismissPopupAction(popup_name=f"CINEMATIC_POPUP:{b.message}")
+                                )
+                        time.sleep(0.5)
+                        pr = live_bridge.probe_blockers()
+                    if pr.turn_ready:
+                        return True
+            except (FireTunerError, OSError, TimeoutError):
+                try:
+                    live_bridge.close()
+                    live_bridge.connect()
+                except (FireTunerError, OSError, TimeoutError):
+                    pass
+            now = time.monotonic()
+            if now - last_log_t >= 30.0:
+                last_log_t = now
+                state_preview = ", ".join(list(live_bridge.client.lua_states.values())[:6]) or "연결 대기"
+                click.echo(
+                    f"  [새 판 로딩 대기 중] {int(now - start_t)}초 경과 "
+                    f"(LoadScreen={ls_status}, Lua={state_preview}) — 자동 진입 대기 중 (Ctrl+C로 중단)"
+                )
+            time.sleep(2.0)
 
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
     try:
         bridge.connect()
+        # If launched while sitting on Civ 6's Leader Loading Screen, auto-click Begin Game & wait!
+        if bridge.try_dismiss_load_screen() in ("CLICKED", "WAITING") or (
+            bridge.client.ingame_state_index is None
+        ):
+            click.echo("  [로딩 화면 감지] '게임 시작' 자동 클릭 및 1턴 진입 대기 중...")
+            if not _wait_for_match_ready(
+                bridge,
+                require_early_turn=False,
+                timeout_s=float(max(0, reload_timeout)),
+            ):
+                click.echo(
+                    f"  [로딩 타임아웃] {reload_timeout}초 내 게임 진입을 확인하지 못해 종료합니다."
+                )
+                return
         for game_idx in range(max(1, games)):
             run_id = datetime.now(UTC).strftime(f"run_%Y%m%d_%H%M%S_g{game_idx + 1}")
             log_path = log_dir / run_id / "turn_trace.jsonl"
@@ -383,30 +461,28 @@ def play(
                 )
 
             if game_idx + 1 < games:
-                click.echo("  [자동 재시작] Network.RestartGame() 호출 후 새 판 로딩 대기 중...")
+                click.echo(
+                    "  [자동 재시작] Network.RestartGame() 호출 — 로딩 완료 시 '게임 시작' 버튼까지 자동 클릭합니다..."
+                )
                 restarted = bridge.restart_game()
                 if not restarted:
                     click.echo("  [자동 재시작 불가] Network.RestartGame 미지원 — 연속 주행을 종료합니다.")
                     break
-                # Wait for Civ 6 to reload map and return to Turn 1 ready state.
+                # Let Civ 6 tear down the finished match and enter LoadScreen before reconnecting.
                 time.sleep(5.0)
-                reload_deadline = time.monotonic() + 120.0
-                reloaded = False
-                while time.monotonic() < reload_deadline:
-                    try:
-                        bridge.close()
-                        bridge.connect()
-                        st = bridge.capture_state()
-                        pr = bridge.probe_blockers()
-                        if st.turn <= 2 and pr.turn_ready:
-                            reloaded = True
-                            break
-                    except (FireTunerError, OSError, TimeoutError):
-                        pass
-                    time.sleep(2.0)
+                bridge.close()
+                reloaded = _wait_for_match_ready(
+                    bridge,
+                    require_early_turn=True,
+                    timeout_s=float(max(0, reload_timeout)),
+                )
                 if not reloaded:
-                    click.echo("  [자동 재시작 타임아웃] 120초 내 새 판 진입을 확인하지 못해 종료합니다.")
+                    click.echo(
+                        f"  [자동 재시작 타임아웃] {reload_timeout}초 내 새 판 진입을 확인하지 못해 종료합니다."
+                    )
                     break
+    except KeyboardInterrupt:
+        click.echo("\n[vic6 play] 사용자 중단(Ctrl+C)으로 안전하게 종료했습니다.")
     except FireTunerError as exc:
         click.echo(f"[실행 실패] {exc}", err=True)
         raise SystemExit(1) from None

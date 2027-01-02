@@ -180,6 +180,112 @@ def parse_gameinfo_sync_wire(raw_output: str) -> LiveGameInfoSnapshot:
     )
 
 
+def build_load_screen_dismiss_lua() -> str:
+    """Build Lua 5.1 snippet that auto-clicks Civ 6's Leader Loading Screen `ActivateButton`."""
+    return (
+        "local function _is_ready_btn(b)\n"
+        "  if b == nil or b.DoLeftClick == nil then return false, false end\n"
+        "  local hid = false\n"
+        "  if b.IsHidden ~= nil then\n"
+        "    local okH, h = pcall(b.IsHidden, b)\n"
+        "    if okH and h == true then hid = true end\n"
+        "  end\n"
+        "  local dis = false\n"
+        "  if b.IsDisabled ~= nil then\n"
+        "    local okD, d = pcall(b.IsDisabled, b)\n"
+        "    if okD and d == true then dis = true end\n"
+        "  end\n"
+        "  return true, (not hid and not dis)\n"
+        "end\n"
+        "local foundBtn = false\n"
+        "local clicked = false\n"
+        "local btnNames = {'ActivateButton', 'StartButton', 'BeginGameButton', 'StartGameButton', 'ContinueButton'}\n"
+        "local btnSet = {}\n"
+        "for i = 1, #btnNames do btnSet[btnNames[i]] = true end\n"
+        "-- 1. Direct Controls table inside LoadScreen Lua state\n"
+        "if Controls ~= nil then\n"
+        "  for i = 1, #btnNames do\n"
+        "    local b = Controls[btnNames[i]]\n"
+        "    local exists, ready = _is_ready_btn(b)\n"
+        "    if exists then\n"
+        "      foundBtn = true\n"
+        "      if ready then\n"
+        "        pcall(b.DoLeftClick, b)\n"
+        "        clicked = true\n"
+        "        break\n"
+        "      end\n"
+        "    end\n"
+        "  end\n"
+        "end\n"
+        "-- 2. Cross-context LookUpControl paths (works from Main State / FrontEnd / InGame)\n"
+        "if not clicked and ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
+        "  local rootPaths = {'/LoadScreen', '/FrontEnd/LoadScreen'}\n"
+        "  for r = 1, #rootPaths do\n"
+        "    local okR, root = pcall(ContextPtr.LookUpControl, ContextPtr, rootPaths[r])\n"
+        "    if okR and root ~= nil then\n"
+        "      local rootHid = false\n"
+        "      if root.IsHidden ~= nil then\n"
+        "        local okRH, rh = pcall(root.IsHidden, root)\n"
+        "        if okRH and rh == true then rootHid = true end\n"
+        "      end\n"
+        "      if not rootHid then\n"
+        "        for i = 1, #btnNames do\n"
+        "          local okB, b = pcall(ContextPtr.LookUpControl, ContextPtr, rootPaths[r] .. '/' .. btnNames[i])\n"
+        "          if okB and b ~= nil then\n"
+        "            local exists, ready = _is_ready_btn(b)\n"
+        "            if exists then\n"
+        "              foundBtn = true\n"
+        "              if ready then\n"
+        "                pcall(b.DoLeftClick, b)\n"
+        "                clicked = true\n"
+        "                break\n"
+        "              end\n"
+        "            end\n"
+        "          end\n"
+        "        end\n"
+        "        if not clicked and root.GetChildren ~= nil then\n"
+        "          local function walk(node, depth)\n"
+        "            if depth > 6 or node == nil or node.GetChildren == nil then return false end\n"
+        "            local okCh, ch = pcall(node.GetChildren, node)\n"
+        "            if not okCh or ch == nil then return false end\n"
+        "            for _, child in ipairs(ch) do\n"
+        "              local okId, cid = pcall(child.GetID, child)\n"
+        "              if okId and cid ~= nil and btnSet[cid] then\n"
+        "                local exists, ready = _is_ready_btn(child)\n"
+        "                if exists then\n"
+        "                  foundBtn = true\n"
+        "                  if ready then\n"
+        "                    pcall(child.DoLeftClick, child)\n"
+        "                    return true\n"
+        "                  end\n"
+        "                end\n"
+        "              end\n"
+        "              if walk(child, depth + 1) then return true end\n"
+        "            end\n"
+        "            return false\n"
+        "          end\n"
+        "          if walk(root, 1) then clicked = true end\n"
+        "        end\n"
+        "      end\n"
+        "    end\n"
+        "    if clicked then break end\n"
+        "  end\n"
+        "end\n"
+        "-- 3. Fallback callback inside LoadScreen.lua if m_isLoadComplete is true\n"
+        "if not clicked and m_isLoadComplete == true and OnActivateButtonClicked ~= nil then\n"
+        "  pcall(OnActivateButtonClicked)\n"
+        "  clicked = true\n"
+        "end\n"
+        "if clicked then\n"
+        "  print('__VIC6_LOADSCREEN__|CLICKED')\n"
+        "elseif foundBtn then\n"
+        "  print('__VIC6_LOADSCREEN__|WAITING')\n"
+        "else\n"
+        "  print('__VIC6_LOADSCREEN__|NONE')\n"
+        "end\n"
+    )
+
+
 class LiveFireTunerBridge:
     """Production `TurnBridge` speaking directly to Civilization VI over TCP 4318."""
 
@@ -247,6 +353,41 @@ class LiveFireTunerBridge:
         )
         raw = self.client.eval_lua(lua_code, state_name="InGame")
         return "__VIC6_RESTART__|OK" in raw
+
+    def try_dismiss_load_screen(self) -> str:
+        """Auto-click Civ 6's Leader Loading Screen 'Begin Game' (`ActivateButton`) once ready.
+
+        Returns:
+            - `'CLICKED'`: `ActivateButton` was visible & enabled and has been clicked.
+            - `'WAITING'`: `LoadScreen` is present, still generating map (`ActivateButton` hidden/disabled).
+            - `'NONE'`: Not currently on a detectable load screen.
+        """
+        load_lua = build_load_screen_dismiss_lua()
+        try:
+            states = self.client.refresh_states()
+        except Exception:
+            states = dict(self.client.lua_states)
+        state_names = list(states.values())
+        candidates: list[str] = []
+        # Prioritize any Lua state named LoadScreen (exact or substring), then FrontEnd / InGame / Main State.
+        for name in state_names:
+            if "loadscreen" in name.lower() and name not in candidates:
+                candidates.append(name)
+        for fallback in ("FrontEnd", "InGame", "Main State"):
+            if fallback in state_names and fallback not in candidates:
+                candidates.append(fallback)
+
+        saw_waiting = False
+        for sname in candidates:
+            try:
+                raw = self.client.eval_lua(load_lua, state_name=sname, timeout=5.0)
+            except Exception:
+                continue
+            if "__VIC6_LOADSCREEN__|CLICKED" in raw:
+                return "CLICKED"
+            if "__VIC6_LOADSCREEN__|WAITING" in raw:
+                saw_waiting = True
+        return "WAITING" if saw_waiting else "NONE"
 
     def sync_gameinfo(self) -> LiveGameInfoSnapshot:
         """Fetch exact Full-DLC metadata from the live running Civ 6 database."""

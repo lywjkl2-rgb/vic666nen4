@@ -188,6 +188,12 @@ if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
         "DiplomacyActionView",
         "DiplomacyDealView",
         "WorldCrisisPopup",
+        "WorldCongressIntro",
+        "WorldCongressBetweenTurns",
+        "PausePanel",
+        "NewTurnPanel",
+        "PlayerChange",
+        "PBCNotificationPopup",
         "Automation_NarrationPopup",
     }
     for i = 1, #lockPopups do

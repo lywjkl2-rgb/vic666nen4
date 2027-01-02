@@ -335,6 +335,10 @@ class TurnRunner:
                         cur_state = self.bridge.capture_state()
                 probe = self.bridge.probe_blockers()
                 if not probe.turn_ready:
+                    mid_holds = self._clear_async_holds(probe, cur_state, profile)
+                    if mid_holds:
+                        results.extend(mid_holds)
+                        blockers_resolved.extend(r.action_kind for r in mid_holds if r.ok)
                     if self.blocker_settle_s > 0:
                         time.sleep(self.blocker_settle_s)
                     continue

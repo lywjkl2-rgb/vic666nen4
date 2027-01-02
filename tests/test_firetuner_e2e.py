@@ -1341,4 +1341,118 @@ def test_t109_all_city_states_at_war_no_endturn_blocking_and_envoy_dismiss() -> 
     assert ("ACTION", "999") not in calls
 
 
+def test_t55_world_congress_intro_and_load_screen_auto_click() -> None:
+    """Verify T55 WorldCongressIntro detection/Continue click and LoadScreen ActivateButton auto-click."""
+    from importlib import resources
+
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.live_bridge import build_load_screen_dismiss_lua, parse_blocker_probe_wire
+    from vic6.domain.actions import DismissPopupAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end, GetCurrentGameTurn = function() return 55 end }
+        InterfaceModeTypes = { SELECTION = 0, CINEMATIC = 1 }
+        UI = {
+            CanEndTurn = function() return true end,
+            SetInterfaceMode = function(m) _rec("IFACE", m) end,
+        }
+        Events = { StopAllCameraAnimations = function() _rec("STOP_CAM", "1") end }
+        LuaEvents = { WorldCongressIntro_Close = function() _rec("WC_INTRO_EVT", "1") end }
+        EndTurnBlockingTypes = { NO_ENDTURN_BLOCKING = 0 }
+        NotificationManager = {
+            GetFirstEndTurnBlocking = function() return 0 end,
+            GetAllEndTurnBlocking = function() return {} end,
+            GetList = function() return {} end,
+        }
+        local wcHidden = false
+        local continueBtn = {
+            GetID = function() return "Continue" end,
+            IsHidden = function() return false end,
+            DoLeftClick = function() wcHidden = true; _rec("CLICK", "Continue") end,
+        }
+        local footer = {
+            GetID = function() return "Footer" end,
+            IsHidden = function() return false end,
+            GetChildren = function() return { continueBtn } end,
+        }
+        local wcPanel = {
+            IsHidden = function() return wcHidden end,
+            SetHide = function(_, v) wcHidden = v; _rec("HIDE", tostring(v)) end,
+            GetChildren = function() return { footer } end,
+        }
+        ContextPtr = {
+            LookUpControl = function(_, path)
+                if path == "/InGame/WorldCongressIntro" then return wcPanel end
+                return nil
+            end,
+        }
+        Players = {
+            [0] = {
+                IsTurnActiveComplete = function() return false end,
+                GetCities = function() return { Members = function() return function() return nil end end } end,
+                GetUnits = function() return { Members = function() return function() return nil end end } end,
+            },
+        }
+        """
+    )
+
+    # 1. blocker_probe.lua detects WorldCongressIntro as CINEMATIC_POPUP!
+    probe_lua = (
+        resources.files("vic6.bridge.lua").joinpath("blocker_probe.lua").read_text(encoding="utf-8")
+    )
+    lua.execute(probe_lua)
+    probe = parse_blocker_probe_wire("\n".join(printed))
+    assert any(b.blocker_type == "CINEMATIC_POPUP" and b.message == "WorldCongressIntro" for b in probe.blockers)
+
+    # 2. DismissPopupAction finds deeply nested Continue button, clicks it, fires event, resets mode!
+    printed.clear()
+    calls.clear()
+    lua.execute(
+        "(function()\n"
+        + compile_action_lua(DismissPopupAction(popup_name="CINEMATIC_POPUP:WorldCongressIntro"))
+        + "\nend)()"
+    )
+    assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
+    assert ("CLICK", "Continue") in calls
+    assert ("WC_INTRO_EVT", "1") in calls
+    assert ("IFACE", "0") in calls
+
+    # 3. LoadScreen auto-click: hidden during map gen -> WAITING; visible when ready -> CLICKED!
+    ls_lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    ls_out: list[str] = []
+    ls_clicks: list[str] = []
+    ls_lua.globals().print = lambda *args: ls_out.append("\t".join(str(a) for a in args))
+    ls_lua.globals()._clicked = lambda: ls_clicks.append("BEGIN_GAME")
+    ls_lua.execute(
+        """
+        _btnHidden = true
+        Controls = {
+            ActivateButton = {
+                IsHidden = function() return _btnHidden end,
+                IsDisabled = function() return false end,
+                DoLeftClick = function() _clicked() end,
+            },
+        }
+        """
+    )
+    dismiss_code = build_load_screen_dismiss_lua()
+    ls_lua.execute("(function()\n" + dismiss_code + "\nend)()")
+    assert "__VIC6_LOADSCREEN__|WAITING" in "\n".join(ls_out)
+    assert ls_clicks == []
+
+    ls_out.clear()
+    ls_lua.execute("_btnHidden = false")
+    ls_lua.execute("(function()\n" + dismiss_code + "\nend)()")
+    assert "__VIC6_LOADSCREEN__|CLICKED" in "\n".join(ls_out)
+    assert ls_clicks == ["BEGIN_GAME"]
+
+
+
 

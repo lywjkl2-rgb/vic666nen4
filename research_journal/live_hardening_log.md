@@ -101,8 +101,18 @@
       - 이미 도시가 1개 이상인 **확장 개척자(`is_expansion=True`)**는 밝혀진 지도의 **반경 14타일**까지 합법 정착지를 탐색하고, 적 전투 유닛 인접 1타일 회피·다중 개척자 간 `reserved_targets` 4타일 이상 분산 배정·안개에 막혀 후보가 없을 때 `_step_away_from_cities()`로 도시 바깥으로 전진하도록 전면 개선.
       - `early_survival.py`에 `max_emergency_army = max(5, len(my_cities) * 4)` 전투 유닛 스팸 상한을 추가하고, 생산 대기/이동 중인 `settler_count`를 합산해(`len(my_cities) + settler_count < 3`) 이미 개척자가 있는데 또 개척자를 중복 생산하지 않도록(`blocker_resolver.py` 포함) 교정.
 
-24. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
-    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **63/63 전체 통과** (T109 전원 전쟁 도시국가 회귀 + 확장 개척자 탈출/분산/전사 스팸 상한 회귀 포함).
+24. **T55 실게임 정지 수정: `WorldCongressIntro` 탐지 및 중첩 `Continue` 버튼 자동 닫기** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - **원인**: 온라인 속도 55턴(`run_20270102_064218_g1`, 패배가 아닌 정상 진행 중 — 다른 AI 문명이 패배해 세계 알림이 뜬 것)에서 중세 시대 진입과 함께 **세계 의회 최초 안내창(`WorldCongressIntro`)**이 `CINEMATIC` 모드로 뜨며 `IsTurnActiveComplete=false`로 멈췄습니다. 진단 리포터(`diag_reporter.py`)에는 있었지만 `blocker_probe.lua`의 `lockPopups` 목록에 빠져 있었고, `WorldCongressIntro`의 닫기 버튼 ID인 `Continue`도 클릭 목록에 없었습니다.
+    - **수정**: `blocker_probe.lua`에 `WorldCongressIntro`, `WorldCongressBetweenTurns`, `PausePanel`, `NewTurnPanel`, `PlayerChange`, `PBCNotificationPopup`을 추가하고, `CINEMATIC_POPUP` 닫기가 깊이 8단계까지 보이는 `Continue`/`OK`/`Accept`/`Done` 버튼을 자동 탐색·클릭하며 `LuaEvents.WorldCongressIntro_Close()`까지 호출하도록 강화. `mvp_runner.py`가 `turn_ready=False` 중에도 비동기 팝업을 즉시 해제하도록 보강.
+
+25. **완전 무인 재시작 업그레이드: 로딩 화면 `'게임 시작'`(`ActivateButton`) 자동 클릭 & 120초 강제 종료 폐지** ([`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`cli.py`](../src/vic6/cli.py))
+    - **원인**: `Network.RestartGame()`으로 새 판 로딩이 끝나면 문명 6는 지도자 소개 로딩 화면(`LoadScreen`)에서 플레이어가 **'게임 시작'(`Controls.ActivateButton`)**을 누를 때까지 `InGame`을 열어 주지 않습니다. 기존 코드는 사람이 눌러 줄 때까지 기다리다 120초 만에 타임아웃으로 종료해 버렸습니다.
+    - **수정**:
+      - `LiveFireTunerBridge.try_dismiss_load_screen()` 구현: FireTuner로 `LoadScreen` Lua 상태(및 `FrontEnd`/`InGame`/`Main State` 교차 경로)를 조회해, 맵 생성이 끝나 `Controls.ActivateButton`이 화면에 나타나자마자(`IsHidden()==false`, `IsDisabled()==false`) **`DoLeftClick()`으로 '게임 시작' 버튼을 완전 자동 클릭**합니다(창이 백그라운드에 있어도 마우스·키보드를 전혀 방해하지 않음).
+      - `--reload-timeout` 옵션 추가(**기본값 `0` = 무제한 대기**): 자리를 비운 사이 절대 120초 만에 스스로 종료하지 않고, 로딩 화면 자동 클릭을 계속 시도하며 30초마다 상태 로그만 출력해 새 판이 열리면 즉시 이어 달립니다.
+
+26. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
+    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **64/64 전체 통과** (`WorldCongressIntro` 중첩 `Continue` 클릭 + `LoadScreen` 로딩 중 `WAITING`→완료 시 `CLICKED` 회귀 포함).
 
 ---
 
@@ -113,6 +123,8 @@
 - **느슨한 UI 검사(`bTestVisible=true`) vs 실제 실행 검사(`false`)**: 게임 UI에서 "버튼을 회색으로라도 화면에 띄울지" 물어보는 검사가 `true`이고, "지금 당장 눌러서 실행되는지" 물어보는 진짜 검사가 `false`입니다. `true`를 쓰면 회색 비활성 버튼을 "실행 가능!"으로 착각해 명령이 씹히게 됩니다.
 - **소프트 블로커 vs 필수 블로커**: 기술·생산·정책·시대 서약처럼 반드시 선택해야 다음 턴으로 넘어가는 게 필수 블로커이고, "아직 이동력이 조금 남은 유닛이 있다"는 단순 안내가 소프트 블로커입니다. 문명 6에서는 필수 블로커만 0개면 소프트 유닛 알림이 남아도 턴 종료가 합법적으로 통과됩니다.
 - **`GetFirstEndTurnBlocking` vs `GetAllEndTurnBlocking`**: 문명 6 우측 하단 버튼(`ActionPanel.lua`)이 실제로 쳐다보는 최종 판정관이 `GetFirstEndTurnBlocking`입니다. 모든 도시국가와 전쟁 중이라 사절을 보낼 곳이 없을 때, 최종 판정관은 이미 "통과(`NO_ENDTURN_BLOCKING`, 파란 다음 턴 버튼)"를 띄웠는데 보조 목록(`GetAllEndTurnBlocking`)에 옛 사절 알림이 찌꺼기로 남는 경우가 있습니다.
+- **`LoadScreen` & `Controls.ActivateButton`**: 새 게임을 시작하거나 `Network.RestartGame()`을 누르면 뜨는 지도자 소개 로딩 화면이 `LoadScreen`입니다. 맵 생성 중에는 숨겨져 있다가 로딩이 끝나는 순간 나타나는 '게임 시작' 버튼의 공식 내부 이름이 `ActivateButton`입니다.
+- **`WorldCongressIntro`**: 게임 중 처음으로 세계 의회가 열리는 중세 시대에 딱 한 번 뜨는 안내 팝업입니다. 화면을 시네마틱 모드로 잠그고 `Continue` 버튼을 누를 때까지 다음 턴 진행을 멈춥니다.
 - **`SetGovernmentChangeConsidered(true)`**: "새 정부 체제가 열렸지만 확인했고(바꾸거나 현 체제를 유지하기로 결정했음)"라고 문명 6 엔진에 도장을 찍어주는 공식 함수입니다. 이 도장이 없으면 단순 알림 닫기만으로는 절대 턴이 넘어가지 않습니다.
 - **확장 개척자 탐색 반경(`max_search_radius=14`) & 예약 분산(`reserved_targets`)**: 1턴 수도 개척자는 빨리 정착해야 해서 반경 2타일만 보지만, 수도에서 새로 뽑은 2~4번째 개척자는 문명 6의 '도시 간 최소 4타일 간격' 규칙 때문에 반경 2타일 안에는 절대 도시를 못 짓습니다. 반경을 14타일로 넓히고 개척자끼리 서로 4타일 이상 떨어진 서로 다른 후보지를 예약해 흩어지게 만든 장치입니다.
 - **Lua 배치 실행(`execute_batch`)**: 유닛 이동·건설·연구 명령 15개를 게임에 한 개씩 15번 왕복해서 보내는 대신, 장바구니 하나에 담아 **딱 1번 통신으로 한꺼번에 처리**하는 터보 기법입니다.
@@ -124,6 +136,7 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 T109 업그레이드는 **두 가지 황당한 습관을 동시에 고친 것**입니다.  
-1. **신호등 오작동 수정**: 문명 6 정식 신호등(`GetFirstEndTurnBlocking`)에는 이미 **파란불("다음 턴")**이 켜졌는데, 보조 전광판(`GetAllEndTurnBlocking`)에 "사절 보내세요(갈 곳 없음)" 안내 문구가 안 꺼져 있다고 봇이 90초 동안 출발을 거부하던 습관을 고쳐 **정식 신호등에 파란불이 켜지면 즉시 다음 턴을 누르게** 했습니다.  
-2. **집 앞 2걸음 시야 교정**: 새 분점(2~4번째 도시)은 본점에서 최소 **4블록 떨어져야** 낼 수 있는데, 개척자 내비게이션이 **집 앞 2블록까지만 검색**하게 되어 있어서 개척자 4명이 본점 현관 앞에서 갈 곳을 못 찾고 100턴째 서성대던 치명적 버그를 고쳐, 이제 **14블록 밖까지 훑고 서로 다른 분점 자리를 나눠 맡아 즉시 출발**하며 본점이 전사만 14명씩 무한 채용하지 못하도록 상한선도 걸었습니다.
+비유하자면 이번 패치는 **밤새 자동 세탁·건조를 돌려놓았는데 중간 문이 잠겨 멈추던 두 군데를 전부 자동화한 것**입니다.  
+1. **55턴 정지 원인**: 패배한 게 아니라, 1판이 잘 굴러가던 55턴(중세 진입)에 **"세계 의회에 오신 것을 환영합니다"** 안내 창(`WorldCongressIntro`)이 떠서 `계속(Continue)` 버튼을 눌러줄 사람이 없어 멈춘 것이었습니다 → 이제 봇이 그 안내창까지 스스로 찾아 `계속` 버튼을 누르고 넘어갑니다.  
+2. **로딩 창 자동 출발 & 무제한 대기**: 1판 끝나고 새 판을 열 때 문명 6의 **"게임 시작" 버튼**을 사람이 직접 눌러야 해서 2분(120초) 뒤 강제 종료되던 문제를 고쳐, 이제 **로딩이 끝나자마자 봇이 게임 내부에서 '게임 시작' 버튼을 스스로 누르고 들어가며**, 설령 로딩이 길어져도 120초 만에 멋대로 종료하지 않고 끝까지 대기하도록 바꿨습니다.
+
