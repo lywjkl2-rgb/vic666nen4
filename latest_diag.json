@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_065730_g1",
-  "timestamp_utc": "2027-01-02T07:00:34.067513+00:00",
+  "run_id": "run_20270102_070421_g2",
+  "timestamp_utc": "2027-01-02T07:08:15.131603+00:00",
   "reason": "TURN_END_BLOCKED",
-  "turn": 38,
+  "turn": 36,
   "live_diag": {
     "meta": {
-      "turn": 38,
+      "turn": 36,
       "local_player_id": 0,
       "is_turn_active_complete": "true",
       "is_processing_messages": "false",
@@ -18,25 +18,19 @@
     ],
     "notifications": [
       {
-        "id": "66",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
         "id": "102",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "239",
-        "type": "NOTIFICATION_CIVIC_DISCOVERED",
+        "id": "136",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "국가 노동력이(가) 연구 완료"
+        "message": "불가사의 완료"
       },
       {
-        "id": "240",
+        "id": "365",
         "type": "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
         "end_turn_blocking": "-513644209",
         "message": "생산 품목 선택"
@@ -46,127 +40,151 @@
     "visible_popups": [],
     "ready_units": [
       {
-        "id": "458752",
-        "type": "UNIT_ARCHER",
-        "coord": "66,24",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "25,18",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
       },
       {
-        "id": "393218",
-        "type": "UNIT_SETTLER",
-        "coord": "68,26",
-        "moves": "3",
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "26,16",
+        "moves": "2",
         "ready_to_select": "false",
         "activity": "75236491"
       },
       {
         "id": "327683",
+        "type": "UNIT_SLINGER",
+        "coord": "24,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "393220",
         "type": "UNIT_SETTLER",
-        "coord": "67,23",
-        "moves": "3",
+        "coord": "22,18",
+        "moves": "2",
         "ready_to_select": "false",
         "activity": "75236491"
       },
       {
-        "id": "524292",
-        "type": "UNIT_SCOUT",
-        "coord": "65,26",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "id": "458757",
+        "type": "UNIT_ARCHER",
+        "coord": "26,16",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
       },
       {
-        "id": "589829",
+        "id": "524294",
+        "type": "UNIT_SETTLER",
+        "coord": "25,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "589831",
+        "type": "UNIT_TRADER",
+        "coord": "24,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "655368",
         "type": "UNIT_ARCHER",
-        "coord": "67,26",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "coord": "23,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
       }
     ]
   },
   "recent_turns": [
     {
-      "turn": 29,
-      "win_prob": 0.0178,
-      "actions": 12,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1407.82
-    },
-    {
-      "turn": 30,
-      "win_prob": 0.0184,
-      "actions": 13,
-      "blockers": 3,
-      "ended": true,
-      "ms": 2704.28
-    },
-    {
-      "turn": 31,
-      "win_prob": 0.018,
-      "actions": 12,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1064.79
-    },
-    {
-      "turn": 32,
-      "win_prob": 0.0185,
-      "actions": 10,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1249.29
-    },
-    {
-      "turn": 33,
-      "win_prob": 0.0183,
-      "actions": 10,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1121.79
-    },
-    {
-      "turn": 34,
-      "win_prob": 0.0183,
+      "turn": 27,
+      "win_prob": 0.0196,
       "actions": 9,
       "blockers": 0,
       "ended": true,
-      "ms": 1109.65
+      "ms": 927.67
+    },
+    {
+      "turn": 28,
+      "win_prob": 0.0194,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1152.19
+    },
+    {
+      "turn": 29,
+      "win_prob": 0.0193,
+      "actions": 9,
+      "blockers": 0,
+      "ended": true,
+      "ms": 855.54
+    },
+    {
+      "turn": 30,
+      "win_prob": 0.0191,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 989.41
+    },
+    {
+      "turn": 31,
+      "win_prob": 0.0198,
+      "actions": 17,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2814.94
+    },
+    {
+      "turn": 32,
+      "win_prob": 0.0196,
+      "actions": 18,
+      "blockers": 6,
+      "ended": true,
+      "ms": 1843.66
+    },
+    {
+      "turn": 33,
+      "win_prob": 0.0195,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 989.63
+    },
+    {
+      "turn": 34,
+      "win_prob": 0.0194,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1154.37
     },
     {
       "turn": 35,
-      "win_prob": 0.0182,
-      "actions": 12,
+      "win_prob": 0.0192,
+      "actions": 10,
       "blockers": 0,
       "ended": true,
-      "ms": 1094.58
+      "ms": 890.63
     },
     {
       "turn": 36,
-      "win_prob": 0.0182,
-      "actions": 11,
-      "blockers": 0,
-      "ended": true,
-      "ms": 886.51
-    },
-    {
-      "turn": 37,
-      "win_prob": 0.0181,
-      "actions": 12,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1086.18
-    },
-    {
-      "turn": 38,
-      "win_prob": 0.0179,
-      "actions": 25,
-      "blockers": 15,
+      "win_prob": 0.0191,
+      "actions": 20,
+      "blockers": 9,
       "ended": false,
-      "ms": 2627.84
+      "ms": 1914.17
     }
   ],
   "lua_log_tail": [
@@ -185,7 +203,7 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "remaining_blockers": "NOTIFICATION_CHOOSE_CITY_PRODUCTION(생산 품목 선택), ENDTURN_BLOCKING_PRODUCTION(FirstEndTurnBlocking), CHOOSE_PRODUCTION(LOC_CITY_HA_NOI)",
+    "remaining_blockers": "NOTIFICATION_CHOOSE_CITY_PRODUCTION(생산 품목 선택), ENDTURN_BLOCKING_PRODUCTION(FirstEndTurnBlocking), CHOOSE_PRODUCTION(LOC_CITY_NAME_URUK)",
     "failed_actions": []
   }
 }
