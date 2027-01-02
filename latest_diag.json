@@ -1,63 +1,43 @@
 {
-  "run_id": "run_20270102_071627_g1",
-  "timestamp_utc": "2027-01-02T07:22:51.093051+00:00",
+  "run_id": "run_20270102_072757_g1",
+  "timestamp_utc": "2027-01-02T07:31:28.882649+00:00",
   "reason": "TURN_ADVANCE_STALL",
-  "turn": 50,
+  "turn": 21,
   "live_diag": {
     "meta": {
-      "turn": 50,
+      "turn": 21,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
       "ui_can_end_turn": "true",
       "interface_mode": "SELECTION"
     },
-    "first_blocking": "-138271579",
-    "all_blocking": [
-      "-138271579"
-    ],
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
     "notifications": [
       {
-        "id": "41",
+        "id": "101",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "240",
-        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "id": "131",
+        "type": "NOTIFICATION_TECH_DISCOVERED",
         "end_turn_blocking": "0",
-        "message": "패배!"
+        "message": "도예이(가) 연구 완료"
       },
       {
-        "id": "267",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "id": "138",
+        "type": "NOTIFICATION_PLAYER_MET",
         "end_turn_blocking": "0",
-        "message": "불가사의 완료"
+        "message": "새로운 문명 만남"
       },
       {
-        "id": "280",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "id": "139",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
         "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "316",
-        "type": "NOTIFICATION_REBELLION",
-        "end_turn_blocking": "0",
-        "message": "도시 충성심 하락"
-      },
-      {
-        "id": "333",
-        "type": "NOTIFICATION_RIVER_FLOODS_SEV2",
-        "end_turn_blocking": "0",
-        "message": "기록적인 강 범람"
-      },
-      {
-        "id": "334",
-        "type": "NOTIFICATION_WORLD_CONGRESS_RESULTS",
-        "end_turn_blocking": "-138271579",
-        "message": "LOC_NOTIFICATION_WORLD_CONGRESS_RESULTS_MESSAGE"
+        "message": "새로운 문명 접촉"
       }
     ],
     "open_diplo_sessions": [],
@@ -65,18 +45,10 @@
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_MEROE",
-        "pop": "5",
-        "bq_size": "1",
-        "bq_hash": "299201842",
-        "can_builder": "true"
-      },
-      {
-        "id": "196610",
-        "name": "LOC_CITY_NAME_IKEN",
+        "name": "LOC_CITY_NAME_TYRE",
         "pop": "3",
         "bq_size": "1",
-        "bq_hash": "-2025065568",
+        "bq_hash": "-490823986",
         "can_builder": "true"
       }
     ],
@@ -84,133 +56,117 @@
       {
         "id": "196608",
         "type": "UNIT_SCOUT",
-        "coord": "67,13",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "coord": "17,24",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
       },
       {
         "id": "131073",
         "type": "UNIT_WARRIOR",
-        "coord": "72,17",
+        "coord": "17,27",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "18,24",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
         "id": "327683",
-        "type": "UNIT_BUILDER",
-        "coord": "71,18",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "589828",
         "type": "UNIT_SETTLER",
-        "coord": "75,19",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "458757",
-        "type": "UNIT_BUILDER",
-        "coord": "74,19",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "524294",
-        "type": "UNIT_BUILDER",
-        "coord": "73,19",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "coord": "18,29",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "75236491"
       }
     ]
   },
   "recent_turns": [
     {
-      "turn": 41,
-      "win_prob": 0.0176,
-      "actions": 10,
-      "blockers": 0,
-      "ended": true,
-      "ms": 774.03
-    },
-    {
-      "turn": 42,
-      "win_prob": 0.0176,
-      "actions": 12,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1475.63
-    },
-    {
-      "turn": 43,
-      "win_prob": 0.0187,
-      "actions": 13,
+      "turn": 12,
+      "win_prob": 0.0654,
+      "actions": 6,
       "blockers": 1,
       "ended": true,
-      "ms": 1051.41
+      "ms": 827.4
     },
     {
-      "turn": 44,
-      "win_prob": 0.0187,
-      "actions": 18,
-      "blockers": 5,
+      "turn": 13,
+      "win_prob": 0.0513,
+      "actions": 6,
+      "blockers": 1,
       "ended": true,
-      "ms": 1980.47
+      "ms": 825.38
     },
     {
-      "turn": 45,
+      "turn": 14,
+      "win_prob": 0.0281,
+      "actions": 8,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1124.89
+    },
+    {
+      "turn": 15,
+      "win_prob": 0.0248,
+      "actions": 6,
+      "blockers": 1,
+      "ended": true,
+      "ms": 858.78
+    },
+    {
+      "turn": 16,
+      "win_prob": 0.0255,
+      "actions": 9,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1124.47
+    },
+    {
+      "turn": 17,
+      "win_prob": 0.0231,
+      "actions": 5,
+      "blockers": 0,
+      "ended": true,
+      "ms": 691.16
+    },
+    {
+      "turn": 18,
+      "win_prob": 0.0213,
+      "actions": 7,
+      "blockers": 1,
+      "ended": true,
+      "ms": 918.93
+    },
+    {
+      "turn": 19,
       "win_prob": 0.0201,
-      "actions": 14,
+      "actions": 6,
       "blockers": 1,
       "ended": true,
-      "ms": 1036.01
+      "ms": 856.23
     },
     {
-      "turn": 46,
-      "win_prob": 0.02,
-      "actions": 12,
-      "blockers": 0,
+      "turn": 20,
+      "win_prob": 0.0193,
+      "actions": 8,
+      "blockers": 1,
       "ended": true,
-      "ms": 795.12
+      "ms": 891.64
     },
     {
-      "turn": 47,
-      "win_prob": 0.0199,
-      "actions": 17,
-      "blockers": 5,
+      "turn": 21,
+      "win_prob": 0.0189,
+      "actions": 14,
+      "blockers": 7,
       "ended": true,
-      "ms": 2069.61
-    },
-    {
-      "turn": 48,
-      "win_prob": 0.0198,
-      "actions": 12,
-      "blockers": 0,
-      "ended": true,
-      "ms": 856.31
-    },
-    {
-      "turn": 49,
-      "win_prob": 0.0184,
-      "actions": 10,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1025.42
-    },
-    {
-      "turn": 50,
-      "win_prob": 0.0183,
-      "actions": 12,
-      "blockers": 2,
-      "ended": true,
-      "ms": 2368.79
+      "ms": 2038.05
     }
   ],
   "lua_log_tail": [
@@ -229,6 +185,6 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "remaining_blockers": "NOTIFICATION_WORLD_CONGRESS_RESULTS(LOC_NOTIFICATION_WORLD_CONGRESS_RESULTS_MESSAGE), BLOCKING_-138271579(FirstEndTurnBlocking)"
+    "remaining_blockers": "없음"
   }
 }
