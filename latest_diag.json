@@ -1,153 +1,260 @@
 {
-  "run_id": "run_20270102_115951_g5",
-  "timestamp_utc": "2027-01-02T12:04:18.629454+00:00",
-  "reason": "GAME_OVER",
-  "turn": 50,
+  "run_id": "run_20270102_121712_g1",
+  "timestamp_utc": "2027-01-02T12:26:15.716896+00:00",
+  "reason": "TURN_ADVANCE_STALL",
+  "turn": 77,
   "live_diag": {
     "meta": {
-      "turn": 50,
+      "turn": 77,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
       "ui_can_end_turn": "true",
       "interface_mode": "SELECTION"
     },
-    "first_blocking": "NO_ENDTURN_BLOCKING",
-    "all_blocking": [],
+    "first_blocking": "ENDTURN_BLOCKING_UNITS",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_UNITS"
+    ],
     "notifications": [
       {
-        "id": "95",
+        "id": "54",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "122",
+        "id": "99",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "460",
+        "id": "255",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "599",
+        "id": "331",
         "type": "NOTIFICATION_PLAYER_DEFEATED",
         "end_turn_blocking": "0",
         "message": "패배!"
       },
       {
-        "id": "608",
-        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
+        "id": "348",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
         "end_turn_blocking": "0",
-        "message": "누리 도시 총독 제거"
+        "message": "패배!"
       },
       {
-        "id": "609",
-        "type": "NOTIFICATION_GOVERNOR_IDLE",
+        "id": "754",
+        "type": "NOTIFICATION_CITY_LOW_AMENITIES",
         "end_turn_blocking": "0",
-        "message": "한가한 총독"
+        "message": "더 높은 쾌적도 필요"
+      },
+      {
+        "id": "774",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
+      },
+      {
+        "id": "775",
+        "type": "NOTIFICATION_PLAYER_MET",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 만남"
+      },
+      {
+        "id": "776",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 접촉"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [
-      "EndGameMenu"
-    ],
+    "visible_popups": [],
     "cities": [
       {
-        "id": "131073",
-        "name": "LOC_CITY_NAME_NURI",
-        "pop": "4",
+        "id": "65536",
+        "name": "LOC_CITY_NAME_WASHINGTON",
+        "pop": "6",
         "bq_size": "1",
-        "bq_hash": "0",
-        "can_builder": "false"
+        "bq_hash": "-798712536",
+        "can_builder": "true"
       }
     ],
-    "ready_units": []
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "20,26",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "16,24",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "327682",
+        "type": "UNIT_SETTLER",
+        "coord": "16,25",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "393219",
+        "type": "UNIT_SLINGER",
+        "coord": "16,26",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "458756",
+        "type": "UNIT_SLINGER",
+        "coord": "17,23",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "524293",
+        "type": "UNIT_SLINGER",
+        "coord": "17,26",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "589830",
+        "type": "UNIT_SETTLER",
+        "coord": "18,24",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "720904",
+        "type": "UNIT_SETTLER",
+        "coord": "17,26",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "851978",
+        "type": "UNIT_ARCHER",
+        "coord": "16,28",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "917515",
+        "type": "UNIT_SETTLER",
+        "coord": "16,26",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "983052",
+        "type": "UNIT_SETTLER",
+        "coord": "17,26",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
   },
   "recent_turns": [
     {
-      "turn": 41,
-      "win_prob": 0.0211,
+      "turn": 68,
+      "win_prob": 0.0175,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 995.21
+    },
+    {
+      "turn": 69,
+      "win_prob": 0.0175,
       "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1115.67
+    },
+    {
+      "turn": 70,
+      "win_prob": 0.0175,
+      "actions": 15,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1188.23
+    },
+    {
+      "turn": 71,
+      "win_prob": 0.0174,
+      "actions": 16,
       "blockers": 2,
       "ended": true,
-      "ms": 1341.03
+      "ms": 2343.87
     },
     {
-      "turn": 42,
-      "win_prob": 0.0209,
-      "actions": 12,
+      "turn": 72,
+      "win_prob": 0.0174,
+      "actions": 16,
       "blockers": 1,
       "ended": true,
-      "ms": 1152.69
+      "ms": 1387.71
     },
     {
-      "turn": 43,
-      "win_prob": 0.0208,
-      "actions": 14,
+      "turn": 73,
+      "win_prob": 0.0174,
+      "actions": 16,
       "blockers": 1,
       "ended": true,
-      "ms": 1290.6
+      "ms": 1157.12
     },
     {
-      "turn": 44,
-      "win_prob": 0.0207,
-      "actions": 14,
+      "turn": 74,
+      "win_prob": 0.0174,
+      "actions": 15,
       "blockers": 1,
       "ended": true,
-      "ms": 1260.28
+      "ms": 1152.67
     },
     {
-      "turn": 45,
-      "win_prob": 0.0185,
-      "actions": 10,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1026.13
-    },
-    {
-      "turn": 46,
-      "win_prob": 0.0183,
+      "turn": 75,
+      "win_prob": 0.0173,
       "actions": 13,
       "blockers": 0,
       "ended": true,
-      "ms": 927.82
+      "ms": 858.61
     },
     {
-      "turn": 47,
-      "win_prob": 0.0181,
-      "actions": 13,
+      "turn": 76,
+      "win_prob": 0.0173,
+      "actions": 14,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1025.47
+    },
+    {
+      "turn": 77,
+      "win_prob": 0.0173,
+      "actions": 18,
       "blockers": 3,
       "ended": true,
-      "ms": 1185.06
-    },
-    {
-      "turn": 48,
-      "win_prob": 0.018,
-      "actions": 8,
-      "blockers": 0,
-      "ended": true,
-      "ms": 657.97
-    },
-    {
-      "turn": 49,
-      "win_prob": 0.018,
-      "actions": 8,
-      "blockers": 1,
-      "ended": true,
-      "ms": 959.25
-    },
-    {
-      "turn": 50,
-      "win_prob": 0.0179,
-      "actions": 8,
-      "blockers": 0,
-      "ended": true,
-      "ms": 759.48
+      "ms": 1416.69
     }
   ],
   "lua_log_tail": [
@@ -166,7 +273,6 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "won": false,
-    "victory_type": "DEFEAT_ELIMINATED"
+    "remaining_blockers": "NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_UNITS(FirstEndTurnBlocking)"
   }
 }
