@@ -186,28 +186,69 @@ def _windows_known_documents_dir() -> Path | None:
     return None
 
 
-def candidate_civ6_user_data_dirs(env: dict[str, str] | None = None) -> list[Path]:
-    """Return prioritized Civ 6 user-data directories (parent of `Mods/` and `Mods.sqlite`)."""
+def candidate_mods_parent_dirs(env: dict[str, str] | None = None) -> list[Path]:
+    """Return prioritized Civ 6 local `Mods/` parent directories (`Documents/My Games/...`).
+
+    IMPORTANT: On Windows 11 Steam Civ 6, `AppOptions.txt` and `Logs/` live in
+    `%LOCALAPPDATA%\\Firaxis Games\\Sid Meier's Civilization VI`, whereas local unpacked
+    mods (`Mods\\<ModName>\\*.modinfo`) and `Saves\\` are scanned from
+    `Documents\\My Games\\Sid Meier's Civilization VI\\Mods` (including OneDrive-redirected
+    Documents via `SHGetKnownFolderPath(FOLDERID_Documents)`).
+    """
     e = env if env is not None else dict(os.environ)
     candidates: list[Path] = []
 
-    # 1. Parent directories of candidate AppOptions.txt locations (includes %LOCALAPPDATA% & OneDrive)
-    for app_opt in candidate_appoptions_paths(env=e):
-        candidates.append(app_opt.parent)
-
-    # 2. Exact Windows Known Folder Documents path (handles localized/OneDrive Documents)
+    # 1. Exact Windows Known Folder Documents path (exact Win32 API Civ 6 itself calls!)
     known_docs = _windows_known_documents_dir()
     if known_docs is not None:
         candidates.append(known_docs / "My Games" / "Sid Meier's Civilization VI")
 
-    # Deduplicate preserving order
+    # 2. Standard %USERPROFILE%\Documents\My Games\Sid Meier's Civilization VI
+    userprofile = e.get("USERPROFILE")
+    if userprofile:
+        candidates.append(
+            Path(userprofile) / "Documents" / "My Games" / "Sid Meier's Civilization VI"
+        )
+
+    # 3. OneDrive-redirected Documents fallback
+    onedrive = e.get("OneDrive") or e.get("ONEDRIVE")
+    if onedrive:
+        candidates.append(
+            Path(onedrive) / "Documents" / "My Games" / "Sid Meier's Civilization VI"
+        )
+
+    # 4. Cross-OS fallbacks (macOS / Linux)
+    home = Path.home()
+    candidates.extend(
+        [
+            home / "Documents" / "My Games" / "Sid Meier's Civilization VI",
+            home
+            / "Library"
+            / "Application Support"
+            / "Sid Meier's Civilization VI"
+            / "Mods",
+            home / ".local" / "share" / "aspyr-media" / "Sid Meier's Civilization VI",
+        ]
+    )
+
     seen: set[Path] = set()
     ordered: list[Path] = []
     for p in candidates:
-        if p not in seen:
-            seen.add(p)
-            ordered.append(p)
+        parent = p.parent if p.name == "Mods" else p
+        if parent not in seen:
+            seen.add(parent)
+            ordered.append(parent)
     return ordered
+
+
+def candidate_civ6_user_data_dirs(env: dict[str, str] | None = None) -> list[Path]:
+    """Return all Civ 6 user-data directories (both `Documents/My Games` and `%LOCALAPPDATA%`)."""
+    e = env if env is not None else dict(os.environ)
+    candidates: list[Path] = list(candidate_mods_parent_dirs(env=e))
+    for app_opt in candidate_appoptions_paths(env=e):
+        if app_opt.parent not in candidates:
+            candidates.append(app_opt.parent)
+    return candidates
 
 
 def resolve_mods_root(
@@ -215,24 +256,42 @@ def resolve_mods_root(
     mods_dir_override: Path | None = None,
     env: dict[str, str] | None = None,
 ) -> Path:
-    """Resolve the active Civ 6 `Mods/` directory (preferring the folder containing `Mods.sqlite`)."""
+    """Resolve the active Civ 6 local `Mods/` directory (`Documents/My Games/.../Mods`)."""
     if mods_dir_override is not None:
         return mods_dir_override
 
-    user_dirs = candidate_civ6_user_data_dirs(env=env)
-    # 1. Prefer an existing directory containing Civ 6's active Mods.sqlite (newest if multiple)
-    sqlite_dirs = [d for d in user_dirs if (d / "Mods.sqlite").is_file()]
-    if sqlite_dirs:
-        sqlite_dirs.sort(key=lambda d: (d / "Mods.sqlite").stat().st_mtime, reverse=True)
-        return sqlite_dirs[0] / "Mods"
-
-    # 2. Next prefer an existing user-data directory containing AppOptions.txt or Mods/
-    for d in user_dirs:
-        if (d / "AppOptions.txt").is_file() or (d / "Mods").is_dir():
+    doc_dirs = candidate_mods_parent_dirs(env=env)
+    # 1. Prefer an existing Documents\My Games\Sid Meier's Civilization VI dir with Saves/ or Mods/
+    for d in doc_dirs:
+        if (d / "Saves").is_dir() or (d / "Mods").is_dir() or (d / "Mods.sqlite").is_file():
             return d / "Mods"
 
-    # 3. Fallback to first candidate
-    return user_dirs[0] / "Mods"
+    # 2. Next prefer an existing Documents\My Games\Sid Meier's Civilization VI folder
+    for d in doc_dirs:
+        if d.is_dir():
+            return d / "Mods"
+
+    # 3. Fallback to the primary Known-Folder Documents path (created on install)
+    return doc_dirs[0] / "Mods"
+
+
+def cleanup_misplaced_localappdata_mod(env: dict[str, str] | None = None) -> Path | None:
+    """Remove any old copy mistakenly placed under `%LOCALAPPDATA%\\Firaxis Games\\...\\Mods`."""
+    e = env if env is not None else dict(os.environ)
+    local_appdata = e.get("LOCALAPPDATA")
+    if not local_appdata:
+        return None
+    stale = (
+        Path(local_appdata)
+        / "Firaxis Games"
+        / "Sid Meier's Civilization VI"
+        / "Mods"
+        / MOD_DIR_NAME
+    )
+    if stale.is_dir():
+        shutil.rmtree(stale)
+        return stale
+    return None
 
 
 def candidate_civ6_install_dirs(env: dict[str, str] | None = None) -> list[Path]:
@@ -299,11 +358,24 @@ def find_vanilla_loadscreen_lua(
     return None
 
 
-def check_mod_enabled_in_sqlite(mods_root: Path) -> bool | None:
+def check_mod_enabled_in_sqlite(
+    mods_root: Path,
+    *,
+    env: dict[str, str] | None = None,
+    search_global_user_dirs: bool = True,
+) -> bool | None:
     """Inspect Civ 6's `Mods.sqlite` (read-only) to check whether `Vic6AutoStart` is enabled."""
-    db_path = mods_root.parent / "Mods.sqlite"
-    if not db_path.is_file():
+    db_candidates: list[Path] = [mods_root.parent / "Mods.sqlite"]
+    if search_global_user_dirs:
+        for d in candidate_civ6_user_data_dirs(env=env):
+            p = d / "Mods.sqlite"
+            if p not in db_candidates:
+                db_candidates.append(p)
+    existing_dbs = [p for p in db_candidates if p.is_file()]
+    if not existing_dbs:
         return None
+    existing_dbs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    db_path = existing_dbs[0]
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
@@ -317,7 +389,6 @@ def check_mod_enabled_in_sqlite(mods_root: Path) -> bool | None:
             if row is not None:
                 return bool(row[0])
         except sqlite3.OperationalError:
-            # Fallback schema used in some Civ 6 patches: Mods(ModId, ...) + ModSettings/ModProperties
             try:
                 cur = conn.execute(
                     "SELECT Enabled FROM Mods WHERE ModId = ? LIMIT 1",
@@ -348,7 +419,15 @@ def inspect_autostart_mod(
     lua_file = mod_dir / "UI" / "LoadScreen.lua"
     installed = modinfo.is_file() and lua_file.is_file()
     source_ls = find_vanilla_loadscreen_lua(civ6_dir_override=civ6_dir_override, env=env)
-    enabled = check_mod_enabled_in_sqlite(mods_root) if installed else None
+    enabled = (
+        check_mod_enabled_in_sqlite(
+            mods_root,
+            env=env,
+            search_global_user_dirs=(mods_dir_override is None),
+        )
+        if installed
+        else None
+    )
     return AutoStartModStatus(
         installed=installed,
         mod_dir=mod_dir if installed else None,
@@ -364,10 +443,11 @@ def install_autostart_mod(
     civ6_dir_override: Path | None = None,
     env: dict[str, str] | None = None,
 ) -> Path:
-    """Build & install `Vic6AutoStart` into Civ 6's `Mods/` directory.
+    """Build & install `Vic6AutoStart` into Civ 6's `Documents/My Games/.../Mods/` directory.
 
     Reads the user's exact local `Base/Assets/UI/FrontEnd/LoadScreen.lua`, appends the pure-UI
     `Vic6AutoStart` hook, and writes `Vic6AutoStart.modinfo` + `UI/LoadScreen.lua`.
+    Also cleans up any stale copy previously installed under `%LOCALAPPDATA%`.
     """
     source_ls = find_vanilla_loadscreen_lua(civ6_dir_override=civ6_dir_override, env=env)
     if source_ls is None:
@@ -379,6 +459,9 @@ def install_autostart_mod(
 
     base_lua = source_ls.read_text(encoding="utf-8", errors="replace")
     patched_lua = patch_loadscreen_lua(base_lua)
+
+    if mods_dir_override is None:
+        cleanup_misplaced_localappdata_mod(env=env)
 
     mods_root = resolve_mods_root(mods_dir_override=mods_dir_override, env=env)
     mod_dir = mods_root / MOD_DIR_NAME
@@ -395,10 +478,13 @@ def uninstall_autostart_mod(
     mods_dir_override: Path | None = None,
     env: dict[str, str] | None = None,
 ) -> bool:
-    """Remove `Vic6AutoStart` from Civ 6's `Mods/` directory. Returns True if removed."""
+    """Remove `Vic6AutoStart` from Civ 6's `Mods/` directory (and any stale LocalAppData copy)."""
+    removed = False
+    if mods_dir_override is None and cleanup_misplaced_localappdata_mod(env=env) is not None:
+        removed = True
     mods_root = resolve_mods_root(mods_dir_override=mods_dir_override, env=env)
     mod_dir = mods_root / MOD_DIR_NAME
     if mod_dir.is_dir():
         shutil.rmtree(mod_dir)
-        return True
-    return False
+        removed = True
+    return removed

@@ -194,7 +194,11 @@
 39. **실게임 키프레임 자동 저장(`keyframes.jsonl`) & 1초 오프라인 리플레이 벤치마크(`vic6 replay-bench`) (`#5`)** ([`telemetry.py`](../src/vic6/eval/telemetry.py), [`live_replay_bench.py`](../src/vic6/eval/live_replay_bench.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`cli.py`](../src/vic6/cli.py), [`test_acceleration_suite.py`](../tests/test_acceleration_suite.py))
     - `TurnTelemetryLogger.maybe_record_keyframe()`이 실게임 중 주요 체크포인트 턴(`T1, T15, T30, T45, T60, T90, T120, T150`)과 승률 급락 턴(`delta <= -8%p`)의 전체 `GameState`를 `runs/<run_id>/keyframes.jsonl`에 자동 보관.
     - `uv run vic6 replay-bench`가 누적된 모든 실게임 키프레임 + 내장 스트레스 시나리오 5종 위에서 `CivFishPlanner`를 게임 실행 없이 **0.03초(국면당 ~5.8ms)** 만에 리플레이해 **5대 전략 KPI(골드 능동 지출 · 민간인 야만인 회피 · 방어/전투 대응 · 확장/개척자 운용 · 정찰/국경 개방)** 점수를 즉시 산출(`--json-out` 전후 비교 지원).
-    - **전체 검증**: `ruff check` 0오류, `mypy` 57개 파일 0오류, `pytest` **75/75 전체 통과**.
+
+40. **`Vic6AutoStart` 모드 미표시 원인 해결 (`%LOCALAPPDATA%` vs `Documents\My Games\...\Mods` 경로 분리)** ([`autostart_mod.py`](../src/vic6/bridge/autostart_mod.py), [`windows11_quickstart.md`](../docs/windows11_quickstart.md), [`test_acceleration_suite.py`](../tests/test_acceleration_suite.py))
+    - **원인**: Windows 11 Steam 문명 6에서 `AppOptions.txt`·`Logs\`는 `%LOCALAPPDATA%\Firaxis Games\Sid Meier's Civilization VI\`로 이전됐지만, **로컬 모드(`Mods\`)와 `Saves\`는 여전히 `Documents\My Games\Sid Meier's Civilization VI\Mods\`에서만 스캔**됩니다. 기존 설치기가 `AppOptions.txt`가 있는 `%LOCALAPPDATA%` 폴더에 모드를 넣는 바람에 인게임 추가 콘텐츠 목록에 표시되지 않았습니다.
+    - **수정**: `resolve_mods_root()`가 Windows `SHGetKnownFolderPath(FOLDERID_Documents)` / `Documents\My Games\Sid Meier's Civilization VI\Mods\`를 최우선으로 설치하도록 수정하고, 이전에 `%LOCALAPPDATA%\...\Mods\Vic6AutoStart`에 잘못 깔린 폴더는 설치 시 자동 정리. `Mods.sqlite` 활성 상태 확인은 양쪽 폴더를 모두 탐색하며, `docs/windows11_quickstart.md`에 모드 설치·키프레임 자동 저장·`vic6 replay-bench` 상세 가이드를 통합했습니다.
+    - **전체 검증**: `ruff check` 0오류, `mypy` 57개 파일 0오류, `pytest` **76/76 전체 통과**.
 
 ---
 

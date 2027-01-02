@@ -1061,7 +1061,8 @@ def install_autostart_mod_cmd(
         click.echo("  - 활성화 상태    : 이미 활성화되어 있습니다! 바로 `vic6 play --turbo --games 5` 실행 가능.")
     else:
         click.echo("\n[마지막 1회 설정]")
-        click.echo("  문명 6 실행 -> 추가 콘텐츠(Additional Content) -> 모드(Mods) -> 'Vic6 Auto-Start (UI Only)' 활성화(체크)")
+        click.echo("  1) 문명 6가 켜져 있었다면 완전히 종료했다가 다시 실행하세요 (부팅 시 Mods 폴더 스캔).")
+        click.echo("  2) 메인 메뉴 -> 추가 콘텐츠(Additional Content) -> 모드(Mods) -> 'Vic6 Auto-Start (UI Only)' 활성화(체크)")
         click.echo("  (한 번만 켜 두면 앞으로 재시작·자리비움 시에도 로딩 화면이 100% 자동 통과됩니다!)")
 
 

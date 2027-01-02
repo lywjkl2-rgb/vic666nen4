@@ -161,6 +161,31 @@ def test_vic6_autostart_installer_and_cli(tmp_path: Path) -> None:
     assert not mod_dir.exists()
 
 
+def test_vic6_autostart_prefers_documents_mods_over_localappdata_and_cleans_stale(
+    tmp_path: Path,
+) -> None:
+    civ6_dir = tmp_path / "SteamCiv6"
+    src_ls = civ6_dir / "Base" / "Assets" / "UI" / "FrontEnd" / "LoadScreen.lua"
+    src_ls.parent.mkdir(parents=True)
+    src_ls.write_text("function OnActivateButtonClicked() end\n", encoding="utf-8")
+
+    local_appdata = tmp_path / "LocalAppData"
+    local_civ = local_appdata / "Firaxis Games" / "Sid Meier's Civilization VI"
+    (local_civ / "Mods" / "Vic6AutoStart").mkdir(parents=True)
+    (local_civ / "AppOptions.txt").write_text("EnableTuner 1\n", encoding="utf-8")
+    (local_civ / "Mods" / "Vic6AutoStart" / "stale.txt").write_text("old", encoding="utf-8")
+
+    userprofile = tmp_path / "UserProfile"
+    docs_civ = userprofile / "Documents" / "My Games" / "Sid Meier's Civilization VI"
+    (docs_civ / "Saves").mkdir(parents=True)
+
+    env = {"LOCALAPPDATA": str(local_appdata), "USERPROFILE": str(userprofile)}
+    installed_dir = install_autostart_mod(civ6_dir_override=civ6_dir, env=env)
+    assert installed_dir == docs_civ / "Mods" / "Vic6AutoStart"
+    assert (installed_dir / "Vic6AutoStart.modinfo").is_file()
+    assert not (local_civ / "Mods" / "Vic6AutoStart").exists()
+
+
 def test_delta_map_snapshot_cuts_wire_tiles_and_preserves_exact_state() -> None:
     plots: dict[tuple[int, int], FakePlot] = {}
     for y in range(10):
