@@ -1,7 +1,7 @@
 {
   "run_id": "run_20270102_163830_g1",
-  "timestamp_utc": "2027-01-02T16:41:54.406099+00:00",
-  "reason": "TURN_END_BLOCKED",
+  "timestamp_utc": "2027-01-02T16:41:57.684692+00:00",
+  "reason": "RESIGNED_HOPELESS",
   "turn": 50,
   "live_diag": {
     "meta": {
@@ -267,24 +267,7 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "remaining_blockers": "NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_UNITS(FirstEndTurnBlocking)",
-    "failed_actions": [],
-    "last_actions": [
-      "OK:send_envoy:envoy:6x1",
-      "OK:send_envoy:envoy:6x1",
-      "OK:send_envoy:envoy:6x1",
-      "OK:send_envoy:envoy:6x1",
-      "OK:send_envoy:envoy:6x1",
-      "OK:dismiss_popup:close_cinematic:NaturalDisasterPopup",
-      "OK:dismiss_popup:close_cinematic:CINEMATIC_MODE",
-      "OK:send_envoy:envoy:6x1",
-      "OK:send_envoy:envoy:6x1",
-      "OK:city_set_production:build:65536:BUILDING_GRANARY:q0",
-      "OK:send_envoy:envoy:6x1",
-      "OK:unit_skip:skip:196608:SKIP",
-      "OK:send_envoy:envoy:6x1",
-      "OK:unit_skip:skip:196608:SKIP",
-      "OK:dismiss_popup:skip_all_units:12"
-    ]
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.9% x6T)"
   }
 }
