@@ -1,57 +1,43 @@
 {
-  "run_id": "run_20270102_162530_g4",
-  "timestamp_utc": "2027-01-02T16:28:29.135970+00:00",
+  "run_id": "run_20270102_162857_g5",
+  "timestamp_utc": "2027-01-02T16:32:59.902609+00:00",
   "reason": "RESIGNED_HOPELESS",
-  "turn": 51,
+  "turn": 50,
   "live_diag": {
     "meta": {
-      "turn": 51,
+      "turn": 50,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
       "ui_can_end_turn": "true",
       "interface_mode": "SELECTION"
     },
-    "first_blocking": "ENDTURN_BLOCKING_UNITS",
-    "all_blocking": [
-      "ENDTURN_BLOCKING_UNITS"
-    ],
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
     "notifications": [
       {
-        "id": "74",
+        "id": "115",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "279",
+        "id": "138",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "518",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "561",
         "type": "NOTIFICATION_PLAYER_DEFEATED",
         "end_turn_blocking": "0",
         "message": "패배!"
-      },
-      {
-        "id": "384",
-        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
-        "end_turn_blocking": "0",
-        "message": "유닛 진급 가능"
-      },
-      {
-        "id": "394",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "418",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "500",
-        "type": "NOTIFICATION_COMMAND_UNITS",
-        "end_turn_blocking": "23669119",
-        "message": "유닛 명령"
       }
     ],
     "open_diplo_sessions": [],
@@ -59,8 +45,8 @@
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_PARIS",
-        "pop": "6",
+        "name": "LOC_CITY_NAME_MASHHAD",
+        "pop": "4",
         "bq_size": "1",
         "bq_hash": "-798712536",
         "can_builder": "true"
@@ -68,159 +54,143 @@
     ],
     "ready_units": [
       {
-        "id": "196608",
-        "type": "UNIT_SCOUT",
-        "coord": "44,25",
-        "moves": "2",
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "28,27",
+        "moves": "1",
         "ready_to_select": "false",
-        "activity": "75236491"
+        "activity": "1225574625"
       },
       {
         "id": "262146",
         "type": "UNIT_BUILDER",
-        "coord": "46,23",
+        "coord": "28,30",
         "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "ready_to_select": "false",
+        "activity": "75236491"
       },
       {
-        "id": "458755",
+        "id": "327683",
+        "type": "UNIT_SLINGER",
+        "coord": "32,31",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "1225574625"
+      },
+      {
+        "id": "524294",
         "type": "UNIT_SETTLER",
-        "coord": "45,27",
+        "coord": "31,31",
         "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "ready_to_select": "false",
+        "activity": "75236491"
       },
       {
-        "id": "393220",
+        "id": "589831",
         "type": "UNIT_ARCHER",
-        "coord": "51,28",
+        "coord": "27,29",
         "moves": "1",
-        "ready_to_select": "false",
-        "activity": "75236491"
+        "ready_to_select": "true",
+        "activity": "1797587246"
       },
       {
-        "id": "524293",
-        "type": "UNIT_ARCHER",
-        "coord": "46,26",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "589830",
-        "type": "UNIT_ARCHER",
-        "coord": "45,27",
+        "id": "786440",
+        "type": "UNIT_SETTLER",
+        "coord": "29,33",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "75236491"
       },
       {
-        "id": "655367",
+        "id": "851977",
         "type": "UNIT_SETTLER",
-        "coord": "46,26",
+        "coord": "29,28",
         "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "720904",
-        "type": "UNIT_SETTLER",
-        "coord": "44,25",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "786441",
-        "type": "UNIT_SETTLER",
-        "coord": "46,24",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "ready_to_select": "false",
+        "activity": "75236491"
       }
     ]
   },
   "recent_turns": [
     {
       "turn": 41,
-      "win_prob": 0.0186,
-      "actions": 13,
-      "blockers": 0,
+      "win_prob": 0.02,
+      "actions": 17,
+      "blockers": 1,
       "ended": true,
-      "ms": 923.81
+      "ms": 1167.7
     },
     {
       "turn": 42,
-      "win_prob": 0.0185,
-      "actions": 14,
-      "blockers": 2,
+      "win_prob": 0.0199,
+      "actions": 16,
+      "blockers": 1,
       "ended": true,
-      "ms": 1503.83
+      "ms": 1334.6
     },
     {
       "turn": 43,
-      "win_prob": 0.0184,
-      "actions": 14,
-      "blockers": 2,
+      "win_prob": 0.0198,
+      "actions": 19,
+      "blockers": 4,
       "ended": true,
-      "ms": 1650.92
+      "ms": 1798.78
     },
     {
       "turn": 44,
-      "win_prob": 0.0184,
-      "actions": 12,
-      "blockers": 1,
+      "win_prob": 0.0197,
+      "actions": 18,
+      "blockers": 3,
       "ended": true,
-      "ms": 1385.14
+      "ms": 1711.74
     },
     {
       "turn": 45,
-      "win_prob": 0.0183,
-      "actions": 11,
-      "blockers": 0,
+      "win_prob": 0.0196,
+      "actions": 19,
+      "blockers": 5,
       "ended": true,
-      "ms": 1253.51
+      "ms": 2537.74
     },
     {
       "turn": 46,
-      "win_prob": 0.0183,
-      "actions": 13,
-      "blockers": 1,
+      "win_prob": 0.0195,
+      "actions": 10,
+      "blockers": 0,
       "ended": true,
-      "ms": 1221.63
+      "ms": 852.91
     },
     {
-      "turn": 48,
-      "win_prob": 0.018,
+      "turn": 47,
+      "win_prob": 0.0195,
       "actions": 14,
       "blockers": 1,
       "ended": true,
-      "ms": 1303.55
+      "ms": 1049.25
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0194,
+      "actions": 20,
+      "blockers": 8,
+      "ended": true,
+      "ms": 6845.35
     },
     {
       "turn": 49,
-      "win_prob": 0.0178,
-      "actions": 13,
-      "blockers": 1,
+      "win_prob": 0.0194,
+      "actions": 11,
+      "blockers": 0,
       "ended": true,
-      "ms": 1184.77
+      "ms": 626.92
     },
     {
       "turn": 50,
-      "win_prob": 0.0178,
-      "actions": 12,
+      "win_prob": 0.0193,
+      "actions": 11,
       "blockers": 0,
       "ended": true,
-      "ms": 917.86
-    },
-    {
-      "turn": 51,
-      "win_prob": 0.0178,
-      "actions": 20,
-      "blockers": 7,
-      "ended": true,
-      "ms": 2665.6
+      "ms": 827.37
     }
   ],
   "lua_log_tail": [
@@ -240,6 +210,6 @@
   ],
   "extra": {
     "won": false,
-    "reason": "RESIGNED_HOPELESS(T51, P=1.8% x6T)"
+    "reason": "RESIGNED_HOPELESS(T50, P=1.9% x6T)"
   }
 }
