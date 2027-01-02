@@ -1,0 +1,227 @@
+{
+  "run_id": "run_20270102_164958_g4",
+  "timestamp_utc": "2027-01-02T16:52:44.930224+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
+  "live_diag": {
+    "meta": {
+      "turn": 50,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "48",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "156",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "424",
+        "type": "NOTIFICATION_CAPITAL_LOST",
+        "end_turn_blocking": "0",
+        "message": "수도 점령함"
+      },
+      {
+        "id": "435",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "새로운 시대 최초의 사회 제도"
+      },
+      {
+        "id": "436",
+        "type": "NOTIFICATION_CIVIC_DISCOVERED",
+        "end_turn_blocking": "0",
+        "message": "정치 철학이(가) 연구 완료"
+      },
+      {
+        "id": "447",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "첫 1단계 정부"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "131073",
+        "name": "LOC_CITY_NAME_SMOLENSK",
+        "pop": "3",
+        "bq_size": "1",
+        "bq_hash": "806902947",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "45,23",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "786434",
+        "type": "UNIT_WARRIOR",
+        "coord": "44,25",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "458755",
+        "type": "UNIT_ARCHER",
+        "coord": "39,22",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "393220",
+        "type": "UNIT_ARCHER",
+        "coord": "38,24",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "524293",
+        "type": "UNIT_ARCHER",
+        "coord": "38,23",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "589830",
+        "type": "UNIT_BUILDER",
+        "coord": "44,25",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "851976",
+        "type": "UNIT_WARRIOR",
+        "coord": "43,25",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.021,
+      "actions": 20,
+      "blockers": 6,
+      "ended": true,
+      "ms": 1888.35
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0215,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1285.4
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0213,
+      "actions": 19,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1778.7
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0208,
+      "actions": 15,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1416.63
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0204,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 885.65
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0203,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1018.97
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0201,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1051.1
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.02,
+      "actions": 17,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1398.39
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0186,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 954.36
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0183,
+      "actions": 16,
+      "blockers": 5,
+      "ended": true,
+      "ms": 1561.57
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.8% x6T)"
+  }
+}
