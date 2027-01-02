@@ -195,6 +195,8 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
         elif tag == "PLAYER":
             is_major_flag = (parts[14] == "1") if len(parts) > 14 and parts[14] else True
             is_cs_flag = (parts[15] == "1") if len(parts) > 15 and parts[15] else False
+            ob_to_us = (parts[16] == "1") if len(parts) > 16 and parts[16] else False
+            ob_from_us = (parts[17] == "1") if len(parts) > 17 and parts[17] else False
             players.append(
                 PlayerPublicState(
                     player_id=int(parts[1]),
@@ -211,6 +213,8 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
                     at_war=parts[10] == "1",
                     is_friend=parts[11] == "1",
                     delegation_sent=parts[12] == "1",
+                    open_borders_to_us=ob_to_us,
+                    open_borders_from_us=ob_from_us,
                     secret_society=_parse_society(parts[13]) if len(parts) > 13 else None,
                 )
             )

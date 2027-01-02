@@ -297,14 +297,59 @@ def plan_trade_arbitrage(state: GameState) -> tuple[list[Action], list[DecisionT
                 )
             )
 
-    # 2. Sell Open Borders to non-Culture-threat AIs (NEVER give +25% tourism to Culture leader!)
-    for partner in trade_partners:
+    # 2. Open Borders: actively acquire THEIR Open Borders for continental scouting + sell ours safely!
+    early_empire_done = (
+        state.empire.civics.get("CIVIC_EARLY_EMPIRE") is not None
+        and state.empire.civics["CIVIC_EARLY_EMPIRE"].completed
+    )
+    for partner in state.met_major_rivals:
+        if partner.at_war:
+            continue
         vp = partner.victory_progress
         is_culture_threat = (
             vp.monopoly_tourism_modifier_pct >= 60.0
             or (vp.culture_needed_tourists > 0 and vp.culture_visiting_tourists >= vp.culture_needed_tourists * 0.5)
         )
-        if not partner.open_borders_from_us and not is_culture_threat and partner.gold >= 30.0:
+        # 2A. Request Open Borders FROM partner so our Scouts can explore past closed borders!
+        if (
+            early_empire_done
+            and not partner.open_borders_to_us
+            and state.empire.treasury_gold >= 30.0
+            and state.standard_turn <= 160
+        ):
+            if not is_culture_threat and not partner.open_borders_from_us:
+                act = ProposeDealAction(
+                    target_player_id=partner.player_id,
+                    offer_items=("OPEN_BORDERS", "GOLD:15"),
+                    request_items=("OPEN_BORDERS",),
+                )
+            else:
+                act = ProposeDealAction(
+                    target_player_id=partner.player_id,
+                    offer_items=("GOLD:30",),
+                    request_items=("OPEN_BORDERS",),
+                )
+            actions.append(act)
+            traces.append(
+                DecisionTrace(
+                    turn=state.turn,
+                    subsystem="SCOUT_OPEN_BORDERS",
+                    subject=f"정찰용 국경 개방 확보 -> {partner.leader_type}",
+                    chosen=CandidateEval(
+                        action=act,
+                        score=45.0,
+                        components={"scouting_open_borders": 45.0},
+                        rationale=f"{partner.leader_type} 국경 개방 확보 (정찰병 통과·도시국가/부족마을 탐색)",
+                    ),
+                )
+            )
+            continue
+        if (
+            partner in trade_partners
+            and not partner.open_borders_from_us
+            and not is_culture_threat
+            and partner.gold >= 30.0
+        ):
             act = ProposeDealAction(
                 target_player_id=partner.player_id,
                 offer_items=("OPEN_BORDERS",),

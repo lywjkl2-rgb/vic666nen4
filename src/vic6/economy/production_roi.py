@@ -472,7 +472,7 @@ def plan_builder_actions(
     *,
     already_handled_units: frozenset[int] = frozenset(),
 ) -> tuple[list[Action], list[DecisionTrace]]:
-    """Assign each free Builder to its highest priority/distance task."""
+    """Assign each free Builder to flee immediate danger or execute its highest priority task."""
     builders = [
         u
         for u in state.my_units
@@ -481,19 +481,61 @@ def plan_builder_actions(
     if not builders:
         return [], []
 
-    tasks = discover_builder_tasks(state, profile)
-    if not tasks:
-        return [], []
-
+    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
     actions: list[Action] = []
     traces: list[DecisionTrace] = []
     claimed_coords: set[HexCoord] = set()
     reserved_steps: set[HexCoord] = set()
+    safe_builders: list[UnitState] = []
 
+    # 0. Anti-Barbarian Civilian Safety: unescorted Builders within <=2 tiles of hostile combat MUST flee!
     for builder in builders:
+        has_escort = any(
+            not u.is_civilian and not u.is_religious and u.coord == builder.coord
+            for u in state.my_units
+        )
+        if not has_escort and enemy_combat:
+            min_e = min(
+                hex_distance(builder.coord, e.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                for e in enemy_combat
+            )
+            if min_e <= 2:
+                flee = _flee_builder_from_hostiles(
+                    builder, enemy_combat, state, reserved_steps=reserved_steps
+                )
+                if flee is not None:
+                    reserved_steps.add(flee)
+                    act = UnitMoveAction(unit_id=builder.unit_id, target=flee)
+                    actions.append(act)
+                    traces.append(
+                        DecisionTrace(
+                            turn=state.turn,
+                            subsystem="BUILDER_SAFETY",
+                            subject=f"Builder #{builder.unit_id}",
+                            chosen=CandidateEval(
+                                action=act,
+                                score=98.0,
+                                components={"barbarian_evasion": 98.0},
+                                rationale=f"적 전투 유닛 {min_e}타일 접근 -> 건설자 안전 대피 @({flee.x},{flee.y})",
+                            ),
+                        )
+                    )
+                    continue
+        safe_builders.append(builder)
+
+    tasks = discover_builder_tasks(state, profile)
+    if not tasks:
+        return actions, traces
+
+    for builder in safe_builders:
         scored: list[tuple[float, BuilderTask]] = []
         for task in tasks:
             if task.coord in claimed_coords:
+                continue
+            if enemy_combat and any(
+                hex_distance(task.coord, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
+                for e in enemy_combat
+            ):
                 continue
             d = hex_distance(
                 builder.coord, task.coord, map_width=state.map_width, wrap_x=state.wrap_x
@@ -506,12 +548,12 @@ def plan_builder_actions(
         best_sc, best_task = scored[0]
         claimed_coords.add(best_task.coord)
 
-        act: Action | None = None
+        act_b: Action | None = None
         if builder.coord == best_task.coord:
             if best_task.task_kind == "MAGNUS_CHOP":
-                act = UnitHarvestAction(unit_id=builder.unit_id)
+                act_b = UnitHarvestAction(unit_id=builder.unit_id)
             elif best_task.improvement_type is not None:
-                act = UnitBuildImprovementAction(
+                act_b = UnitBuildImprovementAction(
                     unit_id=builder.unit_id, improvement_type=best_task.improvement_type
                 )
         else:
@@ -520,17 +562,17 @@ def plan_builder_actions(
             )
             if step is not None:
                 reserved_steps.add(step)
-                act = UnitMoveAction(unit_id=builder.unit_id, target=step)
+                act_b = UnitMoveAction(unit_id=builder.unit_id, target=step)
 
-        if act is not None:
-            actions.append(act)
+        if act_b is not None:
+            actions.append(act_b)
             traces.append(
                 DecisionTrace(
                     turn=state.turn,
                     subsystem="BUILDER_MONOPOLY",
                     subject=f"Builder #{builder.unit_id} (잔여 {builder.build_charges}회)",
                     chosen=CandidateEval(
-                        action=act,
+                        action=act_b,
                         score=round(best_sc, 2),
                         components={"task_priority": best_task.priority},
                         rationale=f"{best_task.rationale} @({best_task.coord.x},{best_task.coord.y})",
@@ -541,6 +583,47 @@ def plan_builder_actions(
     return actions, traces
 
 
+def _flee_builder_from_hostiles(
+    builder: UnitState,
+    enemy_combat: list[UnitState],
+    state: GameState,
+    *,
+    reserved_steps: set[HexCoord],
+) -> HexCoord | None:
+    enemy_coords = {e.coord for e in state.visible_enemy_units}
+    other_civs = {
+        u.coord
+        for u in state.my_units
+        if u.is_civilian and u.unit_id != builder.unit_id and u.coord != builder.coord
+    }
+    best: HexCoord | None = None
+    best_sc = -999.0
+    for nb in builder.coord.neighbors(
+        map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+    ):
+        t = state.tile_at(nb)
+        if t is None or tile_movement_cost(t) is None:
+            continue
+        if nb in enemy_coords or nb in other_civs or nb in reserved_steps:
+            continue
+        min_e = min(
+            hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+            for e in enemy_combat
+        )
+        min_c = min(
+            (
+                hex_distance(nb, c.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                for c in state.my_cities
+            ),
+            default=0,
+        )
+        sc = float(min_e) * 10.0 - float(min_c) * 1.5
+        if sc > best_sc:
+            best_sc = sc
+            best = nb
+    return best
+
+
 def _step_builder_toward(
     builder: UnitState,
     goal: HexCoord,
@@ -548,6 +631,7 @@ def _step_builder_toward(
     *,
     reserved_steps: set[HexCoord] | None = None,
 ) -> HexCoord | None:
+    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
     enemy_coords = {e.coord for e in state.visible_enemy_units}
     other_civs = {
         u.coord
@@ -565,8 +649,287 @@ def _step_builder_toward(
             continue
         if nb in enemy_coords or nb in other_civs or nb in taken:
             continue
+        if any(
+            hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
+            for e in enemy_combat
+        ):
+            continue
         d = hex_distance(nb, goal, map_width=state.map_width, wrap_x=state.wrap_x)
         if d < best_d:
             best_d = d
             best = nb
     return best
+
+
+def plan_gold_spending(
+    state: GameState,
+    profile: CivProfile,
+    *,
+    already_handled_units: frozenset[int] = frozenset(),
+    settlers_in_flight: int = 0,
+    traders_in_flight: int = 0,
+    under_threat: bool = False,
+) -> tuple[list[Action], list[DecisionTrace], set[int]]:
+    """Spend accumulated treasury gold actively on upgrades, defense, tempo units, buildings & key tiles."""
+    from vic6.domain.actions import (
+        CityPurchaseAction,
+        CityPurchaseTileAction,
+        UnitUpgradeAction,
+    )
+
+    actions: list[Action] = []
+    traces: list[DecisionTrace] = []
+    upgraded_ids: set[int] = set()
+    if not state.my_cities:
+        return actions, traces, upgraded_ids
+
+    gold = float(state.empire.treasury_gold)
+    # Online speed costs ~0.5x Standard; keep a small reserve for delegations/emergencies.
+    speed_mult = 0.55 if state.game_speed == "GAMESPEED_ONLINE" else 1.0
+    reserve = 40.0 if state.standard_turn <= 50 else 80.0
+    par = deity_par_targets(state.standard_turn)
+
+    # 1. HIGHEST ROI IN CIV 6: Combat Unit Upgrades inside our own territory!
+    upgrade_rules: dict[str, tuple[str, float]] = {
+        "UNIT_SLINGER": ("TECH_ARCHERY", 60.0 * speed_mult),
+        "UNIT_WARRIOR": ("TECH_IRON_WORKING", 110.0 * speed_mult),
+        "UNIT_ARCHER": ("TECH_MACHINERY", 190.0 * speed_mult),
+        "UNIT_SCOUT": ("TECH_MACHINERY", 130.0 * speed_mult),
+        "UNIT_SWORDSMAN": ("TECH_APPRENTICESHIP", 180.0 * speed_mult),
+    }
+    for u in state.my_units:
+        if u.unit_id in already_handled_units or u.moves_remaining <= 0:
+            continue
+        rule = upgrade_rules.get(u.unit_type)
+        if rule is None:
+            continue
+        req_tech, est_cost = rule
+        if not _tech_done(state, req_tech) or gold < est_cost + 25.0:
+            continue
+        t = state.tile_at(u.coord)
+        if t is None or t.owner_id != state.empire.player_id:
+            continue
+        act_u = UnitUpgradeAction(unit_id=u.unit_id)
+        actions.append(act_u)
+        upgraded_ids.add(u.unit_id)
+        gold -= est_cost
+        traces.append(
+            DecisionTrace(
+                turn=state.turn,
+                subsystem="GOLD_SPENDING",
+                subject=f"Unit #{u.unit_id} ({u.unit_type})",
+                chosen=CandidateEval(
+                    action=act_u,
+                    score=94.0,
+                    components={"upgrade_power_spike": 94.0},
+                    rationale=f"골드 업그레이드 ({u.unit_type}, ~{est_cost:.0f}G)",
+                ),
+            )
+        )
+
+    # 2. Emergency Ranged Defender Purchase when hostile units approach within 4 tiles
+    has_archery = _tech_done(state, "TECH_ARCHERY")
+    ranged_item = "UNIT_ARCHER" if has_archery else "UNIT_SLINGER"
+    ranged_cost = (240.0 if has_archery else 140.0) * speed_mult
+    ranged_count = sum(
+        1 for u in state.my_units if u.ranged_strength > 0 or u.unit_type in ("UNIT_SLINGER", "UNIT_ARCHER")
+    )
+    if under_threat and ranged_count < 3 and gold >= ranged_cost:
+        target_city = state.my_cities[0]
+        act_def = CityPurchaseAction(
+            city_id=target_city.city_id,
+            currency="YIELD_GOLD",
+            item_kind="UNIT",
+            item_type=ranged_item,
+        )
+        actions.append(act_def)
+        gold -= ranged_cost
+        ranged_count += 1
+        traces.append(
+            DecisionTrace(
+                turn=state.turn,
+                subsystem="GOLD_SPENDING",
+                subject=f"City: {target_city.name}",
+                chosen=CandidateEval(
+                    action=act_def,
+                    score=92.0,
+                    components={"defense_buy": 92.0},
+                    rationale=f"위협 대비 원거리 유닛 골드 즉시 구매 ({ranged_item})",
+                ),
+            )
+        )
+
+    # 3. Tempo Unit Purchases (Trader -> Settler -> Builder)
+    idle_trade_slots = max(
+        0, state.empire.trade_routes_cap - state.empire.trade_routes_used - traders_in_flight
+    )
+    trader_cost = 160.0 * speed_mult
+    if (
+        idle_trade_slots > 0
+        and _civic_done(state, "CIVIC_FOREIGN_TRADE")
+        and gold >= reserve + trader_cost
+    ):
+        c0 = state.my_cities[0]
+        act_tr = CityPurchaseAction(
+            city_id=c0.city_id, currency="YIELD_GOLD", item_kind="UNIT", item_type="UNIT_TRADER"
+        )
+        actions.append(act_tr)
+        gold -= trader_cost
+        traces.append(
+            DecisionTrace(
+                turn=state.turn,
+                subsystem="GOLD_SPENDING",
+                subject=f"City: {c0.name}",
+                chosen=CandidateEval(
+                    action=act_tr,
+                    score=88.0,
+                    components={"trader_tempo": 88.0},
+                    rationale="유휴 교역로 상인 골드 즉시 구매",
+                ),
+            )
+        )
+
+    effective_cities = len(state.my_cities) + settlers_in_flight
+    settler_cost = (320.0 + 120.0 * max(0, effective_cities - 1)) * speed_mult
+    if effective_cities < max(4.0, par.par_cities) and gold >= reserve + settler_cost:
+        pop2_cities = [c for c in state.my_cities if c.population >= 2]
+        if pop2_cities:
+            scity = max(pop2_cities, key=lambda c: c.population)
+            act_set = CityPurchaseAction(
+                city_id=scity.city_id,
+                currency="YIELD_GOLD",
+                item_kind="UNIT",
+                item_type="UNIT_SETTLER",
+            )
+            actions.append(act_set)
+            gold -= settler_cost
+            effective_cities += 1
+            traces.append(
+                DecisionTrace(
+                    turn=state.turn,
+                    subsystem="GOLD_SPENDING",
+                    subject=f"City: {scity.name}",
+                    chosen=CandidateEval(
+                        action=act_set,
+                        score=86.0,
+                        components={"settler_gold_snowball": 86.0},
+                        rationale=f"개척자 골드 구매 (확장 가속: 현재 {effective_cities - 1} -> {effective_cities}도시)",
+                    ),
+                )
+            )
+
+    builder_count = sum(1 for u in state.my_units if u.build_charges > 0)
+    builder_cost = (200.0 + 16.0 * builder_count) * speed_mult
+    if builder_count < max(2, len(state.my_cities)) and gold >= reserve + builder_cost:
+        bcity = state.my_cities[0]
+        act_b = CityPurchaseAction(
+            city_id=bcity.city_id,
+            currency="YIELD_GOLD",
+            item_kind="UNIT",
+            item_type="UNIT_BUILDER",
+        )
+        actions.append(act_b)
+        gold -= builder_cost
+        traces.append(
+            DecisionTrace(
+                turn=state.turn,
+                subsystem="GOLD_SPENDING",
+                subject=f"City: {bcity.name}",
+                chosen=CandidateEval(
+                    action=act_b,
+                    score=82.0,
+                    components={"builder_tempo": 82.0},
+                    rationale="건설자 골드 구매 (자원/타일 개발 가속)",
+                ),
+            )
+        )
+
+    # 4. Core Tempo Buildings in newest / lowest-population cities (Monument, Granary, Library, Market)
+    building_shop: tuple[tuple[str, float, str | None], ...] = (
+        ("BUILDING_MONUMENT", 240.0 * speed_mult, None),
+        ("BUILDING_GRANARY", 260.0 * speed_mult, None),
+        ("BUILDING_LIBRARY", 360.0 * speed_mult, "DISTRICT_CAMPUS"),
+        ("BUILDING_MARKET", 480.0 * speed_mult, "DISTRICT_COMMERCIAL_HUB"),
+    )
+    for b_type, b_cost, req_dist in building_shop:
+        if gold < reserve + b_cost + 40.0:
+            continue
+        for city in sorted(state.my_cities, key=lambda c: c.population):
+            if b_type in city.buildings or city.current_production == b_type:
+                continue
+            if req_dist is not None and req_dist not in city.districts:
+                continue
+            if b_type == "BUILDING_GRANARY" and (city.housing - city.population) > 2.0:
+                continue
+            act_bldg = CityPurchaseAction(
+                city_id=city.city_id,
+                currency="YIELD_GOLD",
+                item_kind="BUILDING",
+                item_type=b_type,
+            )
+            actions.append(act_bldg)
+            gold -= b_cost
+            traces.append(
+                DecisionTrace(
+                    turn=state.turn,
+                    subsystem="GOLD_SPENDING",
+                    subject=f"City: {city.name}",
+                    chosen=CandidateEval(
+                        action=act_bldg,
+                        score=78.0,
+                        components={"building_gold_tempo": 78.0},
+                        rationale=f"핵심 내정 건물 골드 즉시 구매: {b_type}",
+                    ),
+                )
+            )
+            break
+
+    # 5. High-Value Adjacent Tile Purchase (Luxury/Strategic or 2F2P+ ring-2 tile)
+    tile_cost = 100.0 * speed_mult
+    if gold >= reserve + tile_cost + 30.0:
+        best_tile_buy: tuple[float, CityState, HexCoord] | None = None
+        for city in state.my_cities:
+            for t in state.tiles.values():
+                if t.owner_id is not None or t.is_mountain or t.is_water:
+                    continue
+                d = hex_distance(city.coord, t.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                if not (2 <= d <= 3):
+                    continue
+                # Must be adjacent to an already-owned tile!
+                adj_owned = any(
+                    (nt := state.tile_at(nb)) is not None and nt.owner_id == state.empire.player_id
+                    for nb in t.coord.neighbors(
+                        map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+                    )
+                )
+                if not adj_owned:
+                    continue
+                val = 0.0
+                if t.resource in LUXURY_INDUSTRY_BONUSES:
+                    val += 40.0
+                elif t.resource is not None:
+                    val += 28.0
+                if t.yields.food >= 2.0 and t.yields.production >= 2.0:
+                    val += 22.0
+                if val >= 22.0 and (best_tile_buy is None or val > best_tile_buy[0]):
+                    best_tile_buy = (val, city, t.coord)
+        if best_tile_buy is not None:
+            sc_t, c_buy, coord_buy = best_tile_buy
+            act_tile = CityPurchaseTileAction(city_id=c_buy.city_id, target=coord_buy)
+            actions.append(act_tile)
+            gold -= tile_cost
+            traces.append(
+                DecisionTrace(
+                    turn=state.turn,
+                    subsystem="GOLD_SPENDING",
+                    subject=f"City: {c_buy.name}",
+                    chosen=CandidateEval(
+                        action=act_tile,
+                        score=sc_t,
+                        components={"tile_purchase": sc_t},
+                        rationale=f"핵심 자원/고산출 타일 골드 매입 @({coord_buy.x},{coord_buy.y})",
+                    ),
+                )
+            )
+
+    return actions, traces, upgraded_ids

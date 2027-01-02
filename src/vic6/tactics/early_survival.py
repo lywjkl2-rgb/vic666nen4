@@ -310,6 +310,86 @@ def plan_survival_production_and_purchases(
     return actions, traces
 
 
+def _is_passable_for_unit(
+    coord: HexCoord,
+    state: GameState,
+    *,
+    open_border_ids: frozenset[int],
+    at_war_ids: frozenset[int],
+) -> bool:
+    t = state.tile_at(coord)
+    if t is None or tile_movement_cost(t) is None:
+        return False
+    return not (
+        t.owner_id is not None
+        and t.owner_id != state.empire.player_id
+        and t.owner_id not in open_border_ids
+        and t.owner_id not in at_war_ids
+    )
+
+
+def _find_bfs_step_to_targets(
+    origin: HexCoord,
+    goals: set[HexCoord],
+    state: GameState,
+    reserved: set[HexCoord],
+    *,
+    open_border_ids: frozenset[int],
+    at_war_ids: frozenset[int],
+    max_depth: int = 18,
+) -> HexCoord | None:
+    """BFS shortest path over revealed passable land tiles (navigates around lakes, mountains, closed borders)."""
+    from collections import deque
+
+    if not goals or origin in goals:
+        return None
+    visited: set[HexCoord] = {origin}
+    queue: deque[tuple[HexCoord, HexCoord, int]] = deque()
+    # Prefer Hills first when exploring to maximize +1 vision!
+    start_nbs = list(
+        origin.neighbors(
+            map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+        )
+    )
+    start_nbs.sort(
+        key=lambda c: (
+            1 if (t := state.tile_at(c)) is not None and t.is_hills else 0,
+            1 if (t2 := state.tile_at(c)) is not None and t2.has_goody_hut else 0,
+        ),
+        reverse=True,
+    )
+    for nb in start_nbs:
+        if nb in reserved:
+            continue
+        if not _is_passable_for_unit(
+            nb, state, open_border_ids=open_border_ids, at_war_ids=at_war_ids
+        ):
+            continue
+        if nb in goals:
+            return nb
+        visited.add(nb)
+        queue.append((nb, nb, 1))
+
+    while queue:
+        cur, first_step, depth = queue.popleft()
+        if depth >= max_depth:
+            continue
+        for nb in cur.neighbors(
+            map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+        ):
+            if nb in visited:
+                continue
+            if not _is_passable_for_unit(
+                nb, state, open_border_ids=open_border_ids, at_war_ids=at_war_ids
+            ):
+                continue
+            if nb in goals:
+                return first_step
+            visited.add(nb)
+            queue.append((nb, first_step, depth + 1))
+    return None
+
+
 def plan_non_engaged_unit_movement(
     unit: UnitState,
     state: GameState,
@@ -317,66 +397,174 @@ def plan_non_engaged_unit_movement(
     *,
     reserved_coords: set[HexCoord],
 ) -> Action:
-    """Route non-engaged units: Goody Huts -> Barbarian Camp/Scout -> Fog Frontier -> Fortify."""
+    """Route non-engaged units: Goody Huts -> Barb Scout/Home Defense -> Barb Camp -> Global BFS Frontier -> Fortify."""
+    is_scout = "SCOUT" in unit.unit_type.upper()
+    open_border_ids = frozenset(
+        p.player_id for p in state.players if p.open_borders_to_us or p.is_city_state
+    )
+    at_war_ids = frozenset(p.player_id for p in state.players if p.at_war)
+
     # 1. Adjacent or nearby Goody Hut (triggers Voidsingers + massive early tempo!)
-    goody_huts = [
+    goody_huts = {
         t.coord
         for t in state.tiles.values()
-        if t.has_goody_hut and not t.is_water and not t.is_mountain
-    ]
+        if t.has_goody_hut
+        and _is_passable_for_unit(
+            t.coord, state, open_border_ids=open_border_ids, at_war_ids=at_war_ids
+        )
+    }
     if goody_huts:
         nearest_hut = min(
             goody_huts,
             key=lambda c: hex_distance(unit.coord, c, map_width=state.map_width, wrap_x=state.wrap_x),
         )
-        if hex_distance(unit.coord, nearest_hut, map_width=state.map_width, wrap_x=state.wrap_x) <= 5:
-            step = _step_toward(unit.coord, nearest_hut, state, reserved_coords)
+        if hex_distance(unit.coord, nearest_hut, map_width=state.map_width, wrap_x=state.wrap_x) <= 7:
+            step = _find_bfs_step_to_targets(
+                unit.coord,
+                {nearest_hut},
+                state,
+                reserved_coords,
+                open_border_ids=open_border_ids,
+                at_war_ids=at_war_ids,
+                max_depth=9,
+            ) or _step_toward(unit.coord, nearest_hut, state, reserved_coords)
             if step is not None:
                 reserved_coords.add(step)
                 return UnitMoveAction(unit_id=unit.unit_id, target=step)
 
-    # 2. Barbarian Camp clearing (for non-scout combat units)
-    if (
-        assessment.barbarian_camp_coords
-        and not unit.is_civilian
-        and "SCOUT" not in unit.unit_type.upper()
-        and unit.hp >= 70
-    ):
-        nearest_camp = min(
-            assessment.barbarian_camp_coords,
-            key=lambda c: hex_distance(unit.coord, c, map_width=state.map_width, wrap_x=state.wrap_x),
-        )
-        step = _step_toward(unit.coord, nearest_camp, state, reserved_coords)
-        if step is not None:
-            reserved_coords.add(step)
-            return UnitMoveAction(unit_id=unit.unit_id, target=step)
+    # 2. Intercept Barbarian Scouts BEFORE they alert camps & spawn horseman waves!
+    if assessment.barbarian_scout_ids and unit.hp >= 65:
+        barb_scout_coords = [
+            e.coord
+            for e in state.visible_enemy_units
+            if e.unit_id in assessment.barbarian_scout_ids
+        ]
+        if barb_scout_coords:
+            nearest_bs = min(
+                barb_scout_coords,
+                key=lambda c: hex_distance(
+                    unit.coord, c, map_width=state.map_width, wrap_x=state.wrap_x
+                ),
+            )
+            if hex_distance(unit.coord, nearest_bs, map_width=state.map_width, wrap_x=state.wrap_x) <= 7:
+                step = _step_toward(unit.coord, nearest_bs, state, reserved_coords)
+                if step is not None:
+                    reserved_coords.add(step)
+                    return UnitMoveAction(unit_id=unit.unit_id, target=step)
 
-    # 3. Fog-of-War frontier exploration (prefer Hills for +1 vision!)
-    best_hex: HexCoord | None = None
-    best_score = -1.0
-    for nb in unit.coord.neighbors(
-        map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+    # 3. City Home-Defense Recall: pull nearby combat units back when enemies threaten our cities!
+    if (
+        not is_scout
+        and not unit.is_civilian
+        and assessment.nearest_enemy_to_city <= 5
+        and state.my_cities
+        and unit.hp >= 55
     ):
-        if nb in reserved_coords:
+        hostiles = [
+            e.coord for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious
+        ]
+        if hostiles:
+            nearest_threat = min(
+                hostiles,
+                key=lambda hc: min(
+                    hex_distance(hc, c.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                    for c in state.my_cities
+                ),
+            )
+            d_to_threat = hex_distance(
+                unit.coord, nearest_threat, map_width=state.map_width, wrap_x=state.wrap_x
+            )
+            if 2 <= d_to_threat <= 9:
+                step = _step_toward(unit.coord, nearest_threat, state, reserved_coords)
+                if step is not None:
+                    reserved_coords.add(step)
+                    return UnitMoveAction(unit_id=unit.unit_id, target=step)
+
+    # 4. Barbarian Camp clearing (within 10 tiles for healthy combat units; Scouts step on empty camps!)
+    if assessment.barbarian_camp_coords and not unit.is_civilian and unit.hp >= 60:
+        enemy_coords = {e.coord for e in state.visible_enemy_units}
+        valid_camps = [
+            c
+            for c in assessment.barbarian_camp_coords
+            if (not is_scout or c not in enemy_coords)
+            and hex_distance(unit.coord, c, map_width=state.map_width, wrap_x=state.wrap_x) <= 10
+        ]
+        if valid_camps:
+            nearest_camp = min(
+                valid_camps,
+                key=lambda c: hex_distance(
+                    unit.coord, c, map_width=state.map_width, wrap_x=state.wrap_x
+                ),
+            )
+            step = _find_bfs_step_to_targets(
+                unit.coord,
+                {nearest_camp},
+                state,
+                reserved_coords,
+                open_border_ids=open_border_ids,
+                at_war_ids=at_war_ids,
+                max_depth=12,
+            ) or _step_toward(unit.coord, nearest_camp, state, reserved_coords)
+            if step is not None:
+                reserved_coords.add(step)
+                return UnitMoveAction(unit_id=unit.unit_id, target=step)
+
+    # 5. Global BFS Fog-of-War Frontier Exploration (explores entire continent around mountains/borders!)
+    # Non-scouts stay within 10 tiles of home during early game if threat exists; Scouts explore everywhere!
+    frontier_tiles: set[HexCoord] = set()
+    for t in state.tiles.values():
+        if not _is_passable_for_unit(
+            t.coord, state, open_border_ids=open_border_ids, at_war_ids=at_war_ids
+        ):
             continue
-        t = state.tile_at(nb)
-        if t is None or tile_movement_cost(t) is None:
-            continue
-        unrevealed = sum(
-            1
-            for n2 in nb.neighbors(
+        if any(
+            state.tile_at(n2) is None
+            for n2 in t.coord.neighbors(
                 map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
             )
-            if state.tile_at(n2) is None
-        )
-        sc = float(unrevealed) * 2.0 + (1.2 if t.is_hills else 0.0) + (10.0 if t.has_goody_hut else 0.0)
-        if unrevealed > 0 and sc > best_score:
-            best_score = sc
-            best_hex = nb
+        ):
+            frontier_tiles.add(t.coord)
 
-    if best_hex is not None:
-        reserved_coords.add(best_hex)
-        return UnitMoveAction(unit_id=unit.unit_id, target=best_hex)
+    if frontier_tiles:
+        # Prefer immediate 1-step frontier neighbor with most unrevealed fog + Hills bonus
+        best_hex: HexCoord | None = None
+        best_score = -1.0
+        for nb in unit.coord.neighbors(
+            map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+        ):
+            if nb in reserved_coords or nb not in frontier_tiles:
+                continue
+            nb_tile = state.tile_at(nb)
+            if nb_tile is None:
+                continue
+            unrevealed = sum(
+                1
+                for n2 in nb.neighbors(
+                    map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+                )
+                if state.tile_at(n2) is None
+            )
+            sc = float(unrevealed) * 2.0 + (1.2 if nb_tile.is_hills else 0.0)
+            if sc > best_score:
+                best_score = sc
+                best_hex = nb
+        if best_hex is not None:
+            reserved_coords.add(best_hex)
+            return UnitMoveAction(unit_id=unit.unit_id, target=best_hex)
+
+        # Otherwise BFS across the entire revealed map to the nearest reachable frontier hex!
+        bfs_step = _find_bfs_step_to_targets(
+            unit.coord,
+            frontier_tiles,
+            state,
+            reserved_coords,
+            open_border_ids=open_border_ids,
+            at_war_ids=at_war_ids,
+            max_depth=24 if is_scout else 14,
+        )
+        if bfs_step is not None:
+            reserved_coords.add(bfs_step)
+            return UnitMoveAction(unit_id=unit.unit_id, target=bfs_step)
 
     return UnitFortifyAction(unit_id=unit.unit_id)
 

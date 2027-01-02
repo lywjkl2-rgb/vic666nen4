@@ -293,13 +293,31 @@ def plan_settler_action(
                 )
         return None, None
 
+    # CRITICAL: Unescorted Settlers MUST flee immediately if a hostile combat unit is within 2 tiles!
+    # (Unless we can legally found a city right here or are escorted by a friendly combat unit!)
+    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
+    has_escort = any(
+        not u.is_civilian and not u.is_religious and u.coord == settler.coord
+        for u in state.my_units
+    )
+    is_expansion = len(state.my_cities) > 0
+    if is_expansion and not has_escort and enemy_combat:
+        min_enemy_d = min(
+            hex_distance(settler.coord, e.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+            for e in enemy_combat
+        )
+        if min_enemy_d <= 2:
+            if is_legal_settle_tile(settler.coord, state):
+                return UnitFoundCityAction(unit_id=settler.unit_id), None
+            flee = _flee_from_hostiles(settler, enemy_combat, state)
+            if flee is not None:
+                return UnitMoveAction(unit_id=settler.unit_id, target=flee), None
+
     # CRITICAL: Turn-1 capital Settler (0 cities) searches radius 2 to settle fast,
     # whereas expansion Settlers (spawned INSIDE an existing city!) MUST search beyond
     # Civ 6's 3-tile min city spacing (up to radius 14 across revealed tiles)!
-    is_expansion = len(state.my_cities) > 0
     eff_radius = max_search_radius if max_search_radius is not None else (14 if is_expansion else 2)
     taken = reserved_targets or set()
-    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian]
 
     if is_expansion:
         search_coords = [
@@ -334,7 +352,7 @@ def plan_settler_action(
             continue
         # Avoid walking an unescorted Settler right into visible enemy combat units
         if is_expansion and any(
-            hex_distance(coord, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
+            hex_distance(coord, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 2
             for e in enemy_combat
         ):
             continue
@@ -406,8 +424,45 @@ def plan_settler_action(
     return pv[0].action, trace
 
 
+def _flee_from_hostiles(
+    unit: UnitState,
+    enemy_combat: list[UnitState],
+    state: GameState,
+) -> HexCoord | None:
+    """Move an endangered civilian away from nearby hostiles and toward our nearest city."""
+    other_civs = {
+        u.coord for u in state.my_units if u.is_civilian and u.unit_id != unit.unit_id
+    }
+    enemy_coords = {e.coord for e in state.visible_enemy_units}
+    best: HexCoord | None = None
+    best_score = -999.0
+    for nb in unit.coord.neighbors(
+        map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+    ):
+        t = state.tile_at(nb)
+        if t is None or t.is_mountain or t.is_water or nb in enemy_coords or nb in other_civs:
+            continue
+        min_e = min(
+            hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+            for e in enemy_combat
+        )
+        min_c = min(
+            (
+                hex_distance(nb, c.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                for c in state.my_cities
+            ),
+            default=0,
+        )
+        sc = float(min_e) * 10.0 - float(min_c) * 1.5
+        if sc > best_score:
+            best_score = sc
+            best = nb
+    return best
+
+
 def _step_away_from_cities(unit: UnitState, state: GameState) -> HexCoord | None:
     """Step an expansion Settler outward from existing cities onto a safe passable tile."""
+    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
     enemy_coords = {e.coord for e in state.visible_enemy_units}
     other_civs = {
         u.coord for u in state.my_units if u.is_civilian and u.unit_id != unit.unit_id
@@ -419,6 +474,11 @@ def _step_away_from_cities(unit: UnitState, state: GameState) -> HexCoord | None
     ):
         t = state.tile_at(nb)
         if t is None or t.is_mountain or t.is_water or nb in enemy_coords or nb in other_civs:
+            continue
+        if any(
+            hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
+            for e in enemy_combat
+        ):
             continue
         min_c = min(
             (
@@ -440,6 +500,7 @@ def _first_step_toward(
     *,
     allow_water: bool,
 ) -> HexCoord | None:
+    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
     enemy_coords = {e.coord for e in state.visible_enemy_units}
     other_civs = {
         u.coord
@@ -457,6 +518,11 @@ def _first_step_toward(
         if t.is_water and not allow_water:
             continue
         if nb in enemy_coords or nb in other_civs:
+            continue
+        if any(
+            hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
+            for e in enemy_combat
+        ):
             continue
         d = hex_distance(nb, goal, map_width=state.map_width, wrap_x=state.wrap_x)
         if d < best_dist:

@@ -169,13 +169,22 @@
       - `action_compiler.py` & `production_roi.py`: Lua 생산 폴백에 `builder_capped()`(`max(2, 도시수 × 2)`) 상한 도입, 건설자 임무에 해금 기술 필터(`_improvement_tech_unlocked`) + 민간 유닛 충돌 회피 + `UnitOperationResults.BEST_IMPROVEMENT` 자동 폴백 추가.
       - `settle_planner.py`: 확장 개척자가 이미 합법 정착 타일 위에 서 있으면 정착 보너스(`+4.0`, 1도시 T35+ 시 `+12.0`)를 부여하고 경로 차단 시 즉시 정착(`UnitFoundCityAction`).
 
-35. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py), [`test_economy_phase3.py`](../tests/test_economy_phase3.py))
-    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` 전체 통과.
+35. **전략·훈련 효율 4대 업그레이드 (조기 기권 리트 · 골드 소비 엔진 · 전역 BFS 정찰 + 국경 개방 · 야만인 방어/민간인 대피)** ([`production_roi.py`](../src/vic6/economy/production_roi.py), [`early_survival.py`](../src/vic6/tactics/early_survival.py), [`settle_planner.py`](../src/vic6/tactics/settle_planner.py), [`policies_and_trade.py`](../src/vic6/economy/policies_and_trade.py), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`snapshot_query.lua`](../src/vic6/bridge/lua/snapshot_query.lua), [`parser.py`](../src/vic6/bridge/parser.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`cli.py`](../src/vic6/cli.py))
+    - **① 조기 기권 & 즉시 리트 (`--resign-below 0.05 --resign-after-turn 45 --resign-streak 6`)**: 45턴 이후 6턴 연속 승률이 5% 이하로 반등 불가 판정이 나면 `match_outcome.json`에 `won=False, victory_type="RESIGNED_HOPELESS"`를 정상 기록하고 즉시 `Network.RestartGame()`으로 새 판을 시작해 학습 데이터 수집 속도를 대폭 끌어올림.
+    - **② 골드 소비 & 유닛 업그레이드 엔진 (`plan_gold_spending`)**: 기존 AI가 골드를 쌓아두고 쓰지 않던 문제를 해결 — 영토 내 **유닛 업그레이드(`UnitUpgradeAction`: 투석병→궁수, 전사→검사, 궁수→석궁병)**, 위협 시 원거리 즉시 구매, 상인·개척자·건설자·기념비·곡창·도서관·시장 골드 구매, 인접 사치/전략/2식2생 타일 매입(`CityPurchaseTileAction`, `CanStartCommand` 검증 포함)까지 자동 수행.
+    - **③ 전역 BFS 안개 정찰 + 실제 국경 개방(`DealManager` `OPEN_BORDERS`)**: 기존 정찰병이 인접 1칸(`nb.neighbors()`)만 검사하다 자기 시야(2칸) 때문에 즉시 요새화(수면)하던 버그를 **전역 BFS 최단경로 안개 탐색(`_find_bfs_step_to_targets`)**으로 교체. `snapshot_query.lua`/`parser.py`에 `HasOpenBordersFrom` 양방향 상태를 추가하고, 스텁이던 `ProposeDealAction`을 공식 `DealManager` Lua 거래(`OPEN_BORDERS`, 골드, GPT, 사치자원, 외교적 환심)로 실제 구현해 닫힌 국경도 뚫고 정찰.
+    - **④ 야만인 방어 & 민간인 대피**: 개척자·건설자 주변 2타일 이내 적 전투 유닛 접근 시 즉시 반대편·도시 방향으로 대피(`_flee_from_hostiles`, `_flee_builder_from_hostiles`), 야만인 정찰병 7타일 이내 선제 요격, 도시 5타일 이내 적 침입 시 외곽 전투 유닛 귀환 방어(`Home-Defense Recall`) 및 10타일 이내 주둔지 토벌 강화.
+
+36. **회귀 테스트 검증** ([`test_economy_phase3.py`](../tests/test_economy_phase3.py), [`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
+    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **70/70 전체 통과**.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **조기 기권 리트 (`--resign-below` / `--resign-after-turn` / `--resign-streak`)**: 체스나 바둑 AI가 승률 1~2%로 완전히 기울어진 판을 끝까지 두지 않고 일찍 돌을 던지듯, 45턴 이후 6턴 연속 5% 이하에 머물면 패배 데이터로 깔끔히 저장하고 곧바로 새 판을 시작해 시간당 학습 판수를 크게 늘리는 기능입니다.
+- **전역 BFS 안개 탐색 (`_find_bfs_step_to_targets`)**: 기존 정찰병은 바로 코앞 1칸 옆에 안개가 없으면 "다 밝혔나 보다" 하고 잠들어 버렸습니다. 이제는 밝혀진 지도 전체에서 아직 안개와 맞닿은 경계 타일을 전부 찾아 산·바다·닫힌 국경을 돌아가는 최단 경로(BFS)로 대륙 끝까지 탐험합니다.
+- **`DealManager` 국경 개방(`OPEN_BORDERS`) 실제 거래**: 기존에는 외교 거래 코드가 빈 껍데기(스텁)여서 거래가 안 나갔습니다. 이제 문명 6 공식 `DealManager`로 `초기 제국` 해금 후 평화 문명에 국경 개방을 정식으로 제안·체결해 정찰병이 타국 영토를 통과할 수 있습니다.
 - **로컬 승률 평가기 재학습(`train-winprob`) vs 전략 플래너(`CivFishPlanner`)**:
   - **재학습(`train-winprob`)**은 바둑의 **형세 판단기(가치망)**처럼 현재 판세를 보고 "지금 승률 65% vs 18%"를 더 정확히 맞히도록 **판단 눈금(가중치)**을 보정합니다.
   - 반면 **"고대 성벽을 짓자", "건설자를 6기씩 뽑지 말자", "개척자가 합법 땅에 도착하면 바로 도시를 세우자", "강 범람 시네마틱 락을 풀자"** 같은 구체적 행동 규칙은 **전략 플래너(코드)**와 **브리지**가 담당하므로, 코드 패치와 데이터 재학습을 함께 돌릴 때 승률이 폭발적으로 오릅니다.
@@ -211,8 +220,12 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 패치는 **신 난이도에서 성벽도 없이 집 한 채(1도시)에 인부(건설자)만 6명 뽑아놓고 50턴마다 이웃 깡패(AI)에게 털리던 초보 운영을 고친 것**입니다!  
-이제는 이웃이 군사를 모으기 시작하면(`DEFENSIVE_ALERT`) **궁수 2~3기 + 고대 성벽**으로 방어막을 먼저 치고, 인부는 꼭 필요한 만큼만 뽑아 실제로 일하게 하며, 개척자가 좋은 땅에 도착하면 망설이지 않고 **2·3호 도시를 바로 세우도록** 업그레이드했습니다. (동시에 강 범람 카메라 멈춤과 전쟁 직후 사절 알림 2건도 마저 제거했습니다.)
+비유하자면 이번 4대 패치는 AI에게 **'실전 프로게이머의 4가지 기본기'**를 한 번에 가르친 것입니다:
+1. **조기 기권 리트**: 이미 승률 1~2%로 끝난 판을 100턴씩 끌지 않고 깔끔하게 패배 기록 후 즉시 새 판으로 리트.
+2. **골드 소비**: 금고에 돈만 쌓아두지 않고 **투석병→궁수 업그레이드 · 개척자/상인/건설자/기념비/알짜 타일 매입**에 즉시 재투자.
+3. **대륙 정찰 + 국경 개방**: 집 앞 3칸만 보고 잠들던 정찰병에게 대륙 끝까지 뻗어가는 내비게이션(BFS)과 **이웃 나라 국경 개방 비자(`DealManager`)**를 쥐여 줌.
+4. **야만인 방어**: 야만인이 보이면 개척자·건설자는 즉시 뒤로 대피하고, 야만인 정찰병 요격 + 도시 수비 귀환으로 인구·개척자 손실을 원천 차단.
+
 
 
 

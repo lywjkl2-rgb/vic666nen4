@@ -438,14 +438,20 @@ class TurnRunner:
         max_turns: int = 10,
         turn_advance_timeout_s: float = 90.0,
         poll_interval_s: float | None = None,
+        resign_below: float = 0.0,
+        resign_after_turn: int = 45,
+        resign_streak: int = 6,
         on_turn: Callable[[TurnStepSummary], None] | None = None,
         on_stall: Callable[[int, BlockerProbeResult], None] | None = None,
         on_game_over: Callable[[object], None] | None = None,
+        on_resign: Callable[[TurnStepSummary], None] | None = None,
     ) -> list[TurnStepSummary]:
         """Run up to `max_turns` consecutive turns, auto-clearing AI diplomacy, popups, and World Congress."""
         eff_poll_s = poll_interval_s if poll_interval_s is not None else (0.08 if self.turbo else 0.25)
         summaries: list[TurnStepSummary] = []
         self.last_game_over = None
+        self.last_resigned_reason: str | None = None
+        low_winprob_streak = 0
         for idx in range(max_turns):
             go = self._check_game_over()
             if go is not None:
@@ -457,6 +463,22 @@ class TurnRunner:
             summaries.append(summary)
             if on_turn is not None:
                 on_turn(summary)
+            if (
+                resign_below > 0.0
+                and summary.turn >= resign_after_turn
+                and summary.evaluation.win_probability <= resign_below
+            ):
+                low_winprob_streak += 1
+                if low_winprob_streak >= max(1, resign_streak):
+                    self.last_resigned_reason = (
+                        f"RESIGNED_HOPELESS(T{summary.turn}, "
+                        f"P={summary.evaluation.win_probability * 100.0:.1f}% x{low_winprob_streak}T)"
+                    )
+                    if on_resign is not None:
+                        on_resign(summary)
+                    break
+            else:
+                low_winprob_streak = 0
             if self.dry_run or not summary.ended_turn or idx + 1 >= max_turns:
                 break
 

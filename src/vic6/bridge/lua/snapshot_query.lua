@@ -347,6 +347,8 @@ for i = 1, #allPlayerIDs do
         local atWar = bool_int(pid ~= localID and safe_call(pDiplo, "IsAtWarWith", false, pid))
         local isFriend = bool_int(pid ~= localID and safe_call(pDiplo, "HasDeclaredFriendship", false, pid))
         local delegSent = bool_int(pid ~= localID and safe_call(pDiplo, "HasDelegationAt", false, pid))
+        local obToUs = bool_int(pid ~= localID and safe_call(pDiplo, "HasOpenBordersFrom", false, pid))
+        local obFromUs = bool_int(pid ~= localID and safe_call(safe_call(pp, "GetDiplomacy", nil), "HasOpenBordersFrom", false, localID))
         local soc = ""
         if isMajor and ssEnabled == 1 then
             soc = resolve_society_name(safe_call(safe_call(pp, "GetGovernors", nil), "GetSecretSociety", nil))
@@ -367,7 +369,9 @@ for i = 1, #allPlayerIDs do
             delegSent,
             soc,
             bool_int(isMajor),
-            bool_int(isCityState)
+            bool_int(isCityState),
+            obToUs,
+            obFromUs
         )
     end
 end

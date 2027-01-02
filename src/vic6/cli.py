@@ -203,6 +203,24 @@ def advise(port: int, watch: bool, interval: float) -> None:
     show_default=True,
     help="Max seconds to wait for next game load/start button (0 = wait indefinitely, auto-clicking LoadScreen)",
 )
+@click.option(
+    "--resign-below",
+    default=0.05,
+    show_default=True,
+    help="Auto-resign & retry if P(Win) stays <= threshold (e.g. 0.05 = 5%; 0 disables early resign)",
+)
+@click.option(
+    "--resign-after-turn",
+    default=45,
+    show_default=True,
+    help="Earliest game turn eligible for hopeless-game early resign",
+)
+@click.option(
+    "--resign-streak",
+    default=6,
+    show_default=True,
+    help="Consecutive turns <= --resign-below required before resigning & restarting",
+)
 def play(
     port: int,
     max_turns: int,
@@ -211,6 +229,9 @@ def play(
     games: int,
     auto_report: bool,
     reload_timeout: int,
+    resign_below: float,
+    resign_after_turn: int,
+    resign_streak: int,
 ) -> None:
     """Play turns autonomously on a loaded Civ 6 match (CivFish v1.0 Full Engine) and log JSONL telemetry."""
     from vic6.bridge.live_bridge import BlockerProbeResult, GameOverStatus
@@ -487,6 +508,17 @@ def play(
                         f"  [게임 종료] {verdict} ({status.victory_type}, Turn {status.turn})"
                     )
 
+            def _on_resign(
+                summary: object, _meta: dict[str, str | int] = last_state_meta
+            ) -> None:
+                t_num = getattr(summary, "turn", int(_meta["turn"]))
+                ev_obj = getattr(summary, "evaluation", None)
+                wp = getattr(ev_obj, "win_probability", 0.0) * 100.0
+                click.echo(
+                    f"  [조기 기권] {resign_streak}턴 연속 승률 <= {resign_below * 100.0:.1f}% "
+                    f"(T{t_num}, P(Win)={wp:.1f}%) — 반등 불가 판정, 패배 기록 후 즉시 다음 판으로 넘어갑니다!"
+                )
+
             try:
                 init_state = bridge.capture_state()
                 last_state_meta["civ"] = init_state.empire.civ_type
@@ -497,9 +529,13 @@ def play(
 
             summaries = runner.run_turns(
                 max_turns=max_turns,
+                resign_below=resign_below,
+                resign_after_turn=resign_after_turn,
+                resign_streak=resign_streak,
                 on_turn=_print_turn,
                 on_stall=_on_stall,
                 on_game_over=_on_game_over,
+                on_resign=_on_resign,
             )
 
             if game_over_holder:
@@ -518,6 +554,23 @@ def play(
                         "GAME_OVER",
                         go.turn or int(last_state_meta["turn"]),
                         {"won": go.won, "victory_type": go.victory_type},
+                    )
+            elif runner.last_resigned_reason and summaries:
+                final_turn = summaries[-1].turn
+                out_file = logger.record_outcome(
+                    won=False,
+                    victory_type="RESIGNED_HOPELESS",
+                    final_turn=final_turn,
+                    civ_type=str(last_state_meta["civ"]),
+                    leader_type=str(last_state_meta["leader"]),
+                    ended_reason="RESIGNED",
+                )
+                click.echo(f"  [결과 저장] {out_file}")
+                if auto_report:
+                    _emit_diag(
+                        "RESIGNED_HOPELESS",
+                        final_turn,
+                        {"won": False, "reason": runner.last_resigned_reason},
                     )
             elif summaries:
                 final_turn = summaries[-1].turn

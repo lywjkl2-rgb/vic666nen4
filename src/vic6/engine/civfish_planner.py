@@ -218,6 +218,24 @@ class CivFishPlanner:
                 if roi_trace is not None:
                     traces.append(roi_trace)
 
+        # 8E. Active Gold Spending Engine (Unit Upgrades, Emergency Buy, Settler/Builder/Trader/Buildings/Key Tiles)
+        from vic6.economy.production_roi import plan_gold_spending
+
+        gold_acts, gold_traces, upgraded_units = plan_gold_spending(
+            state,
+            profile,
+            already_handled_units=frozenset(handled_unit_ids),
+            settlers_in_flight=sum(1 for u in state.my_units if u.unit_type == "UNIT_SETTLER")
+            + sum(1 for c in state.my_cities if c.current_production == "UNIT_SETTLER"),
+            traders_in_flight=sum(
+                1 for c in state.my_cities if c.current_production == "UNIT_TRADER"
+            ),
+            under_threat=under_threat,
+        )
+        actions.extend(gold_acts)
+        traces.extend(gold_traces)
+        handled_unit_ids.update(upgraded_units)
+
         # 9. Automated Trade Arbitrage (filter out Open Borders to Culture threats flagged by counterplay)
         trade_acts, trade_traces = plan_trade_arbitrage(state)
         for ta in trade_acts:

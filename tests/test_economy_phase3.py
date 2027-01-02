@@ -743,3 +743,199 @@ def test_civfish_planner_runs_multi_turn_over_real_tcp_firetuner() -> None:
         finally:
             bridge.close()
 
+
+def test_gold_spending_bfs_scouting_barb_flee_open_borders_and_early_resign() -> None:
+    """Verify Gold Spending (upgrades/purchases/tiles), BFS frontier scouting, barb flee, Open Borders deal, and Early Resign."""
+    import lupa
+
+    from vic6.bridge.action_compiler import compile_action_lua, parse_action_output
+    from vic6.domain.actions import (
+        CityPurchaseAction,
+        CityPurchaseTileAction,
+        UnitMoveAction,
+        UnitUpgradeAction,
+    )
+    from vic6.economy.production_roi import plan_gold_spending
+    from vic6.tactics.early_survival import assess_early_survival, plan_non_engaged_unit_movement
+    from vic6.tactics.settle_planner import plan_settler_action
+
+    profile = resolve_civ_profile("CIVILIZATION_GERMANY", "LEADER_BARBAROSSA")
+
+    # 1. Gold Spending: upgrades Slinger (on owned tile), buys Settler/Monument/Luxury tile!
+    tiles = _owned_grid(width=10, height=10)
+    tiles[(7, 4)] = TileState(
+        coord=HexCoord(x=7, y=4),
+        visibility=TileVisibility.VISIBLE,
+        terrain="TERRAIN_GRASS",
+        is_hills=True,
+        resource="RESOURCE_DIAMONDS",
+        owner_id=None,
+    )
+    state_gold = GameState(
+        turn=45,
+        game_speed="GAMESPEED_ONLINE",
+        map_width=10,
+        map_height=10,
+        wrap_x=False,
+        empire=EmpirePrivateState(
+            treasury_gold=700.0,
+            techs={"TECH_ARCHERY": _prog("TECH_ARCHERY", 1.0, completed=True)},
+            civics={"CIVIC_EARLY_EMPIRE": _prog("CIVIC_EARLY_EMPIRE", 1.0, completed=True)},
+        ),
+        my_cities=(
+            CityState(city_id=1, owner_id=0, name="Aachen", coord=HexCoord(x=4, y=4), is_capital=True, population=4),
+        ),
+        my_units=(
+            UnitState(unit_id=10, owner_id=0, unit_type="UNIT_SLINGER", coord=HexCoord(x=4, y=4), ranged_strength=15),
+        ),
+        tiles=tiles,
+    )
+    g_acts, _, upg_ids = plan_gold_spending(state_gold, profile)
+    assert 10 in upg_ids
+    assert any(isinstance(a, UnitUpgradeAction) and a.unit_id == 10 for a in g_acts)
+    assert any(isinstance(a, CityPurchaseAction) and a.item_type == "UNIT_SETTLER" for a in g_acts)
+    assert any(isinstance(a, CityPurchaseTileAction) and a.target == HexCoord(x=7, y=4) for a in g_acts)
+
+    # 2. BFS Global Frontier Scouting: Scout at (2,2) surrounded by revealed 2-ring still walks toward distant fog at x=8!
+    scout_tiles = {
+        (x, y): TileState(coord=HexCoord(x=x, y=y), visibility=TileVisibility.VISIBLE, terrain="TERRAIN_GRASS")
+        for x in range(0, 8)
+        for y in range(0, 6)
+    }
+    scout_unit = UnitState(unit_id=20, owner_id=0, unit_type="UNIT_SCOUT", coord=HexCoord(x=2, y=2), moves_remaining=3.0)
+    state_scout = GameState(
+        turn=15,
+        map_width=14,
+        map_height=10,
+        wrap_x=False,
+        empire=EmpirePrivateState(),
+        my_units=(scout_unit,),
+        tiles=scout_tiles,
+    )
+    mv = plan_non_engaged_unit_movement(
+        scout_unit, state_scout, assess_early_survival(state_scout), reserved_coords={scout_unit.coord}
+    )
+    assert isinstance(mv, UnitMoveAction) and (
+        mv.target.x > scout_unit.coord.x or mv.target.y > scout_unit.coord.y
+    )
+
+    # 3. Anti-Barbarian Civilian Flee: unescorted Settler & Builder within 2 tiles of Barbarian flee away!
+    barb = UnitState(unit_id=99, owner_id=63, unit_type="UNIT_WARRIOR", coord=HexCoord(x=5, y=4), combat_strength=20)
+    settler_endangered = UnitState(
+        unit_id=30, owner_id=0, unit_type="UNIT_SETTLER", coord=HexCoord(x=4, y=4), combat_strength=0, is_civilian=True
+    )
+    builder_endangered = UnitState(
+        unit_id=31, owner_id=0, unit_type="UNIT_BUILDER", coord=HexCoord(x=4, y=5), combat_strength=0, build_charges=3, is_civilian=True
+    )
+    state_barb = GameState(
+        turn=30,
+        map_width=10,
+        map_height=10,
+        wrap_x=False,
+        empire=EmpirePrivateState(),
+        my_cities=(CityState(city_id=1, owner_id=0, name="Aachen", coord=HexCoord(x=2, y=4), is_capital=True),),
+        my_units=(settler_endangered, builder_endangered),
+        visible_enemy_units=(barb,),
+        tiles=tiles,
+    )
+    s_act, _ = plan_settler_action(settler_endangered, state_barb, profile)
+    assert isinstance(s_act, UnitMoveAction)
+    assert s_act.target.x <= settler_endangered.coord.x  # Fled away from barb at x=5!
+    b_acts, _ = plan_builder_actions(state_barb, profile)
+    assert any(isinstance(a, UnitMoveAction) and a.unit_id == 31 and a.target.x <= 4 for a in b_acts)
+
+    # 4. Real DealManager Open Borders Lua execution
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    sent_actions: list[int] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec_deal = lambda a: sent_actions.append(int(a))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        Players = {
+            [0] = { GetDiplomacy = function() return { IsAtWarWith = function() return false end, HasOpenBordersFrom = function() return false end } end },
+        }
+        DealDirection = { OUTGOING = 1 }
+        DealItemTypes = { AGREEMENTS = 10, GOLD = 11 }
+        DealAgreementTypes = { OPEN_BORDERS = 99 }
+        DealProposalAction = { PROPOSED = 1, ACCEPTED = 2 }
+        local fakeItem = {
+            SetSubType = function() end,
+            SetDuration = function() end,
+            GetMaxAmount = function() return 100 end,
+            SetAmount = function() end,
+        }
+        local fakeDeal = { AddItemOfType = function() return fakeItem end }
+        DealManager = {
+            ClearWorkingDeal = function() end,
+            GetWorkingDeal = function() return fakeDeal end,
+            SendWorkingDeal = function(act, _, _) _rec_deal(act) end,
+            AreWorkingDealsEqual = function() return true end,
+        }
+        """
+    )
+    deal = ProposeDealAction(
+        target_player_id=1, offer_items=("OPEN_BORDERS", "GOLD:15"), request_items=("OPEN_BORDERS",)
+    )
+    lua.execute("(function()\n" + compile_action_lua(deal) + "\nend)()")
+    assert parse_action_output("propose_deal", "\n".join(printed)).ok
+    assert sent_actions == [1, 2]
+
+    # 5. Early Resign guardrail stops hopeless match after streak
+    from vic6.bridge.live_bridge import BlockerProbeResult
+    from vic6.domain.actions import Action, ActionResult
+    from vic6.domain.state import GamePhase, VictoryPath
+    from vic6.domain.trace import TurnEvaluation
+    from vic6.engine.mvp_runner import TurnRunner
+    from vic6.eval.evaluator import PositionEvaluator
+    from vic6.rules.civ_profiles import CivProfile
+
+    class _HopelessEval(PositionEvaluator):
+        def evaluate(self, state: GameState, profile: CivProfile | None = None) -> TurnEvaluation:
+            return TurnEvaluation(
+                turn=state.turn,
+                civ_type=state.empire.civ_type,
+                leader_type=state.empire.leader_type,
+                phase=GamePhase.EXPANSION,
+                primary_victory_plan=VictoryPath.SCIENCE,
+                win_probability=0.018,
+                tempo_score=-25.0,
+            )
+
+    class _DummyBridge:
+        def __init__(self) -> None:
+            self.t = 45
+
+        def capture_state(self) -> GameState:
+            return state_gold.model_copy(update={"turn": self.t})
+
+        def probe_blockers(self) -> BlockerProbeResult:
+            return BlockerProbeResult(can_end_turn=True, turn_ready=True, blockers=())
+
+        def execute(self, action: Action) -> ActionResult:
+            if action.kind == "end_turn":
+                self.t += 1
+            return ActionResult(ok=True, action_kind=action.kind, message="ok")
+
+    runner = TurnRunner(
+        _DummyBridge(),  # type: ignore[arg-type]
+        planner=CivFishPlanner(),
+        evaluator=_HopelessEval(),
+        blocker_settle_s=0.0,
+        turbo=True,
+    )
+    resigned_seen: list[int] = []
+    sums = runner.run_turns(
+        max_turns=20,
+        resign_below=0.05,
+        resign_after_turn=45,
+        resign_streak=3,
+        poll_interval_s=0.001,
+        on_resign=lambda s: resigned_seen.append(s.turn),
+    )
+    assert len(sums) == 3
+    assert resigned_seen == [47]
+    assert runner.last_resigned_reason is not None and "RESIGNED_HOPELESS" in runner.last_resigned_reason
+
+
