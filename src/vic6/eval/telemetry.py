@@ -16,8 +16,54 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 from vic6.domain.actions import ActionResult
-from vic6.domain.state import GameState
+from vic6.domain.state import GameState, TileState
 from vic6.domain.trace import AlertSeverity, TurnEvaluation
+
+DEFAULT_KEYFRAME_TURNS: frozenset[int] = frozenset({1, 15, 30, 45, 60, 90, 120, 150})
+
+
+def serialize_game_state(state: GameState) -> dict[str, object]:
+    """Serialize a full `GameState` to JSON-safe dict (handling `(x, y)` tuple keys cleanly)."""
+    data = state.model_dump(mode="json", exclude={"tiles"})
+    data["tiles_list"] = [t.model_dump(mode="json") for t in state.tiles.values()]
+    return data
+
+
+def deserialize_game_state(payload: dict[str, object]) -> GameState:
+    """Reconstruct a full `GameState` from `serialize_game_state()` output."""
+    body = dict(payload)
+    raw_tiles = body.pop("tiles_list", None)
+    tiles: dict[tuple[int, int], TileState] = {}
+    if isinstance(raw_tiles, list):
+        for item in raw_tiles:
+            tile = TileState.model_validate(item)
+            tiles[(tile.coord.x, tile.coord.y)] = tile
+    elif isinstance(body.get("tiles"), dict):
+        raw_map = body.pop("tiles")
+        if isinstance(raw_map, dict):
+            for item in raw_map.values():
+                tile = TileState.model_validate(item)
+                tiles[(tile.coord.x, tile.coord.y)] = tile
+    body["tiles"] = tiles
+    return GameState.model_validate(body)
+
+
+class KeyframeRecord(BaseModel):
+    """Full live `GameState` snapshot saved at key turns/blunders for offline replay benchmarking."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: str
+    timestamp_utc: str
+    turn: int
+    reason: str  # "CHECKPOINT" | "BLUNDER" | "MANUAL"
+    win_probability: float
+    civ_type: str
+    leader_type: str
+    state_payload: dict[str, object]
+
+    def to_game_state(self) -> GameState:
+        return deserialize_game_state(self.state_payload)
 
 
 class TurnTelemetryRecord(BaseModel):
@@ -98,11 +144,23 @@ def extract_ml_features(state: GameState, evaluation: TurnEvaluation) -> dict[st
 
 
 class TurnTelemetryLogger:
-    """Append-only JSONL turn trace writer."""
+    """Append-only JSONL turn trace + full GameState keyframe writer."""
 
-    def __init__(self, log_path: Path, run_id: str) -> None:
+    def __init__(
+        self,
+        log_path: Path,
+        run_id: str,
+        *,
+        keyframe_turns: frozenset[int] = DEFAULT_KEYFRAME_TURNS,
+        blunder_keyframe_drop: float = 0.08,
+    ) -> None:
         self.log_path = log_path
         self.run_id = run_id
+        self.keyframes_path = log_path.parent / "keyframes.jsonl"
+        self.keyframe_turns = keyframe_turns
+        self.blunder_keyframe_drop = blunder_keyframe_drop
+        self._prev_win_prob: float | None = None
+        self._recorded_keyframe_turns: set[int] = set()
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
     def record_turn(
@@ -143,6 +201,42 @@ class TurnTelemetryLogger:
             fh.write(rec.model_dump_json() + "\n")
         return rec
 
+    def maybe_record_keyframe(
+        self,
+        *,
+        state: GameState,
+        evaluation: TurnEvaluation,
+        force_reason: str | None = None,
+    ) -> KeyframeRecord | None:
+        """Persist a full `GameState` keyframe at checkpoint turns or blunder drops."""
+        reason: str | None = force_reason
+        if reason is None and state.turn not in self._recorded_keyframe_turns:
+            if state.turn in self.keyframe_turns:
+                reason = "CHECKPOINT"
+            elif (
+                self._prev_win_prob is not None
+                and (evaluation.win_probability - self._prev_win_prob) <= -self.blunder_keyframe_drop
+            ):
+                reason = "BLUNDER"
+        self._prev_win_prob = evaluation.win_probability
+        if reason is None:
+            return None
+
+        self._recorded_keyframe_turns.add(state.turn)
+        kf = KeyframeRecord(
+            run_id=self.run_id,
+            timestamp_utc=datetime.now(UTC).isoformat(),
+            turn=state.turn,
+            reason=reason,
+            win_probability=evaluation.win_probability,
+            civ_type=state.empire.civ_type,
+            leader_type=state.empire.leader_type,
+            state_payload=serialize_game_state(state),
+        )
+        with self.keyframes_path.open("a", encoding="utf-8") as fh:
+            fh.write(kf.model_dump_json() + "\n")
+        return kf
+
     def record_outcome(
         self,
         *,
@@ -177,6 +271,17 @@ def load_telemetry_jsonl(path: Path) -> list[TurnTelemetryRecord]:
         if not s:
             continue
         records.append(TurnTelemetryRecord.model_validate(json.loads(s)))
+    return records
+
+
+def load_keyframes_jsonl(path: Path) -> list[KeyframeRecord]:
+    """Read all `KeyframeRecord` entries from a `keyframes.jsonl` file."""
+    records: list[KeyframeRecord] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        records.append(KeyframeRecord.model_validate(json.loads(s)))
     return records
 
 

@@ -10,7 +10,7 @@ from vic6.bridge.parser import WireParseError, parse_snapshot_wire
 from vic6.bridge.ports import StateSource
 from vic6.bridge.tuner_client import FireTunerClient
 from vic6.domain.actions import Action, ActionResult
-from vic6.domain.state import GameState
+from vic6.domain.state import GameState, TileState
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,22 +289,57 @@ def build_load_screen_dismiss_lua() -> str:
 class LiveFireTunerBridge:
     """Production `TurnBridge` speaking directly to Civilization VI over TCP 4318."""
 
-    def __init__(self, client: FireTunerClient | None = None) -> None:
+    def __init__(self, client: FireTunerClient | None = None, *, enable_delta: bool = True) -> None:
         self.client = client if client is not None else FireTunerClient()
         self._snapshot_lua = _load_lua("snapshot_query.lua")
         self._blocker_lua = _load_lua("blocker_probe.lua")
         self._gameinfo_lua = _load_lua("gameinfo_sync.lua")
+        self._enable_delta = enable_delta
+        self._tile_cache: dict[tuple[int, int], TileState] | None = None
+        self._cache_session_key: tuple[int, int, int, str, str] | None = None
+        self._last_snapshot_turn: int = -1
+
+    def reset_snapshot_cache(self) -> None:
+        """Force the next `capture_state()` call to request a full tile snapshot."""
+        self._tile_cache = None
+        self._cache_session_key = None
+        self._last_snapshot_turn = -1
 
     def connect(self) -> None:
+        self.reset_snapshot_cache()
         self.client.connect()
 
     def close(self) -> None:
+        self.reset_snapshot_cache()
         self.client.close()
 
-    def capture_state(self) -> GameState:
-        """Capture FoW-verified GameState in a single InGame Lua round-trip."""
-        raw = self.client.eval_lua(self._snapshot_lua, state_name="InGame")
-        return parse_snapshot_wire(raw)
+    def capture_state(self, *, force_full: bool = False) -> GameState:
+        """Capture FoW-verified GameState in a single InGame Lua round-trip (Delta-accelerated)."""
+        use_delta = self._enable_delta and not force_full and self._tile_cache is not None
+        prefix = "_G.__VIC6_DELTA_MODE = true\n" if use_delta else "_G.__VIC6_DELTA_MODE = false\n"
+        raw = self.client.eval_lua(prefix + self._snapshot_lua, state_name="InGame")
+        state = parse_snapshot_wire(raw, base_tiles=self._tile_cache if use_delta else None)
+
+        session_key = (
+            state.empire.player_id,
+            state.map_width,
+            state.map_height,
+            state.empire.civ_type,
+            state.empire.leader_type,
+        )
+        if (
+            self._cache_session_key is not None
+            and (session_key != self._cache_session_key or state.turn < self._last_snapshot_turn)
+            and use_delta
+        ):
+            # Defensive full refresh if match switched unexpectedly between captures.
+            self.reset_snapshot_cache()
+            return self.capture_state(force_full=True)
+
+        self._tile_cache = dict(state.tiles)
+        self._cache_session_key = session_key
+        self._last_snapshot_turn = state.turn
+        return state
 
     def probe_blockers(self) -> BlockerProbeResult:
         """Check `UI.CanEndTurn()` and enumerate every active end-turn blocker."""
@@ -340,6 +375,7 @@ class LiveFireTunerBridge:
 
     def restart_game(self) -> bool:
         """Trigger Civ 6 official `Network.RestartGame()` to start a fresh match."""
+        self.reset_snapshot_cache()
         lua_code = (
             "if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
             "  local okE, ctrl = pcall(ContextPtr.LookUpControl, ContextPtr, '/InGame/EndGameMenu')\n"

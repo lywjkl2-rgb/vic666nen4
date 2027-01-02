@@ -221,7 +221,7 @@ class TurnRunner:
         self.max_blocker_passes = max_blocker_passes
         self.turbo = turbo
         self.blocker_settle_s = (
-            blocker_settle_s if blocker_settle_s is not None else (0.05 if turbo else 0.2)
+            blocker_settle_s if blocker_settle_s is not None else (0.03 if turbo else 0.2)
         )
         self.dry_run = dry_run
         self.last_game_over: object | None = None
@@ -279,6 +279,7 @@ class TurnRunner:
         results: list[ActionResult] = []
         blockers_resolved: list[str] = []
         ended_turn = False
+        init_probe: BlockerProbeResult | None = None
 
         if not self.dry_run:
             ready_deadline = time.monotonic() + 5.0
@@ -286,15 +287,15 @@ class TurnRunner:
                 init_probe = self.bridge.probe_blockers()
                 if init_probe.turn_ready:
                     break
-                time.sleep(0.05 if self.turbo else 0.15)
+                time.sleep(0.03 if self.turbo else 0.15)
 
         state = self.bridge.capture_state()
         profile = resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
         evaluation = self.evaluator.evaluate(state, profile)
 
         if not self.dry_run:
-            # Close any locking cinematic popup / AI diplomacy session / World Congress before turn orders.
-            pre_probe = self.bridge.probe_blockers()
+            # Reuse init_probe (saves a full FireTuner round-trip every turn!) to clear async holds.
+            pre_probe = init_probe if init_probe is not None else self.bridge.probe_blockers()
             pre_holds = self._clear_async_holds(pre_probe, state, profile)
             if pre_holds:
                 results.extend(pre_holds)
@@ -308,7 +309,7 @@ class TurnRunner:
                 results.extend(self._execute_actions(planned))
                 has_city_found = any(isinstance(a, UnitFoundCityAction) for a in planned)
                 if self.blocker_settle_s > 0:
-                    time.sleep(min(0.15, self.blocker_settle_s))
+                    time.sleep(min(0.10, self.blocker_settle_s))
                 # In turbo mode, skip the expensive full-map re-read unless a city was just founded.
                 cur_state = (
                     self.bridge.capture_state() if (not self.turbo or has_city_found) else state
@@ -422,6 +423,7 @@ class TurnRunner:
                 blockers_resolved=blockers_resolved,
                 turn_duration_ms=duration_ms,
             )
+            self.telemetry.maybe_record_keyframe(state=state, evaluation=evaluation)
 
         return TurnStepSummary(
             turn=state.turn,
@@ -447,7 +449,7 @@ class TurnRunner:
         on_resign: Callable[[TurnStepSummary], None] | None = None,
     ) -> list[TurnStepSummary]:
         """Run up to `max_turns` consecutive turns, auto-clearing AI diplomacy, popups, and World Congress."""
-        eff_poll_s = poll_interval_s if poll_interval_s is not None else (0.08 if self.turbo else 0.25)
+        eff_poll_s = poll_interval_s if poll_interval_s is not None else (0.05 if self.turbo else 0.25)
         summaries: list[TurnStepSummary] = []
         self.last_game_over = None
         self.last_resigned_reason: str | None = None
@@ -505,9 +507,9 @@ class TurnRunner:
                         np = self.bridge.probe_blockers()
                         if np.turn_ready:
                             break
-                        time.sleep(0.05 if self.turbo else 0.15)
+                        time.sleep(0.03 if self.turbo else 0.15)
                     if self.blocker_settle_s > 0:
-                        time.sleep(min(0.15, self.blocker_settle_s))
+                        time.sleep(min(0.10, self.blocker_settle_s))
                     advanced = True
                     break
 

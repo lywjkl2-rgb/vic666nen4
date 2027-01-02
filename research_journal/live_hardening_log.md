@@ -178,10 +178,32 @@
 36. **회귀 테스트 검증** ([`test_economy_phase3.py`](../tests/test_economy_phase3.py), [`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
     - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **70/70 전체 통과**.
 
+37. **최우선 버그 영구 해결 — `Vic6AutoStart` 순수 UI 로컬 모드 & 1명령 설치기 (`#6`)** ([`autostart_mod.py`](../src/vic6/bridge/autostart_mod.py), [`mods/Vic6AutoStart/README.md`](../mods/Vic6AutoStart/README.md), [`cli.py`](../src/vic6/cli.py))
+    - **근본 원인**: Windows 11 + DirectX 12 환경에서 외부 Win32 `SendInput`/`PostMessageW` 클릭은 창 포커스·최소화·유휴 상태에 따라 간헐적으로 무시될 수밖에 없는 구조적 한계가 있었습니다.
+    - **영구 해결**: Civ 6 자체 공식 로딩 화면(`FrontEnd/LoadScreen.lua`)의 `Events.LoadGameViewStateDone` 이벤트에 직접 반응해 `OnActivateButtonClicked()`를 호출하는 **100% 순수 UI 로컬 모드(`Vic6AutoStart`, `<AffectsSavedGames>0</AffectsSavedGames>`)**와 1명령 설치기(`uv run vic6 install-autostart-mod`)를 구현했습니다.
+    - **설계 안전장치**:
+      - 사용자 PC의 실제 Steam 설치 경로(`Base\Assets\UI\FrontEnd\LoadScreen.lua`, `libraryfolders.vdf` 파싱 포함)에서 본인 패치 버전 원본을 그대로 읽어 하단에 30줄 멱등(idempotent) 훅만 추가 → 저작권·DLC 버전 충돌 0%.
+      - `<FrontEndActions>`와 `<InGameActions>` **양쪽 모두** `<ImportFiles>` + `<LoadOrder>99999</LoadOrder>`로 등록해 최초 시작뿐 아니라 `Network.RestartGame()` 다중 판 반복에서도 100% 동작.
+      - `_vic6_activated_this_load` 중복 호출 방지 가드 + `OnShow`/`LoadScreenContentReady` 리셋 + 멀티플레이·월드빌더 예외 처리, `Mods.sqlite` 활성 상태 자동 조회 및 `vic6 doctor` / `vic6 play --games N` 안내 통합.
+
+38. **FireTuner 델타 맵 스냅샷(Delta Map Snapshot) & 턴 오버헤드 절감 (`#4`)** ([`snapshot_query.lua`](../src/vic6/bridge/lua/snapshot_query.lua), [`parser.py`](../src/vic6/bridge/parser.py), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - **델타 타일 전송(`DELTA|1` / `DELTA|0`)**: 기존에는 매 턴 밝혀진 타일 1,000~4,500개를 전부 `print("TILE|...")`로 재전송(수천 번의 FireTuner TCP 프레임 왕복)하던 병목을 `_G.__VIC6_TILE_CACHE` 기반 증분 전송으로 교체했습니다. 시야·시설·구획·소유권이 실제로 바뀐 타일만 전송해 중반 이후 스냅샷 타일 전송량을 **95~98% 절감**하면서도 `luxMap`(독점 기업 사치자원 집계)은 매 턴 전체 공개 타일 기준으로 100% 정확히 계산합니다.
+    - **불변 지형 캐시 + `prodHashMap` 1회 캐싱**: 변하지 않는 지형·언덕·산·강 정보(`_G.__VIC6_STATIC_TILES`)와 400여 행의 `GameInfo` 생산 해시 테이블(`_G.__VIC6_PROD_HASH_MAP`)을 Lua 세션당 1회만 구축. 새 게임(`turn=1`)·문명 변경·재접속 시 자동으로 `DELTA|0` 전체 동기화로 리셋.
+    - **터보 턴 러너 왕복 절감**: `step_turn()` 초반에 중복 호출되던 2번째 `probe_blockers()`를 제거(기존 `init_probe` 재사용)하고 터보 모드 정착 대기(`0.05s → 0.03s`) 및 AI 턴 폴링 간격(`0.08s → 0.05s`)을 단축.
+
+39. **실게임 키프레임 자동 저장(`keyframes.jsonl`) & 1초 오프라인 리플레이 벤치마크(`vic6 replay-bench`) (`#5`)** ([`telemetry.py`](../src/vic6/eval/telemetry.py), [`live_replay_bench.py`](../src/vic6/eval/live_replay_bench.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`cli.py`](../src/vic6/cli.py), [`test_acceleration_suite.py`](../tests/test_acceleration_suite.py))
+    - `TurnTelemetryLogger.maybe_record_keyframe()`이 실게임 중 주요 체크포인트 턴(`T1, T15, T30, T45, T60, T90, T120, T150`)과 승률 급락 턴(`delta <= -8%p`)의 전체 `GameState`를 `runs/<run_id>/keyframes.jsonl`에 자동 보관.
+    - `uv run vic6 replay-bench`가 누적된 모든 실게임 키프레임 + 내장 스트레스 시나리오 5종 위에서 `CivFishPlanner`를 게임 실행 없이 **0.03초(국면당 ~5.8ms)** 만에 리플레이해 **5대 전략 KPI(골드 능동 지출 · 민간인 야만인 회피 · 방어/전투 대응 · 확장/개척자 운용 · 정찰/국경 개방)** 점수를 즉시 산출(`--json-out` 전후 비교 지원).
+    - **전체 검증**: `ruff check` 0오류, `mypy` 57개 파일 0오류, `pytest` **75/75 전체 통과**.
+
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **`Vic6AutoStart` 순수 UI 로컬 모드 (`AffectsSavedGames=0`)**: 외부에서 Windows 마우스를 억지로 클릭하는 대신, 문명 6 게임 안에 공식적으로 설치되는 초소형 인터페이스 모드입니다. 게임 규칙·AI·안개는 1도 건드리지 않고 오직 로딩이 끝나는 신호(`LoadGameViewStateDone`)가 올 때 `'게임 시작'` 버튼 함수(`OnActivateButtonClicked`)만 대신 눌러 주므로, 게임 창을 최소화해 두고 자리를 비워도 100% 자동으로 새 판에 들어갑니다.
+- **`FrontEndActions` + `InGameActions` (`LoadOrder 99999`)**: 문명 6는 메인 메뉴에서 첫 판을 켤 때(`FrontEnd`)와 게임 안에서 '다시 시작'을 누를 때(`InGame`) 읽는 목록이 다릅니다. 양쪽 모두에 최우선 순위(`99999`)로 걸어 두어 어떤 상황에서도 자동 시작이 빠지지 않게 보장합니다.
+- **델타 맵 스냅샷 (Delta Map Snapshot, `DELTA|1`)**: 매 턴마다 지도 전체(타일 1,000~4,000칸)를 처음부터 끝까지 새로 읽어 전송하는 대신, **"직전 턴과 달라진 타일(새로 밝힌 안개, 지은 농장, 바뀐 국경) 20~30칸만"** 보내고 나머지는 직전 기억(캐시)에 덮어씌우는 초고속 통신 기법입니다.
+- **키프레임(`keyframes.jsonl`) & 오프라인 리플레이 벤치마크(`replay-bench`)**: 실게임 중 중요한 순간(15턴·30턴·45턴·60턴 및 승률 급락 순간)의 실제 바둑판 상태 전체를 사진처럼 저장해 둔 것이 키프레임입니다. 전략 코드를 고친 뒤 문명 6를 1시간씩 켜 보지 않아도, 저장된 실제 기보들 위에서 새 AI가 어떤 수를 두는지 **1초 만에 채점**해 볼 수 있습니다.
 - **조기 기권 리트 (`--resign-below` / `--resign-after-turn` / `--resign-streak`)**: 체스나 바둑 AI가 승률 1~2%로 완전히 기울어진 판을 끝까지 두지 않고 일찍 돌을 던지듯, 45턴 이후 6턴 연속 5% 이하에 머물면 패배 데이터로 깔끔히 저장하고 곧바로 새 판을 시작해 시간당 학습 판수를 크게 늘리는 기능입니다.
 - **전역 BFS 안개 탐색 (`_find_bfs_step_to_targets`)**: 기존 정찰병은 바로 코앞 1칸 옆에 안개가 없으면 "다 밝혔나 보다" 하고 잠들어 버렸습니다. 이제는 밝혀진 지도 전체에서 아직 안개와 맞닿은 경계 타일을 전부 찾아 산·바다·닫힌 국경을 돌아가는 최단 경로(BFS)로 대륙 끝까지 탐험합니다.
 - **`DealManager` 국경 개방(`OPEN_BORDERS`) 실제 거래**: 기존에는 외교 거래 코드가 빈 껍데기(스텁)여서 거래가 안 나갔습니다. 이제 문명 6 공식 `DealManager`로 `초기 제국` 해금 후 평화 문명에 국경 개방을 정식으로 제안·체결해 정찰병이 타국 영토를 통과할 수 있습니다.
@@ -220,11 +242,10 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 4대 패치는 AI에게 **'실전 프로게이머의 4가지 기본기'**를 한 번에 가르친 것입니다:
-1. **조기 기권 리트**: 이미 승률 1~2%로 끝난 판을 100턴씩 끌지 않고 깔끔하게 패배 기록 후 즉시 새 판으로 리트.
-2. **골드 소비**: 금고에 돈만 쌓아두지 않고 **투석병→궁수 업그레이드 · 개척자/상인/건설자/기념비/알짜 타일 매입**에 즉시 재투자.
-3. **대륙 정찰 + 국경 개방**: 집 앞 3칸만 보고 잠들던 정찰병에게 대륙 끝까지 뻗어가는 내비게이션(BFS)과 **이웃 나라 국경 개방 비자(`DealManager`)**를 쥐여 줌.
-4. **야만인 방어**: 야만인이 보이면 개척자·건설자는 즉시 뒤로 대피하고, 야만인 정찰병 요격 + 도시 수비 귀환으로 인구·개척자 손실을 원천 차단.
+비유하자면 이번 **실험 가속 3종 세트**는 문명 6 AI 훈련장에 **'자동문 + 고속 엘리베이터 + 1초 모의고사 채점기'**를 한 번에 설치한 것입니다:
+1. **`Vic6AutoStart` 순수 UI 모드 (`#6`) — 자동문**: 지금까지는 밖에서 로봇 팔(Win32 클릭)로 유리문을 두드리다 가끔 헛쳤다면, 이제는 문명 6 로딩 화면 안에 **자동문 센서**를 직접 달아 로딩이 끝나자마자 창이 최소화돼 있어도 100% 자동으로 새 판에 입장합니다.
+2. **FireTuner 델타 스냅샷 (`#4`) — 고속 엘리베이터**: 매 턴마다 지도 전체(1,000~4,000칸)를 백과사전째로 통째로 옮기던 걸 **'방금 바뀐 20~30칸짜리 변경 메모'**만 보내도록 바꿔 턴당 통신량을 95%+ 줄였습니다.
+3. **실게임 키프레임 & 1초 리플레이 벤치 (`#5`) — 1초 모의고사 채점기**: 실게임의 결정적 순간들을 기보(`keyframes.jsonl`)로 자동 촬영해 두고, 전략을 고칠 때마다 게임을 1시간씩 돌리기 전에 **`uv run vic6 replay-bench` 한 줄로 0.03초 만에 5대 전략 점수(골드·대피·방어·확장·정찰)**를 바로 채점할 수 있게 되었습니다.
 
 
 

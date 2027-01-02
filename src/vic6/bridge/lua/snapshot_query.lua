@@ -104,16 +104,19 @@ end
 print("__VIC6_BEGIN__")
 
 -- 1. META
+local curTurn = safe_static(Game, "GetCurrentGameTurn", 1)
+local localCiv = safe_call(pConfig, "GetCivilizationTypeName", "CIVILIZATION_GENERIC")
+local localLeader = safe_call(pConfig, "GetLeaderTypeName", "LEADER_GENERIC")
 emit(
     "META",
-    safe_static(Game, "GetCurrentGameTurn", 1),
+    curTurn,
     width,
     height,
     wrapX,
     wrapY,
     localID,
-    safe_call(pConfig, "GetCivilizationTypeName", "CIVILIZATION_GENERIC"),
-    safe_call(pConfig, "GetLeaderTypeName", "LEADER_GENERIC"),
+    localCiv,
+    localLeader,
     ssEnabled,
     mcEnabled,
     gameSpeed
@@ -376,105 +379,155 @@ for i = 1, #allPlayerIDs do
     end
 end
 
--- 6. REVEALED / VISIBLE MAP PLOTS (STRICT SINGLE CHOKE-POINT!)
-local luxMap = {}
-for y = 0, height - 1 do
-    for x = 0, width - 1 do
-        if pVis:IsRevealed(x, y) then
-            local plot = Map.GetPlot(x, y)
-            if plot ~= nil then
-                local visTag = pVis:IsVisible(x, y) and "VISIBLE" or "REVEALED"
-                local tInfo = GameInfo.Terrains[plot:GetTerrainType()]
-                local terrainName = tInfo ~= nil and tInfo.TerrainType or "TERRAIN_GRASS"
-                local featIdx = plot:GetFeatureType()
-                local featName = ""
-                if featIdx ~= nil and featIdx >= 0 and GameInfo.Features[featIdx] ~= nil then
-                    featName = GameInfo.Features[featIdx].FeatureType
-                end
-                local resIdx = plot:GetResourceType()
-                local resName = ""
-                local isLuxRes = false
-                if resIdx ~= nil and resIdx >= 0 and GameInfo.Resources[resIdx] ~= nil then
-                    local rRow = GameInfo.Resources[resIdx]
-                    resName = rRow.ResourceType
-                    isLuxRes = (rRow.ResourceClassType == "RESOURCECLASS_LUXURY")
-                end
-                local impIdx = plot:GetImprovementType()
-                local impName = ""
-                if impIdx ~= nil and impIdx >= 0 and GameInfo.Improvements[impIdx] ~= nil then
-                    impName = GameInfo.Improvements[impIdx].ImprovementType
-                end
-                local distIdx = plot:GetDistrictType()
-                local distName = ""
-                if distIdx ~= nil and distIdx >= 0 and GameInfo.Districts[distIdx] ~= nil then
-                    distName = GameInfo.Districts[distIdx].DistrictType
-                end
-                local owner = plot:GetOwner()
-                if owner == nil then owner = -1 end
+-- 6. REVEALED / VISIBLE MAP PLOTS (STRICT SINGLE CHOKE-POINT + DELTA CACHE!)
+do
+    local luxMap = {}
+    local cacheKey = tostring(localID) .. ":" .. tostring(width) .. "x" .. tostring(height)
+        .. ":" .. tostring(localCiv) .. ":" .. tostring(localLeader)
+    local useDelta = (_G.__VIC6_DELTA_MODE == true)
+        and (_G.__VIC6_TILE_CACHE ~= nil)
+        and (_G.__VIC6_TILE_CACHE_KEY == cacheKey)
+        and ((_G.__VIC6_TILE_CACHE_TURN or -1) <= curTurn)
+        and (curTurn > 1 or _G.__VIC6_TILE_CACHE_TURN == curTurn)
+    if not useDelta then
+        _G.__VIC6_TILE_CACHE = {}
+        _G.__VIC6_STATIC_TILES = {}
+        _G.__VIC6_TILE_CACHE_KEY = cacheKey
+    end
+    _G.__VIC6_TILE_CACHE_TURN = curTurn
+    local tileCache = _G.__VIC6_TILE_CACHE
+    local staticCache = _G.__VIC6_STATIC_TILES
+    emit("DELTA", useDelta and 1 or 0)
 
-                -- FoW-clean plot-derived Monopolies tally (only revealed tiles!)
-                if mcEnabled == 1 and not emittedLux and isLuxRes and resName ~= "" then
-                    local entry = luxMap[resName]
-                    if entry == nil then
-                        entry = {imp = 0, owned = 0, world = 0, ind = 0, corp = 0}
-                        luxMap[resName] = entry
+    for y = 0, height - 1 do
+        for x = 0, width - 1 do
+            if pVis:IsRevealed(x, y) then
+                local plot = Map.GetPlot(x, y)
+                if plot ~= nil then
+                    local plotIdx = y * width + x
+                    local visTag = pVis:IsVisible(x, y) and "VISIBLE" or "REVEALED"
+
+                    -- Cache immutable static plot geometry (terrain, hills, mountain, river) per match
+                    local st = staticCache[plotIdx]
+                    if st == nil then
+                        local tInfo = GameInfo.Terrains[plot:GetTerrainType()]
+                        local tName = tInfo ~= nil and tInfo.TerrainType or "TERRAIN_GRASS"
+                        st = {
+                            tName,
+                            bool_int(safe_call(plot, "IsHills", false)),
+                            bool_int(safe_call(plot, "IsMountain", false)),
+                            bool_int(safe_call(plot, "IsRiver", false)),
+                        }
+                        staticCache[plotIdx] = st
                     end
-                    entry.world = entry.world + 1
-                    if owner == localID then
-                        entry.owned = entry.owned + 1
-                        if impName ~= "" then entry.imp = entry.imp + 1 end
-                        if impName == "IMPROVEMENT_INDUSTRY" then entry.ind = 1 end
-                        if impName == "IMPROVEMENT_CORPORATION" then entry.corp = 1 end
+                    local terrainName = st[1]
+                    local isHills = st[2]
+                    local isMountain = st[3]
+                    local isRiver = st[4]
+                    local isWater = bool_int(safe_call(plot, "IsWater", false))
+                    local isFresh = bool_int(safe_call(plot, "IsFreshWater", false))
+
+                    local featIdx = plot:GetFeatureType()
+                    local featName = ""
+                    if featIdx ~= nil and featIdx >= 0 and GameInfo.Features[featIdx] ~= nil then
+                        featName = GameInfo.Features[featIdx].FeatureType
+                    end
+                    local resIdx = plot:GetResourceType()
+                    local resName = ""
+                    local isLuxRes = false
+                    if resIdx ~= nil and resIdx >= 0 and GameInfo.Resources[resIdx] ~= nil then
+                        local rRow = GameInfo.Resources[resIdx]
+                        resName = rRow.ResourceType
+                        isLuxRes = (rRow.ResourceClassType == "RESOURCECLASS_LUXURY")
+                    end
+                    local impIdx = plot:GetImprovementType()
+                    local impName = ""
+                    if impIdx ~= nil and impIdx >= 0 and GameInfo.Improvements[impIdx] ~= nil then
+                        impName = GameInfo.Improvements[impIdx].ImprovementType
+                    end
+                    local distIdx = plot:GetDistrictType()
+                    local distName = ""
+                    if distIdx ~= nil and distIdx >= 0 and GameInfo.Districts[distIdx] ~= nil then
+                        distName = GameInfo.Districts[distIdx].DistrictType
+                    end
+                    local owner = plot:GetOwner()
+                    if owner == nil then owner = -1 end
+
+                    -- FoW-clean plot-derived Monopolies tally (always runs across all revealed tiles!)
+                    if mcEnabled == 1 and not emittedLux and isLuxRes and resName ~= "" then
+                        local entry = luxMap[resName]
+                        if entry == nil then
+                            entry = {imp = 0, owned = 0, world = 0, ind = 0, corp = 0}
+                            luxMap[resName] = entry
+                        end
+                        entry.world = entry.world + 1
+                        if owner == localID then
+                            entry.owned = entry.owned + 1
+                            if impName ~= "" then entry.imp = entry.imp + 1 end
+                            if impName == "IMPROVEMENT_INDUSTRY" then entry.ind = 1 end
+                            if impName == "IMPROVEMENT_CORPORATION" then entry.corp = 1 end
+                        end
+                    end
+
+                    local tileSig = visTag .. "|" .. terrainName .. "|" .. featName
+                        .. "|" .. isHills .. "|" .. isMountain .. "|" .. isWater
+                        .. "|" .. isFresh .. "|" .. isRiver .. "|" .. resName
+                        .. "|" .. impName .. "|" .. distName .. "|" .. tostring(owner)
+                    if (not useDelta) or (tileCache[plotIdx] ~= tileSig) then
+                        tileCache[plotIdx] = tileSig
+                        emit(
+                            "TILE",
+                            x,
+                            y,
+                            visTag,
+                            terrainName,
+                            featName,
+                            isHills,
+                            isMountain,
+                            isWater,
+                            isFresh,
+                            isRiver,
+                            resName,
+                            impName,
+                            distName,
+                            owner
+                        )
                     end
                 end
+            end
+        end
+    end
 
-                emit(
-                    "TILE",
-                    x,
-                    y,
-                    visTag,
-                    terrainName,
-                    featName,
-                    bool_int(safe_call(plot, "IsHills", false)),
-                    bool_int(safe_call(plot, "IsMountain", false)),
-                    bool_int(safe_call(plot, "IsWater", false)),
-                    bool_int(safe_call(plot, "IsFreshWater", false)),
-                    bool_int(safe_call(plot, "IsRiver", false)),
-                    resName,
-                    impName,
-                    distName,
-                    owner
-                )
+    if mcEnabled == 1 and not emittedLux then
+        for resName, e in pairs(luxMap) do
+            if e.owned > 0 then
+                emit("LUX", resName, e.imp, e.owned, e.world, e.ind, e.corp, 0)
             end
         end
     end
 end
 
-if mcEnabled == 1 and not emittedLux then
-    for resName, e in pairs(luxMap) do
-        if e.owned > 0 then
-            emit("LUX", resName, e.imp, e.owned, e.world, e.ind, e.corp, 0)
-        end
-    end
-end
-
--- Build production Hash -> canonical TypeName lookup table for real Civ 6 GetCurrentProductionTypeHash()
-local prodHashMap = {}
-if GameInfo ~= nil then
-    local function fill_hash(tbl, field)
-        if tbl == nil then return end
-        local okI, _ = pcall(function()
-            for r in tbl() do
-                if r.Hash ~= nil and r[field] ~= nil then
-                    prodHashMap[r.Hash] = r[field]
+-- Build production Hash -> canonical TypeName lookup table ONCE per Lua state (saves ~400 GameInfo rows/turn)
+local prodHashMap = _G.__VIC6_PROD_HASH_MAP
+if prodHashMap == nil then
+    prodHashMap = {}
+    if GameInfo ~= nil then
+        local function fill_hash(tbl, field)
+            if tbl == nil then return end
+            pcall(function()
+                for r in tbl() do
+                    if r.Hash ~= nil and r[field] ~= nil then
+                        prodHashMap[r.Hash] = r[field]
+                    end
                 end
-            end
-        end)
+            end)
+        end
+        fill_hash(GameInfo.Units, "UnitType")
+        fill_hash(GameInfo.Buildings, "BuildingType")
+        fill_hash(GameInfo.Districts, "DistrictType")
+        fill_hash(GameInfo.Projects, "ProjectType")
     end
-    fill_hash(GameInfo.Units, "UnitType")
-    fill_hash(GameInfo.Buildings, "BuildingType")
-    fill_hash(GameInfo.Districts, "DistrictType")
-    fill_hash(GameInfo.Projects, "ProjectType")
+    _G.__VIC6_PROD_HASH_MAP = prodHashMap
 end
 
 -- 7. MY CITIES + REVEALED FOREIGN CITIES

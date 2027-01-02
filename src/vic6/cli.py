@@ -10,6 +10,11 @@ from pathlib import Path
 import click
 
 from vic6 import __version__
+from vic6.bridge.autostart_mod import (
+    inspect_autostart_mod,
+    install_autostart_mod,
+    uninstall_autostart_mod,
+)
 from vic6.bridge.live_bridge import LiveFireTunerBridge
 from vic6.bridge.tuner_client import DEFAULT_PORT, FireTunerClient, FireTunerError
 from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
@@ -17,6 +22,7 @@ from vic6.domain.state import SecretSocietyType, TileVisibility
 from vic6.engine.civfish_planner import CivFishPlanner, evaluate_with_live_advisor
 from vic6.engine.mvp_runner import TurnRunner, TurnStepSummary
 from vic6.eval.autopsy_regression import export_regression_fixtures_from_trace
+from vic6.eval.live_replay_bench import run_replay_benchmark, save_replay_report
 from vic6.eval.local_winprob import (
     DEFAULT_MODEL_PATH,
     LocalMLPositionEvaluator,
@@ -89,6 +95,16 @@ def doctor(port: int) -> None:
     if cfg.is_wsl:
         click.echo("WARNING            : WSL 감지됨 — Windows 11 네이티브 PowerShell에서 실행하세요!")
     click.echo(f"FireTuner :{port:<4d}    : {'LISTENING' if cfg.port_open else 'CLOSED (게임 미실행/메인메뉴)'}")
+    mod_st = inspect_autostart_mod()
+    if mod_st.installed:
+        en_tag = (
+            "ENABLED"
+            if mod_st.enabled_in_sqlite is True
+            else ("DISABLED (인게임 모드 메뉴에서 체크 필요)" if mod_st.enabled_in_sqlite is False else "INSTALLED")
+        )
+        click.echo(f"Vic6AutoStart Mod  : {en_tag} ({mod_st.mod_dir})")
+    else:
+        click.echo("Vic6AutoStart Mod  : NOT INSTALLED (`uv run vic6 install-autostart-mod`로 1회 설치)")
 
 
 @main.command("setup-win11")
@@ -348,6 +364,18 @@ def play(
                     f"({ig_tag}, LoadScreen={ls_status}, Win32={last_click_detail}) — 자동 진입 대기 중 (Ctrl+C로 중단)"
                 )
             time.sleep(2.0)
+
+    if games > 1:
+        mod_st = inspect_autostart_mod()
+        if not mod_st.installed:
+            click.echo(
+                "[안내] 다중 판 무인 자동 시작을 위해 `uv run vic6 install-autostart-mod` 1회 설치를 권장합니다."
+            )
+        elif mod_st.enabled_in_sqlite is False:
+            click.echo(
+                "[안내] Vic6AutoStart 모드가 설치되어 있으나 비활성화 상태입니다 — "
+                "문명 6 → 추가 콘텐츠 → 모드에서 'Vic6 Auto-Start (UI Only)'를 체크하세요."
+            )
 
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
     try:
@@ -969,6 +997,140 @@ def autopsy(
                 click.echo(f"  - {b.summary} | 긴급경보: {alerts_txt}")
         if len(targets) > 1:
             click.echo("")
+
+
+@main.command("install-autostart-mod")
+@click.option(
+    "--civ6-dir",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Optional Civ 6 Steam install dir (auto-detected by default)",
+)
+@click.option(
+    "--mods-dir",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Optional Civ 6 Mods directory override (auto-detected by default)",
+)
+@click.option("--status", is_flag=True, help="Only check current installation/activation status")
+@click.option("--uninstall", is_flag=True, help="Remove Vic6AutoStart from Civ 6 Mods directory")
+def install_autostart_mod_cmd(
+    civ6_dir: Path | None,
+    mods_dir: Path | None,
+    status: bool,
+    uninstall: bool,
+) -> None:
+    """Install the pure-UI `Vic6AutoStart` mod so Civ 6 LoadScreen auto-enters 100% unattended."""
+    if status:
+        st = inspect_autostart_mod(mods_dir_override=mods_dir, civ6_dir_override=civ6_dir)
+        click.echo(f"설치 여부          : {'설치됨' if st.installed else '미설치'}")
+        click.echo(f"Mods 폴더          : {st.mods_root}")
+        click.echo(f"원본 LoadScreen    : {st.source_loadscreen or '미발견 (--civ6-dir 지정 필요)'}")
+        if st.installed:
+            en_str = (
+                "활성화됨(OK)"
+                if st.enabled_in_sqlite is True
+                else (
+                    "비활성화됨 (문명 6 -> 추가 콘텐츠 -> 모드에서 체크 필요)"
+                    if st.enabled_in_sqlite is False
+                    else "확인 불가 (문명 6 1회 실행 후 확인)"
+                )
+            )
+            click.echo(f"모드 활성화 상태   : {en_str}")
+        return
+
+    if uninstall:
+        removed = uninstall_autostart_mod(mods_dir_override=mods_dir)
+        if removed:
+            click.echo("[제거 완료] Vic6AutoStart 모드를 삭제했습니다.")
+        else:
+            click.echo("[안내] 설치된 Vic6AutoStart 모드가 없습니다.")
+        return
+
+    try:
+        mod_dir = install_autostart_mod(mods_dir_override=mods_dir, civ6_dir_override=civ6_dir)
+    except FileNotFoundError as exc:
+        click.echo(f"[설치 실패] {exc}", err=True)
+        raise SystemExit(1) from None
+
+    st = inspect_autostart_mod(mods_dir_override=mods_dir, civ6_dir_override=civ6_dir)
+    click.echo(f"[설치 완료] Vic6AutoStart 순수 UI 모드 생성됨: {mod_dir}")
+    click.echo(f"  - 원본 패치 소스 : {st.source_loadscreen}")
+    click.echo("  - 공정성 보장    : AffectsSavedGames=0 (세이브·규칙·안개 무영향, '게임 시작' 버튼만 자동 클릭)")
+    if st.enabled_in_sqlite is True:
+        click.echo("  - 활성화 상태    : 이미 활성화되어 있습니다! 바로 `vic6 play --turbo --games 5` 실행 가능.")
+    else:
+        click.echo("\n[마지막 1회 설정]")
+        click.echo("  문명 6 실행 -> 추가 콘텐츠(Additional Content) -> 모드(Mods) -> 'Vic6 Auto-Start (UI Only)' 활성화(체크)")
+        click.echo("  (한 번만 켜 두면 앞으로 재시작·자리비움 시에도 로딩 화면이 100% 자동 통과됩니다!)")
+
+
+@main.command("replay-bench")
+@click.option(
+    "--runs-dir",
+    type=click.Path(path_type=Path),
+    default=Path("runs"),
+    show_default=True,
+    help="Directory containing live `runs/*/keyframes.jsonl` captures",
+)
+@click.option(
+    "--live-only",
+    is_flag=True,
+    help="Only evaluate captured live keyframes (exclude built-in stress scenarios)",
+)
+@click.option(
+    "--json-out",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Optional path to save JSON scorecard for before/after comparisons",
+)
+def replay_bench(runs_dir: Path, live_only: bool, json_out: Path | None) -> None:
+    """Replay CivFishPlanner offline on real live keyframes in <1 second and score strategy KPIs."""
+    summary = run_replay_benchmark(runs_dir=runs_dir, include_builtin=not live_only)
+    if summary.total_scenarios == 0:
+        click.echo(
+            f"[안내] '{runs_dir}'에 아직 저장된 키프레임(`keyframes.jsonl`)이 없습니다.\n"
+            "  - `uv run vic6 play`로 1판 이상 돌리면 자동으로 키프레임이 쌓입니다.\n"
+            "  - 내장 시나리오 포함 테스트는 `--live-only` 없이 `uv run vic6 replay-bench`를 실행하세요."
+        )
+        return
+
+    click.echo(
+        f"[CivFish 오프라인 리플레이 벤치마크] "
+        f"총 {summary.total_scenarios}개 국면 "
+        f"(실게임 키프레임 {summary.live_keyframes}개 + 내장 시나리오 {summary.builtin_scenarios}개)"
+    )
+    click.echo(
+        f"실행 속도          : {summary.total_duration_ms / 1000.0:.3f}초 "
+        f"(평균 {summary.avg_turn_ms:.2f}ms/국면)"
+    )
+    click.echo(f"종합 전략 KPI 점수 : {summary.overall_score_pct:.1f} / 100.0")
+    kpi_labels = {
+        "gold_spending": "골드 능동 지출",
+        "civilian_safety": "민간인 야만인 회피",
+        "defense_readiness": "방어·전투 대응",
+        "expansion_tempo": "확장·개척자 운용",
+        "frontier_scouting": "정찰·국경 개방",
+    }
+    for key, label in kpi_labels.items():
+        passed, applicable = summary.kpi_rates.get(key, (0, 0))
+        if applicable > 0:
+            click.echo(f"  - {label:<14s}: {passed}/{applicable} ({passed / applicable * 100.0:5.1f}%)")
+        else:
+            click.echo(f"  - {label:<14s}: 해당 국면 없음")
+
+    click.echo("\n[국면별 상세]")
+    for r in summary.results:
+        failed = [c for c in r.checks if c.applicable and not c.passed]
+        status_tag = "PASS" if not failed else f"WARN({','.join(c.name for c in failed)})"
+        click.echo(
+            f"  [{status_tag:<10s}] {r.scenario_id} (T{r.turn} {r.civ_type}) "
+            f"| P(Win)={r.win_probability * 100:5.1f}% | actions={r.actions_count:2d} | {r.duration_ms:5.2f}ms"
+        )
+
+    if json_out is not None:
+        save_replay_report(summary, json_out)
+        click.echo(f"\n[리포트 저장] {json_out}")
 
 
 @main.command("inspect-civ")

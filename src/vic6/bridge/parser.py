@@ -35,8 +35,16 @@ def _parse_society(raw: str) -> SecretSocietyType | None:
         return None
 
 
-def parse_snapshot_wire(raw_output: str) -> GameState:
-    """Parse `__VIC6_BEGIN__ ... __VIC6_END__` wire text into a FoW-verified GameState."""
+def parse_snapshot_wire(
+    raw_output: str,
+    *,
+    base_tiles: dict[tuple[int, int], TileState] | None = None,
+) -> GameState:
+    """Parse `__VIC6_BEGIN__ ... __VIC6_END__` wire text into a FoW-verified GameState.
+
+    When the Lua snapshot emits `DELTA|1` and `base_tiles` is provided, unchanged tiles are
+    preserved from `base_tiles` and only modified / newly-revealed `TILE` records are overlaid.
+    """
     lines = [line.strip() for line in raw_output.splitlines() if line.strip()]
     try:
         start_idx = lines.index("__VIC6_BEGIN__")
@@ -97,7 +105,10 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
         parts = line.split("|")
         tag = parts[0]
 
-        if tag == "META":
+        if tag == "DELTA" and len(parts) >= 2:
+            tiles = dict(base_tiles) if parts[1] == "1" and base_tiles is not None else {}
+
+        elif tag == "META":
             meta_seen = True
             turn = int(parts[1])
             map_width = int(parts[2])
