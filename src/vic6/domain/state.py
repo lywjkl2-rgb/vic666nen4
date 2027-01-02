@@ -314,6 +314,7 @@ class TechCivicItemProgress(BaseModel):
     progress: float = 0.0
     boosted: bool = False
     completed: bool = False
+    can_research: bool = True
 
     @property
     def progress_ratio(self) -> float:

@@ -142,7 +142,8 @@ end
 
 local govPoints = safe_call(pGov, "GetGovernorPoints", 0) - safe_call(pGov, "GetGovernorPointsSpent", 0)
 local policyCost = safe_call_any(pCulture, {"GetCostToUnlockPolicies", "CostToUnlockPolicies"}, 1)
-local canChangePolicies = bool_int(policyCost == 0)
+local openPolicySlots = safe_call(pCulture, "GetNumPolicySlotsOpen", 0)
+local canChangePolicies = bool_int(policyCost == 0 or openPolicySlots > 0)
 
 local curTech = ""
 local curTechIdx = safe_call(pTech, "GetResearchingTech", -1)
@@ -172,6 +173,69 @@ emit(
     curTech,
     curCivic
 )
+
+-- 2B. GOVERNMENT & POLICIES (exact GovernmentScreen.lua InGame UI APIs)
+if pCulture ~= nil then
+    local curGovIdx = safe_call(pCulture, "GetCurrentGovernment", -1)
+    if curGovIdx ~= nil and curGovIdx >= 0 and GameInfo ~= nil and GameInfo.Governments ~= nil and GameInfo.Governments[curGovIdx] ~= nil then
+        emit("GOV", GameInfo.Governments[curGovIdx].GovernmentType)
+    end
+    local numSlots = safe_call(pCulture, "GetNumPolicySlots", 0)
+    if numSlots > 0 and GameInfo ~= nil and GameInfo.Policies ~= nil then
+        local activePols = {}
+        for sIdx = 0, numSlots - 1 do
+            local pId = safe_call(pCulture, "GetSlotPolicy", -1, sIdx)
+            if pId ~= nil and pId >= 0 and GameInfo.Policies[pId] ~= nil then
+                activePols[#activePols + 1] = GameInfo.Policies[pId].PolicyType
+            end
+        end
+        if #activePols > 0 then
+            emit("POL_ACTIVE", table.concat(activePols, ","))
+        end
+    end
+    if GameInfo ~= nil and GameInfo.Policies ~= nil and pCulture.IsPolicyUnlocked ~= nil then
+        local unlockedPols = {}
+        for row in GameInfo.Policies() do
+            local pHash = row.Hash
+            if pHash ~= nil and safe_call(pCulture, "IsPolicyUnlocked", false, pHash)
+                and not safe_call(pCulture, "IsPolicyObsolete", false, pHash) then
+                unlockedPols[#unlockedPols + 1] = row.PolicyType
+            end
+        end
+        if #unlockedPols > 0 then
+            emit("POL_UNLOCKED", table.concat(unlockedPols, ","))
+        end
+    end
+end
+
+-- 2C. TECH & CIVIC COMPLETION / RESEARCHABILITY / EUREKA STATE
+if pTech ~= nil and GameInfo ~= nil and GameInfo.Technologies ~= nil and pTech.HasTech ~= nil then
+    for row in GameInfo.Technologies() do
+        local idx = row.Index
+        local done = safe_call(pTech, "HasTech", false, idx)
+        local canRes = (not done) and safe_call(pTech, "CanResearch", false, idx)
+        local prog = safe_call(pTech, "GetResearchProgress", 0, idx)
+        if done or canRes or prog > 0 then
+            local cost = safe_call(pTech, "GetResearchCost", row.Cost or 50, idx)
+            local boosted = safe_call(pTech, "HasBoostBeenTriggered", false, idx)
+            emit("TECH", row.TechnologyType, bool_int(done), bool_int(canRes), bool_int(boosted), prog, cost)
+        end
+    end
+end
+
+if pCulture ~= nil and GameInfo ~= nil and GameInfo.Civics ~= nil and pCulture.HasCivic ~= nil then
+    for row in GameInfo.Civics() do
+        local idx = row.Index
+        local done = safe_call(pCulture, "HasCivic", false, idx)
+        local canProg = (not done) and safe_call(pCulture, "CanProgress", false, idx)
+        local prog = safe_call(pCulture, "GetCulturalProgress", 0, idx)
+        if done or canProg or prog > 0 then
+            local cost = safe_call(pCulture, "GetCultureCost", row.Cost or 40, idx)
+            local boosted = safe_call(pCulture, "HasBoostBeenTriggered", false, idx)
+            emit("CIVIC", row.CivicType, bool_int(done), bool_int(canProg), bool_int(boosted), prog, cost)
+        end
+    end
+end
 
 -- 3. SECRET SOCIETIES STATE (if enabled)
 if ssEnabled == 1 and pGov ~= nil then

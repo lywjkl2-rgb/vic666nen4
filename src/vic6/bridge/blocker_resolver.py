@@ -19,6 +19,7 @@ from vic6.domain.actions import (
     DismissPopupAction,
     JoinSecretSocietyAction,
     SetCivicAction,
+    SetPoliciesAction,
     SetTechAction,
     UnitFortifyAction,
     UnitFoundCityAction,
@@ -26,6 +27,7 @@ from vic6.domain.actions import (
     UnitSkipAction,
 )
 from vic6.domain.state import GameState
+from vic6.economy.policies_and_trade import optimize_policy_cards
 from vic6.rules.civ_profiles import CivProfile
 from vic6.rules.formulas import rank_secret_societies
 
@@ -59,6 +61,7 @@ _DEFAULT_TECH_SPINE: tuple[str, ...] = (
 # Ordered Deity Civic fallback spine.
 _DEFAULT_CIVIC_SPINE: tuple[str, ...] = (
     "CIVIC_CODE_OF_LAWS",
+    "CIVIC_CRAFTSMANSHIP",
     "CIVIC_CRAFTMANSHIP",
     "CIVIC_FOREIGN_TRADE",
     "CIVIC_EARLY_EMPIRE",
@@ -76,7 +79,18 @@ _DEFAULT_CIVIC_SPINE: tuple[str, ...] = (
 )
 
 
-def _next_uncompleted(spine: tuple[str, ...], completed: set[str]) -> str:
+def _next_uncompleted(
+    spine: tuple[str, ...],
+    completed: set[str],
+    available: set[str] | None = None,
+) -> str:
+    if available:
+        for item in spine:
+            if item in available and item not in completed:
+                return item
+        for item in sorted(available):
+            if item not in completed:
+                return item
     for item in spine:
         if item not in completed:
             return item
@@ -92,14 +106,23 @@ def resolve_single_blocker(
     btype = blocker.blocker_type.upper()
 
     # 1. Choose Technology
-    if "CHOOSE_TECH" in btype:
+    if "CHOOSE_TECH" in btype or "BLOCKING_RESEARCH" in btype:
         done = {k for k, v in state.empire.techs.items() if v.completed}
-        return SetTechAction(tech_type=_next_uncompleted(_DEFAULT_TECH_SPINE, done))
+        avail = {k for k, v in state.empire.techs.items() if v.can_research and not v.completed}
+        return SetTechAction(tech_type=_next_uncompleted(_DEFAULT_TECH_SPINE, done, avail or None))
 
-    # 2. Choose Civic
-    if "CHOOSE_CIVIC" in btype:
+    # 2. Fill Open Policy Slots (e.g. right after Code of Laws or Gov change!)
+    if "FILL_CIVIC_SLOT" in btype or "POLICY" in btype:
+        pol_act, _ = optimize_policy_cards(state, profile)
+        if pol_act is not None:
+            return pol_act
+        return SetPoliciesAction(policies=state.empire.unlocked_policies[:6])
+
+    # 3. Choose Civic
+    if "CHOOSE_CIVIC" in btype or "BLOCKING_CIVIC" in btype:
         done = {k for k, v in state.empire.civics.items() if v.completed}
-        return SetCivicAction(civic_type=_next_uncompleted(_DEFAULT_CIVIC_SPINE, done))
+        avail = {k for k, v in state.empire.civics.items() if v.can_research and not v.completed}
+        return SetCivicAction(civic_type=_next_uncompleted(_DEFAULT_CIVIC_SPINE, done, avail or None))
 
     # 3. Choose City Production
     if "CHOOSE_PRODUCTION" in btype or "CHOOSE_CITY_PRODUCTION" in btype:

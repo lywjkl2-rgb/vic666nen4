@@ -67,6 +67,24 @@ if NotificationManager ~= nil and NotificationManager.GetList ~= nil then
     end
 end
 
+-- 1B. Official Firaxis EndTurnBlockingTypes scan (matches ActionPanel.lua!)
+if NotificationManager ~= nil and NotificationManager.GetAllEndTurnBlocking ~= nil and EndTurnBlockingTypes ~= nil then
+    local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
+    if okAll and bTypes ~= nil then
+        local rev = {}
+        for k, v in pairs(EndTurnBlockingTypes) do
+            if type(v) == "number" then rev[v] = k end
+        end
+        for i = 1, #bTypes do
+            local bt = bTypes[i]
+            if bt ~= EndTurnBlockingTypes.NO_ENDTURN_BLOCKING then
+                local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
+                print("STATE_BLOCKER|" .. safe_str(bName) .. "|0|EndTurnBlocking")
+            end
+        end
+    end
+end
+
 -- 2. Direct empire state blocker checks (idle production / tech / civic / idle units)
 if pPlayer ~= nil then
     local pTech = safe_call(pPlayer, "GetTechs", nil)
@@ -78,6 +96,10 @@ if pPlayer ~= nil then
     local curCivic = safe_call(pCult, "GetProgressingCivic", -1)
     if pCult ~= nil and (curCivic == nil or curCivic < 0) then
         print("STATE_BLOCKER|CHOOSE_CIVIC|0|No active civic selected")
+    end
+    local openPolicySlots = safe_call(pCult, "GetNumPolicySlotsOpen", 0)
+    if openPolicySlots > 0 then
+        print("STATE_BLOCKER|FILL_CIVIC_SLOT|0|Open policy slots: " .. tostring(openPolicySlots))
     end
     local cities = safe_call(pPlayer, "GetCities", nil)
     if cities ~= nil and cities.Members ~= nil then

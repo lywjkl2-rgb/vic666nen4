@@ -14,6 +14,7 @@ from vic6.domain.state import (
     PlayerPublicState,
     SecretSocietyState,
     SecretSocietyType,
+    TechCivicItemProgress,
     TileState,
     TileVisibility,
     UnitState,
@@ -67,6 +68,11 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
     can_change_policies_free = False
     current_tech: str | None = None
     current_civic: str | None = None
+    current_government = "GOVERNMENT_CHIEFDOM"
+    active_policies: list[str] = []
+    unlocked_policies: list[str] = []
+    techs: dict[str, TechCivicItemProgress] = {}
+    civics: dict[str, TechCivicItemProgress] = {}
 
     ss_joined: SecretSocietyType | None = None
     ss_level = 0
@@ -111,6 +117,37 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
             can_change_policies_free = parts[11] == "1"
             current_tech = parts[12] or None
             current_civic = parts[13] or None
+
+        elif tag == "GOV" and len(parts) > 1 and parts[1]:
+            current_government = parts[1]
+
+        elif tag == "POL_ACTIVE" and len(parts) > 1 and parts[1]:
+            active_policies = [p.strip() for p in parts[1].split(",") if p.strip()]
+
+        elif tag == "POL_UNLOCKED" and len(parts) > 1 and parts[1]:
+            unlocked_policies = [p.strip() for p in parts[1].split(",") if p.strip()]
+
+        elif tag == "TECH" and len(parts) >= 7:
+            t_name = parts[1]
+            techs[t_name] = TechCivicItemProgress(
+                item_type=t_name,
+                completed=parts[2] == "1",
+                can_research=parts[3] == "1",
+                boosted=parts[4] == "1",
+                progress=float(parts[5]),
+                cost=max(1.0, float(parts[6])),
+            )
+
+        elif tag == "CIVIC" and len(parts) >= 7:
+            c_name = parts[1]
+            civics[c_name] = TechCivicItemProgress(
+                item_type=c_name,
+                completed=parts[2] == "1",
+                can_research=parts[3] == "1",
+                boosted=parts[4] == "1",
+                progress=float(parts[5]),
+                cost=max(1.0, float(parts[6])),
+            )
 
         elif tag == "SS":
             ss_joined = _parse_society(parts[1])
@@ -240,8 +277,13 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
         trade_routes_cap=trade_routes_cap,
         governor_titles_unspent=governor_titles_unspent,
         can_change_policies_free=can_change_policies_free,
+        current_government=current_government,
+        active_policies=tuple(active_policies),
+        unlocked_policies=tuple(unlocked_policies),
         current_tech=current_tech,
         current_civic=current_civic,
+        techs=techs,
+        civics=civics,
         secret_societies=SecretSocietyState(
             enabled=ss_enabled,
             discovered=tuple(ss_discovered),

@@ -359,10 +359,12 @@ class MutableFakeGameSession:
         def req_player_op(_pid: int, op_type: int, params: Any = None) -> None:
             op = int(op_type)
             if op == 1 and params is not None:  # RESEARCH
-                idx = int(params["TECH"])
+                raw_t = int(params["TECH"])
+                idx = raw_t - 1000 if raw_t >= 1000 else raw_t
                 p0.current_tech = tech_names[idx]
             elif op == 2 and params is not None:  # PROGRESS_CIVIC
-                idx = int(params["CIVIC"])
+                raw_c = int(params["CIVIC"])
+                idx = raw_c - 1000 if raw_c >= 1000 else raw_c
                 p0.current_civic = civic_names[idx]
             elif op == 5 and params is not None:  # APPOINT_GOVERNOR / Secret Society
                 idx = int(params["GOVERNOR"])

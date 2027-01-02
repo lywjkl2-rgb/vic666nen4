@@ -8,6 +8,7 @@ without changing the bridge, blocker resolution, telemetry, or evaluation pipeli
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -233,7 +234,11 @@ class TurnRunner:
                 results.append(self.bridge.execute(action))
 
             # Clear any remaining end-turn blockers before sending ACTION_ENDTURN.
-            for _ in range(self.max_blocker_passes):
+            cur_state = state
+            for pass_idx in range(self.max_blocker_passes):
+                if pass_idx > 0:
+                    time.sleep(0.05)
+                    cur_state = self.bridge.capture_state()
                 probe = self.bridge.probe_blockers()
                 if probe.can_end_turn:
                     end_res = self.bridge.execute(EndTurnAction())
@@ -241,7 +246,7 @@ class TurnRunner:
                     ended_turn = end_res.ok
                     break
 
-                resolutions = plan_blocker_resolutions(probe, state, profile)
+                resolutions = plan_blocker_resolutions(probe, cur_state, profile)
                 if not resolutions:
                     break
                 for res_act in resolutions:
@@ -275,12 +280,15 @@ class TurnRunner:
         max_turns: int = 10,
         turn_advance_timeout_s: float = 45.0,
         poll_interval_s: float = 0.25,
+        on_turn: Callable[[TurnStepSummary], None] | None = None,
     ) -> list[TurnStepSummary]:
         """Run up to `max_turns` consecutive turns, waiting cleanly for Civ 6 AI turn processing."""
         summaries: list[TurnStepSummary] = []
         for idx in range(max_turns):
             summary = self.step_turn()
             summaries.append(summary)
+            if on_turn is not None:
+                on_turn(summary)
             if self.dry_run or not summary.ended_turn or idx + 1 >= max_turns:
                 break
 

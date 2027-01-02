@@ -230,9 +230,13 @@ def plan_tech_choice(
         priority_list.remove("TECH_ARCHERY")
         priority_list.insert(0, "TECH_ARCHERY")
 
+    avail_techs = {k for k, v in techs.items() if v.can_research and not v.completed}
+    enforce_avail_techs = bool(avail_techs - ({cur} if cur is not None and _needs_eureka_pause(cur) else set()))
     for rank_idx, t_name in enumerate(priority_list):
         item = techs.get(t_name)
         if item is not None and item.completed:
+            continue
+        if enforce_avail_techs and t_name not in avail_techs:
             continue
 
         base_pri = 100.0 - rank_idx * 2.5
@@ -273,6 +277,10 @@ def plan_tech_choice(
             reason += ", 독점 산업 시설 해금"
         reason += ")"
         candidates.append((total, t_name, comps, reason))
+
+    if not candidates and avail_techs:
+        fallback_t = sorted(avail_techs)[0]
+        candidates.append((10.0, fallback_t, {"available_fallback": 10.0}, f"{fallback_t} 가용 기술 선택"))
 
     if not candidates:
         return None
@@ -325,11 +333,21 @@ def plan_civic_choice(
         if cur_item is None or not cur_item.completed:
             return None
 
+    avail_civics = {k for k, v in civics.items() if v.can_research and not v.completed}
+    enforce_avail_civics = bool(avail_civics - ({cur} if cur is not None and _needs_insp_pause(cur) else set()))
     candidates: list[tuple[float, str, dict[str, float], str]] = []
     for rank_idx, c_name in enumerate(DEITY_CIVIC_PRIORITY):
         item = civics.get(c_name)
         if item is not None and item.completed:
             continue
+        if enforce_avail_civics and c_name not in avail_civics:
+            # Handle Firaxis's CIVIC_CRAFTMANSHIP typo cleanly
+            alt = "CIVIC_CRAFTMANSHIP" if c_name == "CIVIC_CRAFTSMANSHIP" else None
+            if alt is not None and alt in avail_civics:
+                c_name = alt
+                item = civics.get(c_name)
+            else:
+                continue
         base_pri = 100.0 - rank_idx * 3.0
         comps: dict[str, float] = {"civic_spine": round(base_pri, 2)}
 
@@ -348,6 +366,10 @@ def plan_civic_choice(
         total = round(sum(comps.values()), 2)
         reason = f"{c_name} 사회제도 선택 (점수 {total:.1f})"
         candidates.append((total, c_name, comps, reason))
+
+    if not candidates and avail_civics:
+        fallback_c = sorted(avail_civics)[0]
+        candidates.append((10.0, fallback_c, {"available_fallback": 10.0}, f"{fallback_c} 가용 사회제도 선택"))
 
     if not candidates:
         return None

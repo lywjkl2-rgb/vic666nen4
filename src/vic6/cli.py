@@ -15,7 +15,7 @@ from vic6.bridge.tuner_client import DEFAULT_PORT, FireTunerClient, FireTunerErr
 from vic6.bridge.win11_setup import enable_tuner_in_file, inspect_tuner_config
 from vic6.domain.state import SecretSocietyType, TileVisibility
 from vic6.engine.civfish_planner import CivFishPlanner, evaluate_with_live_advisor
-from vic6.engine.mvp_runner import TurnRunner
+from vic6.engine.mvp_runner import TurnRunner, TurnStepSummary
 from vic6.eval.autopsy_regression import export_regression_fixtures_from_trace
 from vic6.eval.local_winprob import (
     DEFAULT_MODEL_PATH,
@@ -204,13 +204,19 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
     try:
         bridge.connect()
         click.echo(f"[vic6 play] 시작 (CivFish v1.0 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
-        summaries = runner.run_turns(max_turns=max_turns)
-        for s in summaries:
+
+        def _print_turn(s: TurnStepSummary) -> None:
             click.echo(
                 f"  T{s.turn:>3d} | P(Win)={s.evaluation.win_probability * 100:5.1f}% "
                 f"| actions={len(s.action_results)} | blockers={len(s.blockers_resolved)} "
                 f"| end={s.ended_turn} | {s.duration_ms:.0f}ms"
             )
+            if not s.ended_turn:
+                rem = bridge.probe_blockers()
+                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in rem.blockers) or "없음"
+                click.echo(f"    [턴 정지 원인] can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}")
+
+        runner.run_turns(max_turns=max_turns, on_turn=_print_turn)
     except FireTunerError as exc:
         click.echo(f"[실행 실패] {exc}", err=True)
         raise SystemExit(1) from None
