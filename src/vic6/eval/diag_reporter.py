@@ -360,7 +360,16 @@ def push_diag_to_git_branch(
     tree_sha = mk_tree.stdout.decode("utf-8", errors="replace").strip()
 
     msg = f"diag: {diag_payload.get('reason', 'report')} T{turn} ({run_id})"
-    commit_args = ["commit-tree", tree_sha, "-m", msg]
+    commit_args = [
+        "-c",
+        "user.name=vic6-diag",
+        "-c",
+        "user.email=diag@vic6.local",
+        "commit-tree",
+        tree_sha,
+        "-m",
+        msg,
+    ]
     if parent_sha:
         commit_args.extend(["-p", parent_sha])
     c_tree = _git(commit_args)
