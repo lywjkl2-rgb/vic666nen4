@@ -186,56 +186,146 @@ def advise(port: int, watch: bool, interval: float) -> None:
 
 @main.command()
 @click.option("--port", default=DEFAULT_PORT, show_default=True, help="FireTuner TCP port")
-@click.option("--max-turns", default=20, show_default=True, help="Maximum turns to play autonomously")
+@click.option("--max-turns", default=20, show_default=True, help="Maximum turns per match to play autonomously")
 @click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
-def play(port: int, max_turns: int, log_dir: Path) -> None:
+@click.option("--turbo", is_flag=True, help="Turbo mode: batch Lua execution per turn + fast polling/settle")
+@click.option("--games", default=1, show_default=True, help="Number of consecutive unattended games (uses Network.RestartGame between matches)")
+def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> None:
     """Play turns autonomously on a loaded Civ 6 match (CivFish v1.0 Full Engine) and log JSONL telemetry."""
-    run_id = datetime.now(UTC).strftime("run_%Y%m%d_%H%M%S")
-    log_path = log_dir / run_id / "turn_trace.jsonl"
-    logger = TurnTelemetryLogger(log_path, run_id=run_id)
+    from vic6.bridge.live_bridge import BlockerProbeResult, GameOverStatus
+
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
-    runner = TurnRunner(
-        bridge,
-        planner=CivFishPlanner(),
-        evaluator=LocalMLPositionEvaluator(),
-        telemetry=logger,
-        dry_run=False,
-    )
     try:
         bridge.connect()
-        click.echo(f"[vic6 play] 시작 (CivFish v1.0 통합 엔진, run_id={run_id}, max_turns={max_turns}, log={log_path})")
-
-        def _print_turn(s: TurnStepSummary) -> None:
-            click.echo(
-                f"  T{s.turn:>3d} | P(Win)={s.evaluation.win_probability * 100:5.1f}% "
-                f"| actions={len(s.action_results)} | blockers={len(s.blockers_resolved)} "
-                f"| end={s.ended_turn} | {s.duration_ms:.0f}ms"
+        for game_idx in range(max(1, games)):
+            run_id = datetime.now(UTC).strftime(f"run_%Y%m%d_%H%M%S_g{game_idx + 1}")
+            log_path = log_dir / run_id / "turn_trace.jsonl"
+            logger = TurnTelemetryLogger(log_path, run_id=run_id)
+            runner = TurnRunner(
+                bridge,
+                planner=CivFishPlanner(),
+                evaluator=LocalMLPositionEvaluator(),
+                telemetry=logger,
+                dry_run=False,
+                turbo=turbo,
             )
-            if not s.ended_turn:
-                rem = bridge.probe_blockers()
-                blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
-                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
+            mode_tag = "TURBO" if turbo else "STANDARD"
+            click.echo(
+                f"[vic6 play | {mode_tag} | 게임 {game_idx + 1}/{max(1, games)}] "
+                f"시작 (run_id={run_id}, max_turns={max_turns}, log={log_path})"
+            )
+
+            last_state_meta: dict[str, str | int] = {
+                "civ": "CIVILIZATION_GENERIC",
+                "leader": "LEADER_GENERIC",
+                "turn": 0,
+            }
+            game_over_holder: list[GameOverStatus] = []
+
+            def _print_turn(
+                s: TurnStepSummary, _meta: dict[str, str | int] = last_state_meta
+            ) -> None:
+                _meta["turn"] = s.turn
                 click.echo(
-                    f"    [턴 정지 원인] turn_ready={rem.turn_ready} can_end_turn={rem.can_end_turn} "
-                    f"| 잔여 블로커: {b_desc}"
+                    f"  T{s.turn:>3d} | P(Win)={s.evaluation.win_probability * 100:5.1f}% "
+                    f"| actions={len(s.action_results)} | blockers={len(s.blockers_resolved)} "
+                    f"| end={s.ended_turn} | {s.duration_ms:.0f}ms"
                 )
-                failed = [r for r in s.action_results if not r.ok]
-                if failed:
-                    f_desc = "; ".join(f"{r.action_kind}:{r.message}" for r in failed[:5])
-                    click.echo(f"    [실패 액션] {f_desc}")
+                if not s.ended_turn:
+                    rem = bridge.probe_blockers()
+                    blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
+                    b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
+                    click.echo(
+                        f"    [턴 정지 원인] turn_ready={rem.turn_ready} can_end_turn={rem.can_end_turn} "
+                        f"| 잔여 블로커: {b_desc}"
+                    )
+                    failed = [r for r in s.action_results if not r.ok]
+                    if failed:
+                        f_desc = "; ".join(f"{r.action_kind}:{r.message}" for r in failed[:5])
+                        click.echo(f"    [실패 액션] {f_desc}")
 
-        def _on_stall(stalled_turn: int, rem: object) -> None:
-            from vic6.bridge.live_bridge import BlockerProbeResult
+            def _on_stall(stalled_turn: int, rem: object) -> None:
+                if isinstance(rem, BlockerProbeResult):
+                    blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
+                    b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
+                    click.echo(
+                        f"    [턴 전환 정지 | T{stalled_turn}] turn_ready={rem.turn_ready} "
+                        f"can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}"
+                    )
 
-            if isinstance(rem, BlockerProbeResult):
-                blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
-                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
-                click.echo(
-                    f"    [턴 전환 정지 | T{stalled_turn}] turn_ready={rem.turn_ready} "
-                    f"can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}"
+            def _on_game_over(
+                status: object, _holder: list[GameOverStatus] = game_over_holder
+            ) -> None:
+                if isinstance(status, GameOverStatus):
+                    _holder.append(status)
+                    verdict = "승리" if status.won is True else ("패배" if status.won is False else "종료")
+                    click.echo(
+                        f"  [게임 종료] {verdict} ({status.victory_type}, Turn {status.turn})"
+                    )
+
+            try:
+                init_state = bridge.capture_state()
+                last_state_meta["civ"] = init_state.empire.civ_type
+                last_state_meta["leader"] = init_state.empire.leader_type
+                last_state_meta["turn"] = init_state.turn
+            except FireTunerError:
+                pass
+
+            summaries = runner.run_turns(
+                max_turns=max_turns,
+                on_turn=_print_turn,
+                on_stall=_on_stall,
+                on_game_over=_on_game_over,
+            )
+
+            if game_over_holder:
+                go = game_over_holder[-1]
+                out_file = logger.record_outcome(
+                    won=go.won,
+                    victory_type=go.victory_type,
+                    final_turn=go.turn or int(last_state_meta["turn"]),
+                    civ_type=str(last_state_meta["civ"]),
+                    leader_type=str(last_state_meta["leader"]),
+                    ended_reason="GAME_OVER",
+                )
+                click.echo(f"  [결과 저장] {out_file}")
+            elif summaries:
+                final_turn = summaries[-1].turn
+                ended_reason = "MAX_TURNS" if len(summaries) >= max_turns else "STALLED"
+                logger.record_outcome(
+                    won=None,
+                    victory_type="",
+                    final_turn=final_turn,
+                    civ_type=str(last_state_meta["civ"]),
+                    leader_type=str(last_state_meta["leader"]),
+                    ended_reason=ended_reason,
                 )
 
-        runner.run_turns(max_turns=max_turns, on_turn=_print_turn, on_stall=_on_stall)
+            if game_idx + 1 < games:
+                click.echo("  [자동 재시작] Network.RestartGame() 호출 후 새 판 로딩 대기 중...")
+                restarted = bridge.restart_game()
+                if not restarted:
+                    click.echo("  [자동 재시작 불가] Network.RestartGame 미지원 — 연속 주행을 종료합니다.")
+                    break
+                # Wait for Civ 6 to reload map and return to Turn 1 ready state.
+                time.sleep(5.0)
+                reload_deadline = time.monotonic() + 90.0
+                reloaded = False
+                while time.monotonic() < reload_deadline:
+                    try:
+                        bridge.close()
+                        bridge.connect()
+                        st = bridge.capture_state()
+                        pr = bridge.probe_blockers()
+                        if st.turn <= 2 and pr.turn_ready:
+                            reloaded = True
+                            break
+                    except FireTunerError:
+                        pass
+                    time.sleep(2.0)
+                if not reloaded:
+                    click.echo("  [자동 재시작 타임아웃] 90초 내 새 판 진입을 확인하지 못해 종료합니다.")
+                    break
     except FireTunerError as exc:
         click.echo(f"[실행 실패] {exc}", err=True)
         raise SystemExit(1) from None

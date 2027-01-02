@@ -80,11 +80,68 @@ def parse_blocker_probe_wire(raw_output: str) -> BlockerProbeResult:
                     blocker_type=parts[1],
                     entity_id=int(parts[2]),
                     message=parts[3],
-                    is_end_turn_blocking=True,
+                    is_end_turn_blocking=(parts[1] != "UNIT_NEEDS_ORDERS"),
                 )
             )
 
     return BlockerProbeResult(can_end_turn=can_end, blockers=tuple(blockers), turn_ready=turn_ready)
+
+
+@dataclass(frozen=True, slots=True)
+class GameOverStatus:
+    """Detected match completion status from live Civ 6 InGame context."""
+
+    is_over: bool
+    won: bool | None = None
+    victory_type: str = ""
+    turn: int = 0
+
+
+def parse_game_over_wire(raw_output: str) -> GameOverStatus:
+    """Parse `__VIC6_GAMEOVER__|<over>|<won>|<victory_type>|<turn>`."""
+    for line in raw_output.splitlines():
+        s = line.strip()
+        if s.startswith("__VIC6_GAMEOVER__|"):
+            parts = s.split("|", 4)
+            is_over = len(parts) > 1 and parts[1] == "1"
+            won_raw = parts[2] if len(parts) > 2 else ""
+            won: bool | None = True if won_raw == "1" else (False if won_raw == "0" else None)
+            vtype = parts[3] if len(parts) > 3 else ""
+            turn = int(parts[4]) if len(parts) > 4 and parts[4].isdigit() else 0
+            return GameOverStatus(is_over=is_over, won=won, victory_type=vtype, turn=turn)
+    return GameOverStatus(is_over=False)
+
+
+_GAME_OVER_PROBE_LUA = (
+    "local localID = Game.GetLocalPlayer()\n"
+    "local pPlayer = Players and Players[localID] or nil\n"
+    "local turn = (Game.GetCurrentGameTurn and Game.GetCurrentGameTurn()) or 0\n"
+    "local isOver = 0\n"
+    "local won = ''\n"
+    "local vType = ''\n"
+    "if pPlayer ~= nil and pPlayer.IsAlive ~= nil and not pPlayer:IsAlive() then\n"
+    "  isOver = 1; won = '0'; vType = 'DEFEAT_ELIMINATED'\n"
+    "end\n"
+    "if isOver == 0 and Game.GetWinningTeam ~= nil then\n"
+    "  local okW, winTeam = pcall(Game.GetWinningTeam)\n"
+    "  if okW and winTeam ~= nil and winTeam >= 0 then\n"
+    "    isOver = 1\n"
+    "    local myTeam = pPlayer and pPlayer.GetTeam and pPlayer:GetTeam() or -2\n"
+    "    won = (winTeam == myTeam) and '1' or '0'\n"
+    "    vType = (won == '1') and 'VICTORY' or 'DEFEAT_RIVAL_VICTORY'\n"
+    "  end\n"
+    "end\n"
+    "if isOver == 0 and ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
+    "  local okE, ctrl = pcall(ContextPtr.LookUpControl, ContextPtr, '/InGame/EndGameMenu')\n"
+    "  if okE and ctrl ~= nil and ctrl.IsHidden ~= nil then\n"
+    "    local okH, hidden = pcall(ctrl.IsHidden, ctrl)\n"
+    "    if okH and hidden == false then\n"
+    "      isOver = 1; vType = 'ENDGAME_MENU'\n"
+    "    end\n"
+    "  end\n"
+    "end\n"
+    "print('__VIC6_GAMEOVER__|' .. tostring(isOver) .. '|' .. won .. '|' .. vType .. '|' .. tostring(turn))\n"
+)
 
 
 def parse_gameinfo_sync_wire(raw_output: str) -> LiveGameInfoSnapshot:
@@ -148,6 +205,24 @@ class LiveFireTunerBridge:
         raw = self.client.eval_lua(self._blocker_lua, state_name="InGame")
         return parse_blocker_probe_wire(raw)
 
+    def check_game_over(self) -> GameOverStatus:
+        """Check if the match has concluded (victory, defeat, or EndGameMenu visible)."""
+        raw = self.client.eval_lua(_GAME_OVER_PROBE_LUA, state_name="InGame")
+        return parse_game_over_wire(raw)
+
+    def restart_game(self) -> bool:
+        """Trigger Civ 6 official `Network.RestartGame()` to start a fresh match."""
+        lua_code = (
+            "if Network ~= nil and Network.RestartGame ~= nil then\n"
+            "  pcall(Network.RestartGame)\n"
+            "  print('__VIC6_RESTART__|OK')\n"
+            "else\n"
+            "  print('__VIC6_RESTART__|UNAVAILABLE')\n"
+            "end\n"
+        )
+        raw = self.client.eval_lua(lua_code, state_name="InGame")
+        return "__VIC6_RESTART__|OK" in raw
+
     def sync_gameinfo(self) -> LiveGameInfoSnapshot:
         """Fetch exact Full-DLC metadata from the live running Civ 6 database."""
         raw = self.client.eval_lua(self._gameinfo_lua, state_name="InGame")
@@ -158,6 +233,49 @@ class LiveFireTunerBridge:
         lua_code = compile_action_lua(action)
         raw = self.client.eval_lua(lua_code, state_name="InGame")
         return parse_action_output(action.kind, raw)
+
+    def execute_batch(self, actions: list[Action], *, chunk_size: int = 12) -> list[ActionResult]:
+        """Execute multiple UI-legal Actions in chunked single-roundtrip Lua batches (Turbo mode).
+
+        Each action runs inside an isolated `pcall(function() ... end)` so an early `return` or
+        individual Lua error cannot abort sibling actions or hit Lua 5.1's 200-local limit.
+        """
+        if not actions:
+            return []
+        if len(actions) == 1:
+            return [self.execute(actions[0])]
+
+        results: list[ActionResult] = []
+        for start_idx in range(0, len(actions), max(1, chunk_size)):
+            chunk = actions[start_idx : start_idx + max(1, chunk_size)]
+            parts: list[str] = []
+            for local_i, act in enumerate(chunk):
+                snippet = compile_action_lua(act)
+                parts.append(
+                    f"print('__VIC6_B_START__|{local_i}')\n"
+                    f"local _ok_{local_i}, _err_{local_i} = pcall(function()\n"
+                    f"{snippet}\n"
+                    "end)\n"
+                    f"if not _ok_{local_i} then print('__VIC6_ACT__|ERR|' .. tostring(_err_{local_i})) end\n"
+                    f"print('__VIC6_B_END__|{local_i}')\n"
+                )
+            raw = self.client.eval_lua("\n".join(parts), state_name="InGame")
+            # Split captured output by per-item markers and parse each ActionResult.
+            buckets: dict[int, list[str]] = {i: [] for i in range(len(chunk))}
+            cur_i: int | None = None
+            for line in raw.splitlines():
+                s = line.strip()
+                if s.startswith("__VIC6_B_START__|"):
+                    cur_i = int(s.split("|", 1)[1])
+                    continue
+                if s.startswith("__VIC6_B_END__|"):
+                    cur_i = None
+                    continue
+                if cur_i is not None and cur_i in buckets:
+                    buckets[cur_i].append(s)
+            for local_i, act in enumerate(chunk):
+                results.append(parse_action_output(act.kind, "\n".join(buckets[local_i])))
+        return results
 
 
 class DryRunAdvisorBridge:

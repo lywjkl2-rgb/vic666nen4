@@ -143,6 +143,31 @@ class TurnTelemetryLogger:
             fh.write(rec.model_dump_json() + "\n")
         return rec
 
+    def record_outcome(
+        self,
+        *,
+        won: bool | None,
+        victory_type: str,
+        final_turn: int,
+        civ_type: str,
+        leader_type: str,
+        ended_reason: str = "GAME_OVER",
+    ) -> Path:
+        """Persist final live match outcome (`match_outcome.json`) alongside `turn_trace.jsonl`."""
+        outcome_path = self.log_path.parent / "match_outcome.json"
+        payload = {
+            "run_id": self.run_id,
+            "timestamp_utc": datetime.now(UTC).isoformat(),
+            "won": won,
+            "victory_type": victory_type,
+            "final_turn": final_turn,
+            "civ_type": civ_type,
+            "leader_type": leader_type,
+            "ended_reason": ended_reason,
+        }
+        outcome_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        return outcome_path
+
 
 def load_telemetry_jsonl(path: Path) -> list[TurnTelemetryRecord]:
     """Read all `TurnTelemetryRecord` entries from a JSONL file."""

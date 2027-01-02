@@ -263,17 +263,26 @@ def resolve_single_blocker(
             cap_id = state.my_cities[0].city_id
         return AppointGovernorAction(governor_type="GOVERNOR_THE_EDUCATOR", city_id=cap_id)
 
-    # 13. Change Government (only switch if Tier 1 is unlocked and still on Chiefdom, else dismiss!)
+    # 13. Consider / Change Government (upgrades if a higher tier is unlocked; ALWAYS sets SetGovernmentChangeConsidered(true)!)
     if "GOVERNMENT" in btype:
-        pp_done = (
-            "CIVIC_POLITICAL_PHILOSOPHY" in state.empire.civics
-            and state.empire.civics["CIVIC_POLITICAL_PHILOSOPHY"].completed
-        )
-        if state.empire.current_government == "GOVERNMENT_CHIEFDOM" and (
-            pp_done or not state.empire.civics
+        cur_gov = state.empire.current_government
+        if cur_gov == "GOVERNMENT_CHIEFDOM":
+            target_gov = "GOVERNMENT_CLASSICAL_REPUBLIC"
+        elif cur_gov in (
+            "GOVERNMENT_CLASSICAL_REPUBLIC",
+            "GOVERNMENT_OLIGARCHY",
+            "GOVERNMENT_AUTOCRACY",
         ):
-            return ChangeGovernmentAction(government_type="GOVERNMENT_CLASSICAL_REPUBLIC")
-        return DismissPopupAction(popup_name=btype)
+            target_gov = "GOVERNMENT_MERCHANT_REPUBLIC"
+        elif cur_gov in (
+            "GOVERNMENT_MERCHANT_REPUBLIC",
+            "GOVERNMENT_MONARCHY",
+            "GOVERNMENT_THEOCRACY",
+        ):
+            target_gov = "GOVERNMENT_DEMOCRACY"
+        else:
+            target_gov = "GOVERNMENT_SYNTHETIC_TECHNOCRACY"
+        return ChangeGovernmentAction(government_type=target_gov)
 
     # 13B. World Crisis / Emergency Needs Attention
     if "EMERGENCY" in btype or "CRISIS" in btype:

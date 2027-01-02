@@ -999,3 +999,124 @@ def test_turn_runner_ends_turn_after_skip_all_on_stubborn_unit_reminder() -> Non
     assert "dismiss_popup:SKIP_ALL_UNITS" in bridge.executed
     assert bridge.executed[-1] == "end_turn"
 
+
+def test_consider_government_change_upgrades_and_sets_considered() -> None:
+    """Verify ChangeGovernmentAction upgrades unlocked tiers AND always calls SetGovernmentChangeConsidered(true)."""
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.live_bridge import parse_blocker_probe_wire
+    from vic6.domain.actions import ChangeGovernmentAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        PlayerOperations = { CHANGE_GOVERNMENT = 1, PARAM_GOVERNMENT_TYPE = "G" }
+        GameInfo = {
+            Governments = {
+                [0] = { Index = 0, Hash = 10, GovernmentType = "GOVERNMENT_CHIEFDOM" },
+                [1] = { Index = 1, Hash = 11, GovernmentType = "GOVERNMENT_CLASSICAL_REPUBLIC" },
+                [2] = { Index = 2, Hash = 12, GovernmentType = "GOVERNMENT_MERCHANT_REPUBLIC" },
+                GOVERNMENT_CHIEFDOM = { Index = 0, Hash = 10, GovernmentType = "GOVERNMENT_CHIEFDOM" },
+                GOVERNMENT_CLASSICAL_REPUBLIC = { Index = 1, Hash = 11, GovernmentType = "GOVERNMENT_CLASSICAL_REPUBLIC" },
+                GOVERNMENT_MERCHANT_REPUBLIC = { Index = 2, Hash = 12, GovernmentType = "GOVERNMENT_MERCHANT_REPUBLIC" },
+            },
+        }
+        _curGov = 0
+        _unlocked = { [0] = true, [1] = true, [2] = false }
+        Players = {
+            [0] = {
+                GetCulture = function()
+                    return {
+                        GetCurrentGovernment = function() return _curGov end,
+                        IsGovernmentUnlocked = function(_, idx) return _unlocked[idx] == true end,
+                        GovernmentChangeMade = function() return false end,
+                        RequestChangeGovernment = function(_, h) _rec("REQ_GOV", h); _curGov = 1 end,
+                        SetGovernmentChangeConsidered = function(_, v) _rec("CONSIDERED", tostring(v)) end,
+                    }
+                end,
+            },
+        }
+        """
+    )
+
+    # Case 1: Chiefdom(0) -> Classical Republic(1) unlocked: upgrades AND marks considered!
+    lua.execute("(function()\n" + compile_action_lua(ChangeGovernmentAction(government_type="GOVERNMENT_CLASSICAL_REPUBLIC")) + "\nend)()")
+    r1 = parse_action_output("change_government", "\n".join(printed))
+    assert r1.ok and "GOVERNMENT_CLASSICAL_REPUBLIC" in r1.message
+    assert ("REQ_GOV", "11") in calls
+    assert ("CONSIDERED", "true") in calls
+
+    # Case 2: Already on Classical Republic(1), Merchant Republic(2) NOT unlocked -> keeps gov AND sets considered!
+    printed.clear()
+    calls.clear()
+    lua.execute("(function()\n" + compile_action_lua(ChangeGovernmentAction(government_type="GOVERNMENT_MERCHANT_REPUBLIC")) + "\nend)()")
+    r2 = parse_action_output("change_government", "\n".join(printed))
+    assert r2.ok and "gov_considered:GOVERNMENT_CLASSICAL_REPUBLIC" in r2.message
+    assert not any(k == "REQ_GOV" for k, _ in calls)
+    assert ("CONSIDERED", "true") in calls
+
+    # Case 3: parse_blocker_probe_wire marks UNIT_NEEDS_ORDERS as non-blocking!
+    probe = parse_blocker_probe_wire(
+        "__VIC6_BLOCKERS_BEGIN__\n"
+        "CAN_END|0\n"
+        "TURN_READY|1\n"
+        "STATE_BLOCKER|ENDTURN_BLOCKING_CONSIDER_GOVERNMENT_CHANGE|0|FirstEndTurnBlocking\n"
+        "STATE_BLOCKER|UNIT_NEEDS_ORDERS|10|40,13\n"
+        "__VIC6_BLOCKERS_END__\n"
+    )
+    by_type = {b.blocker_type: b for b in probe.blockers}
+    assert by_type["ENDTURN_BLOCKING_CONSIDER_GOVERNMENT_CHANGE"].is_end_turn_blocking is True
+    assert by_type["UNIT_NEEDS_ORDERS"].is_end_turn_blocking is False
+
+
+def test_turbo_batch_execution_and_game_over_outcome(tmp_path: Path) -> None:
+    """Verify LiveFireTunerBridge.execute_batch runs multiple actions in 1 TCP call and records outcomes."""
+    from vic6.bridge.live_bridge import parse_game_over_wire
+    from vic6.eval.telemetry import TurnTelemetryLogger
+
+    session = _make_session_with_blockers()
+    with FakeFireTunerServer(session) as srv:
+        client = FireTunerClient(host="127.0.0.1", port=srv.port)
+        bridge = LiveFireTunerBridge(client)
+        bridge.connect()
+        try:
+            batch = [
+                SetTechAction(tech_type="TECH_CURRENCY"),
+                SetCivicAction(civic_type="CIVIC_FEUDALISM"),
+                CitySetProductionAction(city_id=1, item_kind="BUILDING", item_type="BUILDING_MONUMENT"),
+            ]
+            res = bridge.execute_batch(batch)
+            assert len(res) == 3
+            assert all(r.ok for r in res)
+
+            # Run a full turbo turn over TCP!
+            runner = TurnRunner(bridge, turbo=True)
+            summaries = runner.run_turns(max_turns=2)
+            assert len(summaries) == 2
+            assert all(s.ended_turn for s in summaries)
+        finally:
+            bridge.close()
+
+    # Game-over wire parsing & match_outcome.json writing
+    go_win = parse_game_over_wire("__VIC6_GAMEOVER__|1|1|VICTORY|235\n")
+    assert go_win.is_over is True and go_win.won is True and go_win.turn == 235
+    go_loss = parse_game_over_wire("__VIC6_GAMEOVER__|1|0|DEFEAT_ELIMINATED|84\n")
+    assert go_loss.is_over is True and go_loss.won is False and go_loss.victory_type == "DEFEAT_ELIMINATED"
+
+    logger = TurnTelemetryLogger(tmp_path / "run_1" / "turn_trace.jsonl", run_id="run_1")
+    out_path = logger.record_outcome(
+        won=True,
+        victory_type="VICTORY",
+        final_turn=235,
+        civ_type="CIVILIZATION_ROME",
+        leader_type="LEADER_TRAJAN",
+    )
+    assert out_path.exists()
+    assert '"won": true' in out_path.read_text(encoding="utf-8")
+
+

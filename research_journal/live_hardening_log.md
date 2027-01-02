@@ -73,8 +73,16 @@
     - `WORLD_CRISIS` (`ENDTURN_BLOCKING_EMERGENCY_NEEDS_ATTENTION`): `/InGame/WorldCrisisPopup/Close` 클릭 + 긴급 사태 알림 자동 해제.
     - `DeclareWarAction` / `MakePeaceAction`: 스텁 제거, 공식 `DiplomacyManager.RequestSession` (`DECLARE_*` / `MAKE_PEACE`) + 응답/세션 종료 구현.
 
-18. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
-    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **56/56 전체 통과**.
+18. **`ENDTURN_BLOCKING_CONSIDER_GOVERNMENT_CHANGE` 공식 해제 (`SetGovernmentChangeConsidered`)** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py))
+    - **원인**: 정치 철학·중세/산업/미래 체제가 해금될 때 뜨는 `ENDTURN_BLOCKING_CONSIDER_GOVERNMENT_CHANGE`는 `NotificationManager.Dismiss`로 절대 사라지지 않습니다. Firaxis 공식 `GovernmentScreen.lua`는 `pCult:SetGovernmentChangeConsidered(true)`를 호출하거나 상위 정부로 `RequestChangeGovernment`를 실행해야만 블로커를 해제합니다.
+    - **수정**: `ChangeGovernmentAction`이 `IsGovernmentUnlocked`로 해금된 최고 티어 정부를 자동 승격하고, 승격 여부와 관계없이 항상 `pCult:SetGovernmentChangeConsidered(true)`를 호출하도록 업그레이드(`DismissPopupAction` 폴백에도 이중 안전장치 추가). 또한 `UNIT_NEEDS_ORDERS`가 `[턴 정지 원인]` 로그에 5번씩 중복 출력되지 않도록 `is_end_turn_blocking=False`로 정리.
+
+19. **터보 모드(`--turbo`) & 무인 다회전 자동 수집(`--games N`) 구현** ([`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`telemetry.py`](../src/vic6/eval/telemetry.py), [`cli.py`](../src/vic6/cli.py))
+    - **단일 왕복 Lua 배치 실행(`execute_batch`)**: 한 턴의 계획 액션(최대 12개 청크)을 격리된 `pcall(function() ... end)` 묶음으로 1번의 FireTuner TCP 왕복에 일괄 실행하고, 터보 모드에서는 턴당 중복 맵 재스캔을 생략·폴링 간격을 `0.25s → 0.08s`, 대기 시간을 `0.20s → 0.05s`로 단축.
+    - **승패 자동 라벨링 & 무인 연속 주행**: `check_game_over()`(`Players[localID]:IsAlive()`, `Game.GetWinningTeam()`, `/InGame/EndGameMenu`)로 게임 종료를 자동 감지해 `runs/<run_id>/match_outcome.json`에 승패·승리 유형·최종 턴을 자동 기록하며, `--games N` 지정 시 공식 `Network.RestartGame()`으로 다음 판을 자동 재시작·재연결.
+
+20. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
+    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **58/58 전체 통과**.
 
 ---
 
@@ -84,6 +92,8 @@
 - **해시(Hash) vs 인덱스(Index)**: 문명 6 내부 DB에서 항목을 가리키는 두 가지 번호입니다. 인덱스는 0, 1, 2 같은 순서 번호이고, 해시는 항목 이름에서 계산한 고유 식별 숫자입니다. API마다 요구하는 쪽이 달라서 공식 UI 소스대로 정확히 맞춰야 명령이 먹힙니다.
 - **느슨한 UI 검사(`bTestVisible=true`) vs 실제 실행 검사(`false`)**: 게임 UI에서 "버튼을 회색으로라도 화면에 띄울지" 물어보는 검사가 `true`이고, "지금 당장 눌러서 실행되는지" 물어보는 진짜 검사가 `false`입니다. `true`를 쓰면 회색 비활성 버튼을 "실행 가능!"으로 착각해 명령이 씹히게 됩니다.
 - **소프트 블로커 vs 필수 블로커**: 기술·생산·정책·시대 서약처럼 반드시 선택해야 다음 턴으로 넘어가는 게 필수 블로커이고, "아직 이동력이 조금 남은 유닛이 있다"는 단순 안내가 소프트 블로커입니다. 문명 6에서는 필수 블로커만 0개면 소프트 유닛 알림이 남아도 턴 종료가 합법적으로 통과됩니다.
+- **`SetGovernmentChangeConsidered(true)`**: "새 정부 체제가 열렸지만 확인했고(바꾸거나 현 체제를 유지하기로 결정했음)"라고 문명 6 엔진에 도장을 찍어주는 공식 함수입니다. 이 도장이 없으면 단순 알림 닫기만으로는 절대 턴이 넘어가지 않습니다.
+- **Lua 배치 실행(`execute_batch`)**: 유닛 이동·건설·연구 명령 15개를 게임에 한 개씩 15번 왕복해서 보내는 대신, 장바구니 하나에 담아 **딱 1번 통신으로 한꺼번에 처리**하는 터보 기법입니다.
 - **시네마틱 팝업 이벤트 락(ExclusivePopupManager Lock)**: 불가사의 완성·자연 경관 발견·자연재해 연출 창이 뜨면 문명 6 엔진이 '닫기' 버튼을 누를 때까지 뒤쪽의 모든 유닛 이동과 AI 턴 진행을 일시정지시켜 버리는 구조입니다.
 - **고유 센티넬(Unique Sentinel)**: TCP 통신에서 "방금 보낸 Lua 명령 출력이 여기서 끝났다"고 알려주는 일회용 끝맺음 표식입니다. 매번 번호를 다르게 붙여 이전 명령의 남은 출력과 섞이지 않게 합니다.
 
@@ -91,7 +101,7 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 작업은 **자율주행차의 도로 주행 테스트 전에 전국의 모든 특수 교차로·톨게이트·돌발 장애물 규칙을 전수 점검해 '헛클릭' 자체를 없앤 종합 안전점검**입니다.  
-예전에는 차가 키오스크에 "회색으로 비활성화된 버튼(느슨한 `true` 검사)"이 화면에 보인다는 이유만으로 계속 누르다 제자리에 서 있거나, 조수석의 "아직 잔여 연료가 조금 남은 소형 드론이 있습니다(소프트 유닛 알림)" 안내 문구 하나 때문에 고속도로 출발(턴 종료) 자체를 스스로 포기해 버렸습니다.  
-이제는 **정말 눌리는 버튼(`false` 실제 검사)만 골라 누르고, 안 눌리면 깨우기(`WAKE`)→요새화→수면→경계→회복→승급 순서로 끝까지 대안을 찾으며, 필수 선택(연구·생산·정책·외교·세계 의회·긴급사태)이 모두 끝났다면 잔여 유닛 안내 때문에 멈추지 않고 깔끔하게 다음 턴으로 출발**하도록 코드베이스 전체를 일괄 보강했습니다.
+비유하자면 이번 작업은 **자율주행차의 '정부 개편 확인 도장' 버그를 고치고, 고속 주행용 원스톱 일괄 지시(터보 배치)와 자동 다음 코스 출발(무인 연속 주행)까지 탑재한 업그레이드**입니다.  
+예전에는 새 정부가 해금됐을 때 알림창만 닫고 '확인 도장(`SetGovernmentChangeConsidered`)'을 안 찍어 게이트가 안 열렸고, 매 턴 명령도 하나씩 택배를 보내느라 시간이 걸렸습니다.  
+이제는 **새 정부가 열리면 상위 체제로 자동 승격 + 확인 도장까지 원클릭 처리**하고, **`--turbo --games N`을 켜면 한 턴 명령을 장바구니 한 번에 일괄 전송해 빠르게 완주한 뒤 승패 성적표(`match_outcome.json`)를 자동 저장하고 다음 판으로 스스로 넘어가도록** 완성했습니다.
 

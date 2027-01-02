@@ -207,8 +207,9 @@ class TurnRunner:
         evaluator: PositionEvaluator | None = None,
         telemetry: TurnTelemetryLogger | None = None,
         max_blocker_passes: int = 10,
-        blocker_settle_s: float = 0.2,
+        blocker_settle_s: float | None = None,
         dry_run: bool = False,
+        turbo: bool = False,
     ) -> None:
         self.bridge = bridge
         self.planner: TurnPlanner = planner if planner is not None else BaselineMvpPlanner()
@@ -217,8 +218,34 @@ class TurnRunner:
         )
         self.telemetry = telemetry
         self.max_blocker_passes = max_blocker_passes
-        self.blocker_settle_s = blocker_settle_s
+        self.turbo = turbo
+        self.blocker_settle_s = (
+            blocker_settle_s if blocker_settle_s is not None else (0.05 if turbo else 0.2)
+        )
         self.dry_run = dry_run
+        self.last_game_over: object | None = None
+
+    def _execute_actions(self, actions: list[Action]) -> list[ActionResult]:
+        if not actions:
+            return []
+        if self.turbo and len(actions) > 1:
+            batch_fn = getattr(self.bridge, "execute_batch", None)
+            if callable(batch_fn):
+                return list(batch_fn(actions))
+        return [self.bridge.execute(a) for a in actions]
+
+    def _check_game_over(self) -> object | None:
+        fn = getattr(self.bridge, "check_game_over", None)
+        if not callable(fn):
+            return None
+        try:
+            status: object = fn()
+        except Exception:
+            return None
+        if getattr(status, "is_over", False):
+            self.last_game_over = status
+            return status
+        return None
 
     def _clear_async_holds(
         self,
@@ -241,10 +268,7 @@ class TurnRunner:
         hold_probe = BlockerProbeResult(
             can_end_turn=False, blockers=hold_blockers, turn_ready=probe.turn_ready
         )
-        out: list[ActionResult] = []
-        for act in plan_blocker_resolutions(hold_probe, state, profile):
-            out.append(self.bridge.execute(act))
-        return out
+        return self._execute_actions(plan_blocker_resolutions(hold_probe, state, profile))
 
     def step_turn(self) -> TurnStepSummary:
         """Run one complete turn cycle: WaitReady -> Capture -> Evaluate -> Plan/Act -> Clear Blockers -> EndTurn."""
@@ -259,7 +283,7 @@ class TurnRunner:
                 init_probe = self.bridge.probe_blockers()
                 if init_probe.turn_ready:
                     break
-                time.sleep(0.15)
+                time.sleep(0.05 if self.turbo else 0.15)
 
         state = self.bridge.capture_state()
         profile = resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
@@ -277,12 +301,15 @@ class TurnRunner:
                 state = self.bridge.capture_state()
 
             planned = self.planner.plan_turn(state, profile)
-            for action in planned:
-                results.append(self.bridge.execute(action))
             if planned:
+                results.extend(self._execute_actions(planned))
+                has_city_found = any(isinstance(a, UnitFoundCityAction) for a in planned)
                 if self.blocker_settle_s > 0:
                     time.sleep(min(0.15, self.blocker_settle_s))
-                cur_state = self.bridge.capture_state()
+                # In turbo mode, skip the expensive full-map re-read unless a city was just founded.
+                cur_state = (
+                    self.bridge.capture_state() if (not self.turbo or has_city_found) else state
+                )
             else:
                 cur_state = state
 
@@ -304,7 +331,8 @@ class TurnRunner:
                 if pass_idx > 0:
                     if self.blocker_settle_s > 0:
                         time.sleep(self.blocker_settle_s)
-                    cur_state = self.bridge.capture_state()
+                    if not self.turbo or pass_idx >= 2:
+                        cur_state = self.bridge.capture_state()
                 probe = self.bridge.probe_blockers()
                 if not probe.turn_ready:
                     if self.blocker_settle_s > 0:
@@ -355,9 +383,9 @@ class TurnRunner:
                 resolutions = plan_blocker_resolutions(probe, cur_state, profile)
                 if not resolutions:
                     break
-                for res_act in resolutions:
-                    r = self.bridge.execute(res_act)
-                    results.append(r)
+                res_outs = self._execute_actions(resolutions)
+                results.extend(res_outs)
+                for res_act, r in zip(resolutions, res_outs, strict=True):
                     if r.ok:
                         blockers_resolved.append(res_act.kind)
 
@@ -385,13 +413,22 @@ class TurnRunner:
         *,
         max_turns: int = 10,
         turn_advance_timeout_s: float = 45.0,
-        poll_interval_s: float = 0.25,
+        poll_interval_s: float | None = None,
         on_turn: Callable[[TurnStepSummary], None] | None = None,
         on_stall: Callable[[int, BlockerProbeResult], None] | None = None,
+        on_game_over: Callable[[object], None] | None = None,
     ) -> list[TurnStepSummary]:
         """Run up to `max_turns` consecutive turns, auto-clearing AI diplomacy, popups, and World Congress."""
+        eff_poll_s = poll_interval_s if poll_interval_s is not None else (0.08 if self.turbo else 0.25)
         summaries: list[TurnStepSummary] = []
+        self.last_game_over = None
         for idx in range(max_turns):
+            go = self._check_game_over()
+            if go is not None:
+                if on_game_over is not None:
+                    on_game_over(go)
+                break
+
             summary = self.step_turn()
             summaries.append(summary)
             if on_turn is not None:
@@ -406,9 +443,10 @@ class TurnRunner:
             same_turn_ready_since: float | None = None
             recovery_attempts = 0
             advanced = False
+            game_ended = False
 
             while time.monotonic() < deadline:
-                time.sleep(poll_interval_s)
+                time.sleep(eff_poll_s)
                 next_state = self.bridge.capture_state()
                 if next_state.turn > prev_turn:
                     # Wait briefly for the new turn's start-of-turn events (Era/Tech/Dedication) to settle.
@@ -417,15 +455,21 @@ class TurnRunner:
                         np = self.bridge.probe_blockers()
                         if np.turn_ready:
                             break
-                        time.sleep(0.15)
+                        time.sleep(0.05 if self.turbo else 0.15)
                     if self.blocker_settle_s > 0:
-                        time.sleep(min(0.2, self.blocker_settle_s))
+                        time.sleep(min(0.15, self.blocker_settle_s))
                     advanced = True
                     break
 
                 now = time.monotonic()
-                if now - last_probe_check >= 1.5:
+                if now - last_probe_check >= (0.8 if self.turbo else 1.5):
                     last_probe_check = now
+                    go = self._check_game_over()
+                    if go is not None:
+                        if on_game_over is not None:
+                            on_game_over(go)
+                        game_ended = True
+                        break
                     wait_probe = self.bridge.probe_blockers()
                     profile = resolve_civ_profile(
                         next_state.empire.civ_type, next_state.empire.leader_type
@@ -439,7 +483,7 @@ class TurnRunner:
                     if wait_probe.turn_ready:
                         if same_turn_ready_since is None:
                             same_turn_ready_since = now
-                        elif now - same_turn_ready_since >= 2.0 and recovery_attempts < 3:
+                        elif now - same_turn_ready_since >= (1.2 if self.turbo else 2.0) and recovery_attempts < 3:
                             from vic6.domain.actions import DismissPopupAction
 
                             recovery_attempts += 1
@@ -452,8 +496,9 @@ class TurnRunner:
                                     "NOTIFICATION_COMMAND_UNITS",
                                 }
                             )
-                            for act in plan_blocker_resolutions(wait_probe, next_state, profile):
-                                self.bridge.execute(act)
+                            self._execute_actions(
+                                plan_blocker_resolutions(wait_probe, next_state, profile)
+                            )
                             if self.blocker_settle_s > 0:
                                 time.sleep(self.blocker_settle_s)
                             recheck = self.bridge.probe_blockers()
@@ -474,6 +519,8 @@ class TurnRunner:
                     else:
                         same_turn_ready_since = None
 
+            if game_ended:
+                break
             if not advanced:
                 if on_stall is not None:
                     on_stall(prev_turn, self.bridge.probe_blockers())
