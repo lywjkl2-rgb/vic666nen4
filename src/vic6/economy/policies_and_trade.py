@@ -117,8 +117,9 @@ def score_policy_card(policy_type: str, state: GameState) -> float:
         for c in state.my_cities
         if c.current_production in {"UNIT_WARRIOR", "UNIT_SLINGER", "UNIT_ARCHER", "UNIT_SPEARMAN"}
     )
+    st = state.standard_turn
     is_owls = state.empire.secret_societies.joined == SecretSocietyType.OWLS_OF_MINERVA
-    has_pantheon = state.empire.faith >= 25.0 or state.turn >= 28
+    has_pantheon = state.empire.faith >= 25.0 or st >= 28
 
     # --- Economic ---
     if policy_type == "POLICY_GOD_KING":
@@ -126,7 +127,7 @@ def score_policy_card(policy_type: str, state: GameState) -> float:
     if policy_type == "POLICY_URBAN_PLANNING":
         return float(n_cities) * 3.0
     if policy_type == "POLICY_COLONIZATION":
-        return building_settlers * 16.0 + (6.0 if n_cities < 6 and state.turn >= 20 else 0.0)
+        return building_settlers * 16.0 + (6.0 if n_cities < 6 and st >= 20 else 0.0)
     if policy_type == "POLICY_SERFDOM":
         return 26.0 + building_builders * 20.0  # S++ defining card in Civ 6!
     if policy_type == "POLICY_ILKUM":
@@ -157,11 +158,11 @@ def score_policy_card(policy_type: str, state: GameState) -> float:
 
     # --- Military ---
     if policy_type == "POLICY_DISCIPLINE":
-        return 12.0 if state.turn <= 45 else 2.0
+        return 12.0 if st <= 45 else 2.0
     if policy_type == "POLICY_AGOGE":
-        return building_early_mil * 14.0 + (4.0 if state.turn <= 50 else 0.0)
+        return building_early_mil * 14.0 + (4.0 if st <= 50 else 0.0)
     if policy_type == "POLICY_FEUDAL_CONTRACT":
-        return 8.0 if state.turn >= 60 else 2.0
+        return 8.0 if st >= 60 else 2.0
     if policy_type == "POLICY_CONSCRIPTION":
         return max(0.0, (n_units - 2) * 2.2)
     if policy_type == "POLICY_RETAINERS":
@@ -178,9 +179,9 @@ def score_policy_card(policy_type: str, state: GameState) -> float:
     if policy_type == "POLICY_WISSELBANKEN":
         return state.empire.trade_routes_used * 9.0
     if policy_type == "POLICY_MACHIAVELLIANISM":
-        return 11.0 if state.turn >= 120 else 3.0
+        return 11.0 if st >= 120 else 3.0
     if policy_type == "POLICY_INTERNATIONAL_SPACE_AGENCY":
-        return 35.0 if state.turn >= 170 else 10.0
+        return 35.0 if st >= 170 else 10.0
 
     return 2.0
 
@@ -312,7 +313,7 @@ def plan_trade_arbitrage(state: GameState) -> tuple[list[Action], list[DecisionT
             actions.append(act)
 
     # 3. Early Diplomatic Favor liquidation (Turns 1-110 before World Congress late votes)
-    if state.turn <= 110 and state.empire.diplomatic_favor >= 20:
+    if state.standard_turn <= 110 and state.empire.diplomatic_favor >= 20:
         best_buyer = trade_partners[0]
         sell_amt = min(20, state.empire.diplomatic_favor)
         act = ProposeDealAction(

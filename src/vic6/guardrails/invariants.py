@@ -30,6 +30,7 @@ def run_hard_guardrails(state: GameState, profile: CivProfile) -> list[Guardrail
     """Run all deterministic hard-invariant checks and return alerts sorted by severity."""
     alerts: list[GuardrailAlert] = []
     t = state.turn
+    st = state.standard_turn
 
     # 1. Rival Victory Imminent (including Monopolies Tourism surge!)
     for threat in estimate_rival_threats(state):
@@ -89,8 +90,8 @@ def run_hard_guardrails(state: GameState, profile: CivProfile) -> list[Guardrail
                 )
                 break
 
-    # 3. Early Deity Rush Threat (Turns 1-60)
-    if t <= 60:
+    # 3. Early Deity Rush Threat (Turns 1-60 Standard eq.)
+    if st <= 60:
         my_mil = max(1, state.my_military_strength)
         for rival in state.met_major_rivals:
             if rival.is_friend or rival.is_ally:
@@ -114,7 +115,7 @@ def run_hard_guardrails(state: GameState, profile: CivProfile) -> list[Guardrail
                 )
 
     # 4. Turn-1 First-Contact Delegation Rule (massive early war reduction)
-    if t <= 80 and state.empire.treasury_gold >= 25.0:
+    if st <= 80 and state.empire.treasury_gold >= 25.0:
         for rival in state.met_major_rivals:
             if not rival.at_war and not rival.is_friend and not rival.delegation_sent:
                 alerts.append(
@@ -261,7 +262,7 @@ def run_hard_guardrails(state: GameState, profile: CivProfile) -> list[Guardrail
         )
 
     # 10. Idle Gold Hoarding
-    gold_cap = 260.0 if t < 60 else (500.0 if t < 120 else 900.0)
+    gold_cap = 260.0 if st < 60 else (500.0 if st < 120 else 900.0)
     if state.empire.treasury_gold >= gold_cap:
         alerts.append(
             GuardrailAlert(
@@ -321,14 +322,14 @@ def run_hard_guardrails(state: GameState, profile: CivProfile) -> list[Guardrail
             )
 
     # 12. Expansion Tempo Benchmark Check
-    par = deity_par_targets(t)
-    if t >= 35 and len(state.my_cities) < par.par_cities - 1.5:
+    par = deity_par_targets(st)
+    if st >= 35 and len(state.my_cities) < par.par_cities - 1.5:
         alerts.append(
             GuardrailAlert(
                 code="EXPANSION_TEMPO_BEHIND",
                 severity=AlertSeverity.HIGH,
                 title=f"확장 템포 지연 (현재 {len(state.my_cities)}도시 vs 기준 {par.par_cities:.1f})",
-                detail=f"T{t} 신 난이도 표준 페이스 미달",
+                detail=f"T{t}(표준환산 T{st}) 신 난이도 표준 페이스 미달",
                 recommended_fix="개척자 웨이브(식민지화+조상의 전당/기념비성) 또는 인접 문명 타이밍 정복 피벗 검토",
                 turn=t,
                 metrics={"cities": float(len(state.my_cities)), "par_cities": par.par_cities},

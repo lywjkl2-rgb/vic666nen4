@@ -93,7 +93,7 @@ def plan_city_production_roi(
     traders_in_flight: int = 0,
 ) -> tuple[CitySetProductionAction | None, DecisionTrace | None]:
     """Select the highest Marginal-ROI production item for one idle city with Stockfish PV."""
-    par = deity_par_targets(state.turn)
+    par = deity_par_targets(state.standard_turn)
     effective_cities = len(state.my_cities) + settlers_in_flight
     idle_trade_slots = max(
         0, state.empire.trade_routes_cap - state.empire.trade_routes_used - traders_in_flight
@@ -288,7 +288,7 @@ def plan_city_production_roi(
         )
 
     # 8. S++ Wonder: Kilwa Kisiwani (best wonder in Civ 6 for Science/Culture/Prod!)
-    if has_machinery and city.is_capital and "BUILDING_KILWA_KISIWANI" not in city.buildings and state.turn <= 140:
+    if has_machinery and city.is_capital and "BUILDING_KILWA_KISIWANI" not in city.buildings and state.standard_turn <= 140:
         _add_cand(
             "BUILDING",
             "BUILDING_KILWA_KISIWANI",

@@ -136,7 +136,8 @@ def live_check(port: int) -> None:
         state = bridge.capture_state()
         probe = bridge.probe_blockers()
         click.echo(
-            f"Loaded Match       : Turn {state.turn} | {state.empire.leader_type} ({state.empire.civ_type})"
+            f"Loaded Match       : Turn {state.turn} (Speed={state.game_speed}, StdEq=T{state.standard_turn}) "
+            f"| {state.empire.leader_type} ({state.empire.civ_type})"
         )
         click.echo(
             f"Active Modes       : SecretSocieties={state.modes.secret_societies}, "
@@ -389,7 +390,7 @@ def play(
                     break
                 # Wait for Civ 6 to reload map and return to Turn 1 ready state.
                 time.sleep(5.0)
-                reload_deadline = time.monotonic() + 90.0
+                reload_deadline = time.monotonic() + 120.0
                 reloaded = False
                 while time.monotonic() < reload_deadline:
                     try:
@@ -400,11 +401,11 @@ def play(
                         if st.turn <= 2 and pr.turn_ready:
                             reloaded = True
                             break
-                    except FireTunerError:
+                    except (FireTunerError, OSError, TimeoutError):
                         pass
                     time.sleep(2.0)
                 if not reloaded:
-                    click.echo("  [자동 재시작 타임아웃] 90초 내 새 판 진입을 확인하지 못해 종료합니다.")
+                    click.echo("  [자동 재시작 타임아웃] 120초 내 새 판 진입을 확인하지 못해 종료합니다.")
                     break
     except FireTunerError as exc:
         click.echo(f"[실행 실패] {exc}", err=True)

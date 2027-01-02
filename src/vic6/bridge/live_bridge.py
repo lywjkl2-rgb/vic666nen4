@@ -234,6 +234,10 @@ class LiveFireTunerBridge:
     def restart_game(self) -> bool:
         """Trigger Civ 6 official `Network.RestartGame()` to start a fresh match."""
         lua_code = (
+            "if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
+            "  local okE, ctrl = pcall(ContextPtr.LookUpControl, ContextPtr, '/InGame/EndGameMenu')\n"
+            "  if okE and ctrl ~= nil and ctrl.SetHide ~= nil then pcall(ctrl.SetHide, ctrl, true) end\n"
+            "end\n"
             "if Network ~= nil and Network.RestartGame ~= nil then\n"
             "  pcall(Network.RestartGame)\n"
             "  print('__VIC6_RESTART__|OK')\n"

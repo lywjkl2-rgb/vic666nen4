@@ -95,7 +95,7 @@ def assess_timing_war_pivot(
             )
 
     # Case 2: Cramped spawn (T55-125, <=4 cities) -> pick weakest reachable non-friend/non-ally neighbor!
-    cramped = 55 <= state.turn <= 125 and len(state.my_cities) <= 4
+    cramped = 55 <= state.standard_turn <= 125 and len(state.my_cities) <= 4
     if not cramped:
         return TimingWarAssessment(False, None, None, spike_label, None, False, "평화 스노우볼 충분 (도시 수 정상)")
 

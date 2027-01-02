@@ -157,18 +157,19 @@ def resolve_single_blocker(
         archery_done = (
             "TECH_ARCHERY" in state.empire.techs and state.empire.techs["TECH_ARCHERY"].completed
         )
+        st = state.standard_turn
         # Adaptive early survival vs growth default (CitySetProductionAction also has Lua legal fallback!)
-        if state.turn <= 12 and len(state.my_units) <= 2:
+        if st <= 12 and len(state.my_units) <= 2:
             return CitySetProductionAction(
                 city_id=city_id, item_kind="UNIT", item_type="UNIT_SCOUT"
             )
-        if state.turn <= 30 and state.my_military_strength < 65:
+        if st <= 30 and state.my_military_strength < 65:
             return CitySetProductionAction(
                 city_id=city_id,
                 item_kind="UNIT",
                 item_type="UNIT_ARCHER" if archery_done else "UNIT_SLINGER",
             )
-        if len(state.my_cities) < 4 and state.turn >= 18:
+        if len(state.my_cities) < 4 and st >= 18:
             return CitySetProductionAction(
                 city_id=city_id, item_kind="UNIT", item_type="UNIT_SETTLER"
             )

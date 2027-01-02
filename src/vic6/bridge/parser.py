@@ -54,6 +54,7 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
     leader_type = "LEADER_TRAJAN"
     ss_enabled = True
     mc_enabled = True
+    game_speed = "GAMESPEED_STANDARD"
 
     treasury_gold = 0.0
     gold_per_turn = 0.0
@@ -108,6 +109,8 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
             leader_type = parts[8]
             ss_enabled = parts[9] == "1"
             mc_enabled = parts[10] == "1"
+            if len(parts) > 11 and parts[11]:
+                game_speed = parts[11]
 
         elif tag == "EMPIRE":
             treasury_gold = float(parts[1])
@@ -248,16 +251,20 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
                 if len(parts) > 16 and parts[16]
                 else ()
             )
+            cx = int(parts[4])
+            cy = int(parts[5])
+            if cx < 0 or cy < 0:
+                continue
             city = CityState(
                 city_id=cid,
                 owner_id=owner,
                 name=parts[3],
-                coord=HexCoord(x=int(parts[4]), y=int(parts[5])),
+                coord=HexCoord(x=cx, y=cy),
                 is_capital=parts[6] == "1",
-                population=int(parts[7]),
+                population=max(1, int(parts[7])),
                 current_production=parts[8] or None,
-                production_progress=float(parts[9]),
-                production_cost=float(parts[10]),
+                production_progress=max(0.0, float(parts[9])),
+                production_cost=max(0.0, float(parts[10])),
                 amenities=int(float(parts[11])),
                 amenities_needed=int(float(parts[12])),
                 loyalty=float(parts[13]),
@@ -273,17 +280,21 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
         elif tag == "UNIT":
             uid = int(parts[1])
             owner = int(parts[2])
+            ux = int(parts[4])
+            uy = int(parts[5])
+            if ux < 0 or uy < 0:
+                continue
             u = UnitState(
                 unit_id=uid,
                 owner_id=owner,
                 unit_type=parts[3],
-                coord=HexCoord(x=int(parts[4]), y=int(parts[5])),
-                hp=int(float(parts[6])),
-                combat_strength=int(float(parts[7])),
-                ranged_strength=int(float(parts[8])),
-                moves_remaining=float(parts[9]),
-                max_moves=float(parts[10]),
-                build_charges=int(parts[11]),
+                coord=HexCoord(x=ux, y=uy),
+                hp=max(0, min(100, int(float(parts[6])))),
+                combat_strength=max(0, int(float(parts[7]))),
+                ranged_strength=max(0, int(float(parts[8]))),
+                moves_remaining=max(0.0, float(parts[9])),
+                max_moves=max(0.0, float(parts[10])),
+                build_charges=max(0, int(parts[11])),
                 is_civilian=parts[12] == "1",
             )
             if owner == local_id:
@@ -335,6 +346,7 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
 
     state = GameState(
         turn=turn,
+        game_speed=game_speed,
         current_era=current_era,
         map_width=map_width,
         map_height=map_height,

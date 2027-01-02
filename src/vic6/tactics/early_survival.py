@@ -72,9 +72,9 @@ def assess_early_survival(state: GameState) -> SurvivalAssessment:
             threat_score += 25.0
             reasons.append(f"도시 {nearest_dist}타일 인근 적 전투 유닛 접근")
 
-    # 3. Neighbor military ratio spike (early game T1-T60)
+    # 3. Neighbor military ratio spike (early game T1-T60 Standard eq.)
     my_mil = max(1, state.my_military_strength)
-    if state.turn <= 60:
+    if state.standard_turn <= 60:
         for rival in state.met_major_rivals:
             if rival.is_friend or rival.is_ally:
                 continue
@@ -133,7 +133,7 @@ def plan_early_diplomacy(state: GameState) -> list[Action]:
     """Send Turn-1 Delegations immediately upon first contact (huge Deity war reduction)."""
     actions: list[Action] = []
     gold = state.empire.treasury_gold
-    if state.turn > 90:
+    if state.standard_turn > 90:
         return actions
     for rival in state.met_major_rivals:
         if (
@@ -215,12 +215,12 @@ def plan_survival_production_and_purchases(
             prod_item = ranged_unit
             reason = f"경계 태세: 궁수 유레카 및 방어용 {prod_item} 생산"
             ranged_count += 1
-        elif state.turn <= 18 and scout_count < 1:
+        elif state.standard_turn <= 18 and scout_count < 1:
             prod_kind = "UNIT"
             prod_item = "UNIT_SCOUT"
             reason = "초반 정찰(부족 마을·도시국가 첫 만남 사절·비밀 결사 발견)"
             scout_count += 1
-        elif len(state.my_cities) < 3 and state.turn >= 16 and city.population >= 2:
+        elif len(state.my_cities) < 3 and state.standard_turn >= 16 and city.population >= 2:
             prod_kind = "UNIT"
             prod_item = "UNIT_SETTLER"
             reason = "신 난이도 확장 템포 확보(T50 3~4도시 목표)용 개척자"

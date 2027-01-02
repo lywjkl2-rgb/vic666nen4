@@ -72,7 +72,7 @@ def extract_ml_features(state: GameState, evaluation: TurnEvaluation) -> dict[st
     high_cnt = sum(1 for a in evaluation.alerts if a.severity == AlertSeverity.HIGH)
 
     return {
-        "turn": float(state.turn),
+        "turn": float(state.standard_turn),
         "my_cities": float(len(state.my_cities)),
         "my_units": float(len(state.my_units)),
         "visible_enemies": float(len(state.visible_enemy_units)),

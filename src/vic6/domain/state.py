@@ -404,6 +404,23 @@ class GameState(BaseModel):
         return self.tiles.get((coord.x, coord.y))
 
     @property
+    def speed_turn_scale(self) -> float:
+        """Multiplier mapping current game-speed turn to Standard-speed (500-turn) equivalent."""
+        scales = {
+            "GAMESPEED_ONLINE": 2.0,
+            "GAMESPEED_QUICK": 1.5,
+            "GAMESPEED_STANDARD": 1.0,
+            "GAMESPEED_EPIC": 2.0 / 3.0,
+            "GAMESPEED_MARATHON": 1.0 / 3.0,
+        }
+        return scales.get(self.game_speed.upper(), 1.0)
+
+    @property
+    def standard_turn(self) -> int:
+        """Turn number normalized to Standard-speed (500-turn) pace (e.g. Online T100 -> 200)."""
+        return max(1, round(self.turn * self.speed_turn_scale))
+
+    @property
     def my_military_strength(self) -> int:
         for p in self.players:
             if p.player_id == self.empire.player_id:

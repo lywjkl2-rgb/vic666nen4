@@ -31,7 +31,7 @@ class PositionEvaluator(Protocol):
 
 
 def detect_game_phase(state: GameState) -> GamePhase:
-    t = state.turn
+    t = state.standard_turn
     if t <= 50:
         return GamePhase.SURVIVAL
     if t <= 105:
@@ -51,8 +51,8 @@ def select_primary_victory_plan(state: GameState, profile: CivProfile) -> Victor
     ):
         return VictoryPath.CULTURE
 
-    # Cramped spawn detection (T65+ with <= 4 cities -> pivot to Timing Domination breakout!)
-    if state.turn >= 65 and len(state.my_cities) <= 4:
+    # Cramped spawn detection (T65+ Standard eq. with <= 4 cities -> pivot to Timing Domination!)
+    if state.standard_turn >= 65 and len(state.my_cities) <= 4:
         return VictoryPath.DOMINATION
 
     # Otherwise follow highest CivProfile prior (Science is default 0.50 backbone).
@@ -73,7 +73,7 @@ class HeuristicPositionEvaluator:
         phase = detect_game_phase(state)
         victory_plan = select_primary_victory_plan(state, prof)
         alerts = run_hard_guardrails(state, prof)
-        par = deity_par_targets(state.turn)
+        par = deity_par_targets(state.standard_turn)
 
         # 1. Cities vs Deity Par
         city_delta = (len(state.my_cities) - par.par_cities) / max(1.0, par.par_cities)
@@ -93,7 +93,7 @@ class HeuristicPositionEvaluator:
             (r.military_strength for r in state.met_major_rivals if not r.is_friend and not r.is_ally),
             default=0,
         )
-        if max_hostile_mil > 0 and state.turn <= 80:
+        if max_hostile_mil > 0 and state.standard_turn <= 80:
             mil_ratio = my_mil / max(1, max_hostile_mil)
             mil_score = max(-2.5, min(1.0, (mil_ratio - 0.55) * 2.0))
         else:
@@ -135,9 +135,9 @@ class HeuristicPositionEvaluator:
         win_prob = 1.0 / (1.0 + math.exp(-(1.10 + 0.95 * tempo_score)))
         win_prob = max(0.01, min(0.99, round(win_prob, 4)))
 
-        # Estimate victory turn from tempo_score around a T225 baseline.
-        est_turn = max(state.turn + 15, round(225 - tempo_score * 16.0))
-        est_turn = min(350, est_turn)
+        # Estimate victory turn from tempo_score around a Standard T225 baseline, scaled to current game speed.
+        std_est = min(350.0, max(float(state.standard_turn + 15), 225.0 - tempo_score * 16.0))
+        est_turn = max(state.turn + 8, round(std_est / state.speed_turn_scale))
 
         # Build example Stockfish PV DecisionTraces (e.g., Secret Society selection when ready).
         decisions: list[DecisionTrace] = []

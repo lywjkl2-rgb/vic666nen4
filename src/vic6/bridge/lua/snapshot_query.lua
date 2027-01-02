@@ -83,9 +83,22 @@ local wrapY = safe_static(Map, "IsWrapY", false) and 1 or 0
 
 local ssEnabled = 1
 local mcEnabled = 1
-if GameConfiguration ~= nil and GameConfiguration.GetValue ~= nil then
-    if GameConfiguration.GetValue("GAMEMODE_SECRETSOCIETIES") == false then ssEnabled = 0 end
-    if GameConfiguration.GetValue("GAMEMODE_MONOPOLIES") == false then mcEnabled = 0 end
+local gameSpeed = "GAMESPEED_STANDARD"
+if GameConfiguration ~= nil then
+    if GameConfiguration.GetValue ~= nil then
+        if GameConfiguration.GetValue("GAMEMODE_SECRETSOCIETIES") == false then ssEnabled = 0 end
+        if GameConfiguration.GetValue("GAMEMODE_MONOPOLIES") == false then mcEnabled = 0 end
+    end
+    if GameConfiguration.GetGameSpeedType ~= nil then
+        local okGs, gsVal = pcall(GameConfiguration.GetGameSpeedType)
+        if okGs and gsVal ~= nil then
+            if type(gsVal) == "string" and gsVal ~= "" then
+                gameSpeed = gsVal
+            elseif GameInfo ~= nil and GameInfo.GameSpeeds ~= nil and GameInfo.GameSpeeds[gsVal] ~= nil then
+                gameSpeed = GameInfo.GameSpeeds[gsVal].GameSpeedType or gameSpeed
+            end
+        end
+    end
 end
 
 print("__VIC6_BEGIN__")
@@ -102,7 +115,8 @@ emit(
     safe_call(pConfig, "GetCivilizationTypeName", "CIVILIZATION_GENERIC"),
     safe_call(pConfig, "GetLeaderTypeName", "LEADER_GENERIC"),
     ssEnabled,
-    mcEnabled
+    mcEnabled,
+    gameSpeed
 )
 
 -- 2. EMPIRE PRIVATE STATE
@@ -468,8 +482,9 @@ for i = 1, #allPlayerIDs do
         for _, city in cities:Members() do
             local cx = city:GetX()
             local cy = city:GetY()
-            -- Choke-point: own cities always emitted; foreign cities ONLY if plot is revealed!
-            if pid == localID or pVis:IsRevealed(cx, cy) then
+            -- Choke-point: valid map coords only; own cities always emitted, foreign ONLY if revealed!
+            if cx ~= nil and cy ~= nil and cx >= 0 and cy >= 0 and cx < width and cy < height
+                and (pid == localID or pVis:IsRevealed(cx, cy)) then
                 local pop = safe_call(city, "GetPopulation", 1)
                 local isCap = bool_int(safe_call(city, "IsCapital", false))
                 local curProd = ""
@@ -559,7 +574,7 @@ for i = 1, #allPlayerIDs do
     end
 end
 
--- 8. MY UNITS + STRICTLY VISIBLE ENEMY UNITS (NEVER FOGGED UNITS!)
+-- 8. MY UNITS + STRICTLY VISIBLE ENEMY UNITS (NEVER FOGGED OR OFF-MAP/IN-TRANSIT UNITS!)
 for i = 1, #allPlayerIDs do
     local pid = allPlayerIDs[i]
     local pp = Players[pid]
@@ -568,8 +583,9 @@ for i = 1, #allPlayerIDs do
         for _, unit in units:Members() do
             local ux = unit:GetX()
             local uy = unit:GetY()
-            -- Choke-point: foreign units ONLY if plot is currently VISIBLE (not merely REVEALED)!
-            if pid == localID or pVis:IsVisible(ux, uy) then
+            -- Choke-point: skip off-map units (e.g. Spies in transit at -9999,-9999); foreign ONLY if VISIBLE!
+            if ux ~= nil and uy ~= nil and ux >= 0 and uy >= 0 and ux < width and uy < height
+                and (pid == localID or pVis:IsVisible(ux, uy)) then
                 local uInfo = GameInfo.Units[unit:GetType()]
                 local uType = uInfo ~= nil and uInfo.UnitType or "UNIT_WARRIOR"
                 local cs = safe_call(unit, "GetCombat", 0)

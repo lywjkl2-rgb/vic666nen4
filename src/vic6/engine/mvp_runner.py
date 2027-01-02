@@ -68,7 +68,7 @@ class BaselineMvpPlanner:
 
         # 1. Early Survival Rule: send Turn-1 Delegation to met non-hostile neighbors.
         remaining_gold = state.empire.treasury_gold
-        if state.turn <= 80:
+        if state.standard_turn <= 80:
             for rival in state.met_major_rivals:
                 if (
                     not rival.at_war
@@ -412,7 +412,7 @@ class TurnRunner:
         self,
         *,
         max_turns: int = 10,
-        turn_advance_timeout_s: float = 45.0,
+        turn_advance_timeout_s: float = 90.0,
         poll_interval_s: float | None = None,
         on_turn: Callable[[TurnStepSummary], None] | None = None,
         on_stall: Callable[[int, BlockerProbeResult], None] | None = None,

@@ -40,9 +40,9 @@ git pull
    - **`빠른 전투(Quick Combat)`**: **ON** (권장 — 실게임 가속)
    - 게임 진입 후 **전략 뷰(2D, 화면 좌하단 아이콘)** 로 전환하면 AI 턴 처리 속도가 더 빨라집니다.
 3. 별도의 `FireTuner.exe` 창은 **닫아 둡니다** (문명 6는 동시에 1개 TCP 연결만 허용).
-4. **싱글플레이 새 게임** 표준 검증 설정:
+4. **싱글플레이 새 게임** 권장 설정:
    - 난이도: **신 (Deity)**
-   - 게임 속도: **표준 (Standard)** *(학습 데이터 분포 왜곡 방지)*
+   - 게임 속도: **온라인(250턴, 빠른 데이터 수집용)** 또는 **표준(500턴, 본 검증용)** *(엔진이 게임 속도를 자동 감지해 턴을 표준 환산하므로 온라인으로 수집한 데이터도 표준 모델과 100% 호환됩니다)*
    - 규칙: **Gathering Storm (풀 DLC)**
    - 게임 모드: **비밀 결사(Secret Societies) ON** + **독점 기업(Monopolies & Corporations) ON**
    - 문명 / 지도자: **무작위 (Random)**
@@ -55,7 +55,7 @@ git pull
 ```powershell
 uv run vic6 live-check
 ```
-- `FoW Snapshot OK`와 현재 턴·지도자·비밀 결사/독점 기업 활성 여부가 뜨면 준비 완료입니다.
+- `FoW Snapshot OK`와 현재 턴·게임 속도(`Speed=GAMESPEED_ONLINE` 등)·지도자·비밀 결사/독점 기업 활성 여부가 뜨면 준비 완료입니다.
 
 ### B. 스톡피쉬형 실시간 코칭 모드 (`advise` — 게임 조작 없음, 인간 학습용)
 ```powershell
@@ -65,14 +65,14 @@ uv run vic6 advise --watch
 
 ### C. 자율 플레이 & 터보 무인 수집 모드 (`play`)
 ```powershell
-# 1) 1판 터보 테스트 (권장 기본 명령: 단일 Lua 배치 실행 + 자동 진단 업로드 ON)
+# 1) 1판 터보 빠른 안정성 체크 (50턴)
 uv run vic6 play --turbo --max-turns 50
 
-# 2) 무인 다회전 연속 수집 (승패 자동 기록 + Network.RestartGame() 자동 새 판)
-uv run vic6 play --turbo --max-turns 300 --games 5
+# 2) 온라인 속도(250턴) 무인 5판 완주 수집 (승패 자동 기록 + 새 판 시 턴 한도 초기화)
+uv run vic6 play --turbo --max-turns 260 --games 5
 
-# 3) 자동 Git 업로드 없이 로컬 저장만 하고 싶을 때
-uv run vic6 play --turbo --max-turns 50 --no-auto-report
+# 3) 표준 속도(500턴) 무인 5판 완주 수집
+uv run vic6 play --turbo --max-turns 400 --games 5
 ```
 
 **매 판이 끝날 때마다 `runs/<run_id>/` 아래에 자동 생성되는 파일 3종:**

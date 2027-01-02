@@ -117,7 +117,7 @@ def select_victory_strategy(state: GameState, profile: CivProfile) -> VictoryStr
         )
 
     # 3. Cramped-Spawn Timing War Pivot (T55-120 with <= 4 cities -> expand by sword first!)
-    if 55 <= state.turn <= 120 and len(state.my_cities) <= 4:
+    if 55 <= state.standard_turn <= 120 and len(state.my_cities) <= 4:
         return VictoryStrategyPlan(
             primary_path=VictoryPath.DOMINATION,
             science_stage=sci_stage,
@@ -232,7 +232,7 @@ def plan_science_finisher(
     has_royal_society = any("BUILDING_GOV_SCIENCE" in c.buildings for c in state.my_cities)
     has_t3_gov = state.empire.current_government in T3_GOVERNMENTS
 
-    if not has_rocketry and state.turn < 165 and not has_t3_gov:
+    if not has_rocketry and state.standard_turn < 165 and not has_t3_gov:
         return EndgameFinisherResult((), (), frozenset(), frozenset())
 
     actions: list[Action] = []

@@ -176,3 +176,37 @@ def test_zero_copy_paste_runs_autopsy_export_and_train_from_runs(tmp_path: Path)
     assert "승리 1판 · 패배 1판 반영" in r_train.output
     assert model_out.is_file()
 
+
+def test_online_speed_normalization_and_offmap_spy_guard() -> None:
+    """Verify GAMESPEED_ONLINE scales turn 2x in eval/ML and off-map spies (-9999,-9999) never crash parsing."""
+    from vic6.bridge.parser import parse_snapshot_wire
+    from vic6.domain.state import GamePhase
+    from vic6.eval.evaluator import HeuristicPositionEvaluator, detect_game_phase
+    from vic6.eval.telemetry import extract_ml_features
+
+    wire = (
+        "__VIC6_BEGIN__\n"
+        "META|60|40|30|1|0|0|CIVILIZATION_ROME|LEADER_TRAJAN|1|1|GAMESPEED_ONLINE\n"
+        "EMPIRE|100|10|20|5|40|30|0|1|2|0|0|TECH_WRITING|CIVIC_EARLY_EMPIRE|0\n"
+        "TILE|5|5|VISIBLE|TERRAIN_GRASS||0|0|0|1|1||||0\n"
+        "CITY|1|0|Rome|5|5|1|4|BUILDING_MONUMENT|10|60|2|2|100|20||\n"
+        "UNIT|10|0|UNIT_WARRIOR|5|5|120|20|0|-0.5|2|0|0\n"
+        "UNIT|11|0|UNIT_SPY|-9999|-9999|100|0|0|0|2|0|1\n"
+        "__VIC6_END__\n"
+    )
+    state = parse_snapshot_wire(wire)
+    assert state.game_speed == "GAMESPEED_ONLINE"
+    assert state.turn == 60
+    assert state.standard_turn == 120
+    # Off-map Spy (-9999, -9999) safely skipped; Warrior hp clamped to 100 and moves clamped to 0.0!
+    assert len(state.my_units) == 1
+    assert state.my_units[0].hp == 100
+    assert state.my_units[0].moves_remaining == 0.0
+    # Online T60 == Standard T120 -> SNOWBALL phase (not EXPANSION) and ML turn feature == 120.0!
+    assert detect_game_phase(state) == GamePhase.SNOWBALL
+    ev = HeuristicPositionEvaluator().evaluate(state)
+    feats = extract_ml_features(state, ev)
+    assert feats["turn"] == 120.0
+    assert ev.estimated_victory_turn is not None and ev.estimated_victory_turn < 200
+
+
