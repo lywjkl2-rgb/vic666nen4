@@ -1,0 +1,179 @@
+{
+  "run_id": "run_20270102_172823_g6",
+  "timestamp_utc": "2027-01-02T17:30:27.640000+00:00",
+  "reason": "GAME_OVER",
+  "turn": 34,
+  "live_diag": {
+    "meta": {
+      "turn": 34,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "101",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "225",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "303",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      },
+      {
+        "id": "304",
+        "type": "NOTIFICATION_UNIT_CAPTURED",
+        "end_turn_blocking": "0",
+        "message": "유닛 생포"
+      },
+      {
+        "id": "305",
+        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
+        "end_turn_blocking": "0",
+        "message": "제너두 도시 총독 제거"
+      },
+      {
+        "id": "306",
+        "type": "NOTIFICATION_GOVERNOR_IDLE",
+        "end_turn_blocking": "0",
+        "message": "한가한 총독"
+      },
+      {
+        "id": "307",
+        "type": "NOTIFICATION_CAPITAL_LOST",
+        "end_turn_blocking": "0",
+        "message": "수도 점령함"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [
+      "InGamePopup",
+      "EndGameMenu"
+    ],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_XANADU",
+        "pop": "6",
+        "bq_size": "1",
+        "bq_hash": "0",
+        "can_builder": "false"
+      }
+    ],
+    "ready_units": []
+  },
+  "recent_turns": [
+    {
+      "turn": 25,
+      "win_prob": 0.0222,
+      "actions": 15,
+      "blockers": 4,
+      "ended": true,
+      "ms": 1912.46
+    },
+    {
+      "turn": 26,
+      "win_prob": 0.0212,
+      "actions": 13,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1250.85
+    },
+    {
+      "turn": 27,
+      "win_prob": 0.0208,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1454.58
+    },
+    {
+      "turn": 28,
+      "win_prob": 0.0196,
+      "actions": 18,
+      "blockers": 6,
+      "ended": true,
+      "ms": 2078.71
+    },
+    {
+      "turn": 29,
+      "win_prob": 0.0184,
+      "actions": 10,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1420.87
+    },
+    {
+      "turn": 30,
+      "win_prob": 0.0184,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1743.71
+    },
+    {
+      "turn": 31,
+      "win_prob": 0.0183,
+      "actions": 21,
+      "blockers": 9,
+      "ended": true,
+      "ms": 3812.61
+    },
+    {
+      "turn": 32,
+      "win_prob": 0.0183,
+      "actions": 20,
+      "blockers": 4,
+      "ended": true,
+      "ms": 1900.96
+    },
+    {
+      "turn": 33,
+      "win_prob": 0.0183,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1421.55
+    },
+    {
+      "turn": 34,
+      "win_prob": 0.0183,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1154.69
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "victory_type": "DEFEAT_ELIMINATED"
+  }
+}
