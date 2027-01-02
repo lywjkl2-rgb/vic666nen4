@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_124608_g3",
-  "timestamp_utc": "2027-01-02T12:56:23.900805+00:00",
-  "reason": "TURN_ADVANCE_STALL",
-  "turn": 77,
+  "run_id": "run_20270102_161353_g1",
+  "timestamp_utc": "2027-01-02T16:18:10.122200+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
   "live_diag": {
     "meta": {
-      "turn": 77,
+      "turn": 50,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,203 +16,171 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "41",
+        "id": "205",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "75",
+        "id": "212",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "173",
+        "id": "302",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "800",
-        "type": "NOTIFICATION_PLAYER_DEFEATED",
-        "end_turn_blocking": "0",
-        "message": "패배!"
-      },
-      {
-        "id": "1641",
-        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
-        "end_turn_blocking": "0",
-        "message": "유닛 진급 가능"
-      },
-      {
-        "id": "1696",
-        "type": "NOTIFICATION_CITY_RANGE_ATTACK",
-        "end_turn_blocking": "0",
-        "message": "도시 원거리 공격"
-      },
-      {
-        "id": "1711",
-        "type": "NOTIFICATION_TECH_DISCOVERED",
-        "end_turn_blocking": "0",
-        "message": "등자이(가) 연구 완료"
-      },
-      {
-        "id": "1719",
+        "id": "358",
         "type": "NOTIFICATION_PLAYER_MET",
         "end_turn_blocking": "0",
-        "message": "새로운 문명 만남"
+        "message": "새로운 도시 국가 만남"
       },
       {
-        "id": "1720",
-        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "id": "359",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
         "end_turn_blocking": "0",
-        "message": "새로운 문명 접촉"
+        "message": "새 도시 국가 퀘스트"
       }
     ],
     "open_diplo_sessions": [],
     "visible_popups": [],
     "cities": [
       {
-        "id": "131073",
-        "name": "LOC_CITY_NAME_BAGACUM",
+        "id": "65536",
+        "name": "LOC_CITY_NAME_MAJAPAHIT",
         "pop": "7",
         "bq_size": "1",
-        "bq_hash": "-798712536",
+        "bq_hash": "-373982416",
         "can_builder": "true"
       }
     ],
     "ready_units": [
       {
-        "id": "1441793",
-        "type": "UNIT_BUILDER",
-        "coord": "71,35",
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "17,11",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "327683",
+        "type": "UNIT_SETTLER",
+        "coord": "17,11",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "75236491"
       },
       {
-        "id": "589830",
-        "type": "UNIT_ARCHER",
-        "coord": "72,33",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "917514",
-        "type": "UNIT_ARCHER",
-        "coord": "70,40",
+        "id": "458757",
+        "type": "UNIT_BUILDER",
+        "coord": "16,11",
         "moves": "2",
         "ready_to_select": "false",
-        "activity": "-793848223"
+        "activity": "75236491"
       },
       {
-        "id": "983051",
+        "id": "1179655",
         "type": "UNIT_ARCHER",
-        "coord": "73,29",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "1179662",
-        "type": "UNIT_ARCHER",
-        "coord": "71,35",
+        "coord": "16,7",
         "moves": "2",
         "ready_to_select": "false",
-        "activity": "-793848223"
+        "activity": "1225574625"
       },
       {
-        "id": "1638418",
-        "type": "UNIT_ARCHER",
-        "coord": "73,31",
+        "id": "655368",
+        "type": "UNIT_BUILDER",
+        "coord": "17,8",
         "moves": "2",
         "ready_to_select": "false",
-        "activity": "-793848223"
+        "activity": "75236491"
       }
     ]
   },
   "recent_turns": [
     {
-      "turn": 68,
-      "win_prob": 0.0311,
-      "actions": 22,
-      "blockers": 1,
-      "ended": true,
-      "ms": 2388.51
-    },
-    {
-      "turn": 69,
-      "win_prob": 0.0308,
-      "actions": 27,
-      "blockers": 7,
-      "ended": true,
-      "ms": 3812.58
-    },
-    {
-      "turn": 70,
-      "win_prob": 0.0305,
-      "actions": 22,
-      "blockers": 1,
-      "ended": true,
-      "ms": 2574.31
-    },
-    {
-      "turn": 71,
-      "win_prob": 0.0314,
-      "actions": 31,
-      "blockers": 8,
-      "ended": true,
-      "ms": 3270.59
-    },
-    {
-      "turn": 72,
-      "win_prob": 0.0298,
-      "actions": 23,
-      "blockers": 0,
-      "ended": true,
-      "ms": 2647.16
-    },
-    {
-      "turn": 73,
-      "win_prob": 0.0281,
-      "actions": 17,
-      "blockers": 0,
-      "ended": true,
-      "ms": 2118.71
-    },
-    {
-      "turn": 74,
-      "win_prob": 0.0249,
-      "actions": 22,
-      "blockers": 4,
-      "ended": true,
-      "ms": 3080.51
-    },
-    {
-      "turn": 75,
-      "win_prob": 0.0218,
-      "actions": 17,
-      "blockers": 2,
-      "ended": true,
-      "ms": 3352.61
-    },
-    {
-      "turn": 76,
-      "win_prob": 0.0201,
+      "turn": 41,
+      "win_prob": 0.018,
       "actions": 15,
-      "blockers": 0,
+      "blockers": 3,
       "ended": true,
-      "ms": 1260.28
+      "ms": 1168.64
     },
     {
-      "turn": 77,
-      "win_prob": 0.0198,
-      "actions": 18,
+      "turn": 42,
+      "win_prob": 0.0185,
+      "actions": 11,
       "blockers": 2,
       "ended": true,
-      "ms": 2081.02
+      "ms": 1120.54
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0184,
+      "actions": 8,
+      "blockers": 0,
+      "ended": true,
+      "ms": 690.11
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0182,
+      "actions": 8,
+      "blockers": 0,
+      "ended": true,
+      "ms": 628.87
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0181,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 788.46
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0183,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 789.98
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0181,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 956.47
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0183,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1019.19
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0188,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 925.8
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0187,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 798.96
     }
   ],
   "lua_log_tail": [
@@ -231,6 +199,7 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "remaining_blockers": "없음"
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.9% x6T)"
   }
 }

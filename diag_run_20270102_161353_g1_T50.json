@@ -1,0 +1,205 @@
+{
+  "run_id": "run_20270102_161353_g1",
+  "timestamp_utc": "2027-01-02T16:18:10.122200+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
+  "live_diag": {
+    "meta": {
+      "turn": 50,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "205",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "212",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "302",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "358",
+        "type": "NOTIFICATION_PLAYER_MET",
+        "end_turn_blocking": "0",
+        "message": "새로운 도시 국가 만남"
+      },
+      {
+        "id": "359",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_MAJAPAHIT",
+        "pop": "7",
+        "bq_size": "1",
+        "bq_hash": "-373982416",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "17,11",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "327683",
+        "type": "UNIT_SETTLER",
+        "coord": "17,11",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "458757",
+        "type": "UNIT_BUILDER",
+        "coord": "16,11",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "1179655",
+        "type": "UNIT_ARCHER",
+        "coord": "16,7",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "1225574625"
+      },
+      {
+        "id": "655368",
+        "type": "UNIT_BUILDER",
+        "coord": "17,8",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.018,
+      "actions": 15,
+      "blockers": 3,
+      "ended": true,
+      "ms": 1168.64
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0185,
+      "actions": 11,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1120.54
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0184,
+      "actions": 8,
+      "blockers": 0,
+      "ended": true,
+      "ms": 690.11
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0182,
+      "actions": 8,
+      "blockers": 0,
+      "ended": true,
+      "ms": 628.87
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0181,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 788.46
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0183,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 789.98
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0181,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 956.47
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0183,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1019.19
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0188,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 925.8
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0187,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 798.96
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.9% x6T)"
+  }
+}
