@@ -1,6 +1,6 @@
 {
-  "run_id": "run_20270102_164958_g4",
-  "timestamp_utc": "2027-01-02T16:52:44.930224+00:00",
+  "run_id": "run_20270102_165312_g5",
+  "timestamp_utc": "2027-01-02T16:56:58.481157+00:00",
   "reason": "RESIGNED_HOPELESS",
   "turn": 50,
   "live_diag": {
@@ -12,197 +12,223 @@
       "ui_can_end_turn": "true",
       "interface_mode": "SELECTION"
     },
-    "first_blocking": "NO_ENDTURN_BLOCKING",
-    "all_blocking": [],
+    "first_blocking": "ENDTURN_BLOCKING_UNITS",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_UNITS"
+    ],
     "notifications": [
       {
-        "id": "48",
+        "id": "56",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "156",
+        "id": "64",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "424",
-        "type": "NOTIFICATION_CAPITAL_LOST",
-        "end_turn_blocking": "0",
-        "message": "수도 점령함"
-      },
-      {
-        "id": "435",
+        "id": "412",
         "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
         "end_turn_blocking": "0",
         "message": "새로운 시대 최초의 사회 제도"
       },
       {
-        "id": "436",
+        "id": "413",
         "type": "NOTIFICATION_CIVIC_DISCOVERED",
         "end_turn_blocking": "0",
         "message": "정치 철학이(가) 연구 완료"
       },
       {
-        "id": "447",
+        "id": "425",
         "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
         "end_turn_blocking": "0",
         "message": "첫 1단계 정부"
+      },
+      {
+        "id": "430",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
       }
     ],
     "open_diplo_sessions": [],
     "visible_popups": [],
     "cities": [
       {
-        "id": "131073",
-        "name": "LOC_CITY_NAME_SMOLENSK",
-        "pop": "3",
+        "id": "65536",
+        "name": "LOC_CITY_HA_NOI",
+        "pop": "6",
         "bq_size": "1",
-        "bq_hash": "806902947",
+        "bq_hash": "-798712536",
         "can_builder": "true"
       }
     ],
     "ready_units": [
       {
-        "id": "196608",
-        "type": "UNIT_SCOUT",
-        "coord": "45,23",
+        "id": "983040",
+        "type": "UNIT_ARCHER",
+        "coord": "39,19",
+        "moves": "4",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "38,18",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_SETTLER",
+        "coord": "41,22",
+        "moves": "3",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "720899",
+        "type": "UNIT_ARCHER",
+        "coord": "38,19",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "589828",
+        "type": "UNIT_SETTLER",
+        "coord": "38,19",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "786437",
+        "type": "UNIT_SETTLER",
+        "coord": "40,19",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "917510",
+        "type": "UNIT_SETTLER",
+        "coord": "40,19",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "655367",
+        "type": "UNIT_ARCHER",
+        "coord": "41,22",
         "moves": "3",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "786434",
-        "type": "UNIT_WARRIOR",
-        "coord": "44,25",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "458755",
-        "type": "UNIT_ARCHER",
-        "coord": "39,22",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "393220",
-        "type": "UNIT_ARCHER",
-        "coord": "38,24",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "524293",
-        "type": "UNIT_ARCHER",
-        "coord": "38,23",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "589830",
-        "type": "UNIT_BUILDER",
-        "coord": "44,25",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
         "id": "851976",
-        "type": "UNIT_WARRIOR",
-        "coord": "43,25",
-        "moves": "1",
+        "type": "UNIT_SETTLER",
+        "coord": "40,19",
+        "moves": "2",
         "ready_to_select": "true",
         "activity": "1797587246"
+      },
+      {
+        "id": "1114121",
+        "type": "UNIT_WARRIOR",
+        "coord": "40,19",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
       }
     ]
   },
   "recent_turns": [
     {
       "turn": 41,
-      "win_prob": 0.021,
-      "actions": 20,
-      "blockers": 6,
+      "win_prob": 0.0184,
+      "actions": 17,
+      "blockers": 4,
       "ended": true,
-      "ms": 1888.35
+      "ms": 2470.7
     },
     {
       "turn": 42,
-      "win_prob": 0.0215,
-      "actions": 15,
-      "blockers": 1,
+      "win_prob": 0.0183,
+      "actions": 18,
+      "blockers": 6,
       "ended": true,
-      "ms": 1285.4
+      "ms": 2524.92
     },
     {
       "turn": 43,
-      "win_prob": 0.0213,
-      "actions": 19,
-      "blockers": 2,
+      "win_prob": 0.0178,
+      "actions": 14,
+      "blockers": 4,
       "ended": true,
-      "ms": 1778.7
+      "ms": 2001.24
     },
     {
       "turn": 44,
-      "win_prob": 0.0208,
-      "actions": 15,
-      "blockers": 2,
+      "win_prob": 0.0178,
+      "actions": 16,
+      "blockers": 4,
       "ended": true,
-      "ms": 1416.63
+      "ms": 2035.21
     },
     {
       "turn": 45,
-      "win_prob": 0.0204,
-      "actions": 11,
-      "blockers": 0,
+      "win_prob": 0.0177,
+      "actions": 16,
+      "blockers": 4,
       "ended": true,
-      "ms": 885.65
+      "ms": 2040.74
     },
     {
       "turn": 46,
-      "win_prob": 0.0203,
-      "actions": 13,
+      "win_prob": 0.0177,
+      "actions": 14,
       "blockers": 1,
       "ended": true,
-      "ms": 1018.97
+      "ms": 1146.72
     },
     {
       "turn": 47,
-      "win_prob": 0.0201,
-      "actions": 15,
+      "win_prob": 0.0179,
+      "actions": 14,
       "blockers": 1,
       "ended": true,
-      "ms": 1051.1
+      "ms": 1247.3
     },
     {
       "turn": 48,
-      "win_prob": 0.02,
-      "actions": 17,
-      "blockers": 2,
+      "win_prob": 0.0179,
+      "actions": 14,
+      "blockers": 1,
       "ended": true,
-      "ms": 1398.39
+      "ms": 1313.89
     },
     {
       "turn": 49,
-      "win_prob": 0.0186,
-      "actions": 12,
-      "blockers": 1,
+      "win_prob": 0.0181,
+      "actions": 14,
+      "blockers": 2,
       "ended": true,
-      "ms": 954.36
+      "ms": 1707.92
     },
     {
       "turn": 50,
-      "win_prob": 0.0183,
-      "actions": 16,
-      "blockers": 5,
+      "win_prob": 0.0179,
+      "actions": 26,
+      "blockers": 14,
       "ended": true,
-      "ms": 1561.57
+      "ms": 2703.82
     }
   ],
   "lua_log_tail": [
