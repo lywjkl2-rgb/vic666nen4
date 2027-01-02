@@ -1,178 +1,226 @@
 {
-  "run_id": "run_20270102_162208_g3",
-  "timestamp_utc": "2027-01-02T16:25:02.470776+00:00",
-  "reason": "GAME_OVER",
-  "turn": 42,
+  "run_id": "run_20270102_162530_g4",
+  "timestamp_utc": "2027-01-02T16:28:29.135970+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 51,
   "live_diag": {
     "meta": {
-      "turn": 42,
+      "turn": 51,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
       "ui_can_end_turn": "true",
       "interface_mode": "SELECTION"
     },
-    "first_blocking": "NO_ENDTURN_BLOCKING",
-    "all_blocking": [],
+    "first_blocking": "ENDTURN_BLOCKING_UNITS",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_UNITS"
+    ],
     "notifications": [
       {
-        "id": "71",
+        "id": "74",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "182",
+        "id": "279",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "384",
         "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
         "end_turn_blocking": "0",
         "message": "유닛 진급 가능"
       },
       {
-        "id": "243",
+        "id": "394",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "288",
-        "type": "NOTIFICATION_VOLCANO_ACTIVE",
+        "id": "418",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "화산 활성화됨"
+        "message": "불가사의 완료"
       },
       {
-        "id": "297",
+        "id": "500",
         "type": "NOTIFICATION_COMMAND_UNITS",
-        "end_turn_blocking": "0",
+        "end_turn_blocking": "23669119",
         "message": "유닛 명령"
-      },
-      {
-        "id": "298",
-        "type": "NOTIFICATION_UNIT_CAPTURED",
-        "end_turn_blocking": "0",
-        "message": "유닛 생포"
-      },
-      {
-        "id": "299",
-        "type": "NOTIFICATION_UNIT_LOST",
-        "end_turn_blocking": "0",
-        "message": "유닛 처치됨"
-      },
-      {
-        "id": "300",
-        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
-        "end_turn_blocking": "0",
-        "message": "테노치티틀란 도시 총독 제거"
-      },
-      {
-        "id": "301",
-        "type": "NOTIFICATION_GOVERNOR_IDLE",
-        "end_turn_blocking": "0",
-        "message": "한가한 총독"
-      },
-      {
-        "id": "302",
-        "type": "NOTIFICATION_CAPITAL_LOST",
-        "end_turn_blocking": "0",
-        "message": "수도 점령함"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [
-      "InGamePopup",
-      "EndGameMenu"
-    ],
+    "visible_popups": [],
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_TENOCHTITLAN",
+        "name": "LOC_CITY_NAME_PARIS",
         "pop": "6",
         "bq_size": "1",
-        "bq_hash": "0",
-        "can_builder": "false"
+        "bq_hash": "-798712536",
+        "can_builder": "true"
       }
     ],
-    "ready_units": []
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "44,25",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "46,23",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "458755",
+        "type": "UNIT_SETTLER",
+        "coord": "45,27",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "393220",
+        "type": "UNIT_ARCHER",
+        "coord": "51,28",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "524293",
+        "type": "UNIT_ARCHER",
+        "coord": "46,26",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "589830",
+        "type": "UNIT_ARCHER",
+        "coord": "45,27",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "655367",
+        "type": "UNIT_SETTLER",
+        "coord": "46,26",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "720904",
+        "type": "UNIT_SETTLER",
+        "coord": "44,25",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "786441",
+        "type": "UNIT_SETTLER",
+        "coord": "46,24",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
   },
   "recent_turns": [
     {
-      "turn": 33,
-      "win_prob": 0.0174,
-      "actions": 10,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1156.64
-    },
-    {
-      "turn": 34,
-      "win_prob": 0.0172,
-      "actions": 9,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1251.71
-    },
-    {
-      "turn": 35,
-      "win_prob": 0.0171,
-      "actions": 11,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1348.86
-    },
-    {
-      "turn": 36,
-      "win_prob": 0.0171,
-      "actions": 10,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1156.51
-    },
-    {
-      "turn": 37,
-      "win_prob": 0.0171,
-      "actions": 12,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1283.96
-    },
-    {
-      "turn": 38,
-      "win_prob": 0.017,
-      "actions": 19,
-      "blockers": 6,
-      "ended": true,
-      "ms": 2130.75
-    },
-    {
-      "turn": 39,
-      "win_prob": 0.017,
-      "actions": 11,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1146.81
-    },
-    {
-      "turn": 40,
-      "win_prob": 0.017,
-      "actions": 11,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1312.03
-    },
-    {
       "turn": 41,
-      "win_prob": 0.0181,
-      "actions": 11,
-      "blockers": 1,
+      "win_prob": 0.0186,
+      "actions": 13,
+      "blockers": 0,
       "ended": true,
-      "ms": 1243.14
+      "ms": 923.81
     },
     {
       "turn": 42,
-      "win_prob": 0.018,
-      "actions": 11,
+      "win_prob": 0.0185,
+      "actions": 14,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1503.83
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0184,
+      "actions": 14,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1650.92
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0184,
+      "actions": 12,
       "blockers": 1,
       "ended": true,
-      "ms": 1182.6
+      "ms": 1385.14
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0183,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1253.51
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0183,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1221.63
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.018,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1303.55
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0178,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1184.77
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0178,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 917.86
+    },
+    {
+      "turn": 51,
+      "win_prob": 0.0178,
+      "actions": 20,
+      "blockers": 7,
+      "ended": true,
+      "ms": 2665.6
     }
   ],
   "lua_log_tail": [
@@ -192,6 +240,6 @@
   ],
   "extra": {
     "won": false,
-    "victory_type": "DEFEAT_ELIMINATED"
+    "reason": "RESIGNED_HOPELESS(T51, P=1.8% x6T)"
   }
 }

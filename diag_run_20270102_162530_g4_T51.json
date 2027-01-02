@@ -1,0 +1,245 @@
+{
+  "run_id": "run_20270102_162530_g4",
+  "timestamp_utc": "2027-01-02T16:28:29.135970+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 51,
+  "live_diag": {
+    "meta": {
+      "turn": 51,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "ENDTURN_BLOCKING_UNITS",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_UNITS"
+    ],
+    "notifications": [
+      {
+        "id": "74",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "279",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "384",
+        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
+        "end_turn_blocking": "0",
+        "message": "유닛 진급 가능"
+      },
+      {
+        "id": "394",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "418",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "500",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_PARIS",
+        "pop": "6",
+        "bq_size": "1",
+        "bq_hash": "-798712536",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "44,25",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "46,23",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "458755",
+        "type": "UNIT_SETTLER",
+        "coord": "45,27",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "393220",
+        "type": "UNIT_ARCHER",
+        "coord": "51,28",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "524293",
+        "type": "UNIT_ARCHER",
+        "coord": "46,26",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "589830",
+        "type": "UNIT_ARCHER",
+        "coord": "45,27",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "655367",
+        "type": "UNIT_SETTLER",
+        "coord": "46,26",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "720904",
+        "type": "UNIT_SETTLER",
+        "coord": "44,25",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "786441",
+        "type": "UNIT_SETTLER",
+        "coord": "46,24",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.0186,
+      "actions": 13,
+      "blockers": 0,
+      "ended": true,
+      "ms": 923.81
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0185,
+      "actions": 14,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1503.83
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0184,
+      "actions": 14,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1650.92
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0184,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1385.14
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0183,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1253.51
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0183,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1221.63
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.018,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1303.55
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0178,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1184.77
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0178,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 917.86
+    },
+    {
+      "turn": 51,
+      "win_prob": 0.0178,
+      "actions": 20,
+      "blockers": 7,
+      "ended": true,
+      "ms": 2665.6
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T51, P=1.8% x6T)"
+  }
+}
