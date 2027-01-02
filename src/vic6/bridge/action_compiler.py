@@ -139,6 +139,34 @@ _LUA_UNIT_STANDBY_FN = (
     "end\n"
 )
 
+_LUA_CLOSE_LEADER_SCREEN = (
+    "if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
+    "  local okCB, closeBtn = pcall(ContextPtr.LookUpControl, ContextPtr, '/InGame/DiplomacyActionView/CloseButton')\n"
+    "  if okCB and closeBtn ~= nil and closeBtn.DoLeftClick ~= nil then\n"
+    "    local okH, hid = false, false\n"
+    "    if closeBtn.IsHidden ~= nil then okH, hid = pcall(closeBtn.IsHidden, closeBtn) end\n"
+    "    if not (okH and hid == true) then pcall(closeBtn.DoLeftClick, closeBtn) end\n"
+    "  end\n"
+    "  for _, pPath in ipairs({'/InGame/DiplomacyDealView', '/InGame/DiplomacyActionView', '/InGame/LeaderScene'}) do\n"
+    "    local okP, pan = pcall(ContextPtr.LookUpControl, ContextPtr, pPath)\n"
+    "    if okP and pan ~= nil then\n"
+    "      if UIManager ~= nil and UIManager.DequeuePopup ~= nil then pcall(UIManager.DequeuePopup, UIManager, pan) end\n"
+    "      if pan.SetHide ~= nil then pcall(pan.SetHide, pan, true) end\n"
+    "    end\n"
+    "  end\n"
+    "end\n"
+    "if Events ~= nil and Events.HideLeaderScreen ~= nil then pcall(Events.HideLeaderScreen) end\n"
+    "if LuaEvents ~= nil and LuaEvents.DiploScene_SceneClosed ~= nil then pcall(LuaEvents.DiploScene_SceneClosed) end\n"
+    "if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then pcall(LuaEvents.DiplomacyActionView_ShowIngameUI) end\n"
+    "if LuaEvents ~= nil and LuaEvents.DiploBasePopup_HideUI ~= nil then pcall(LuaEvents.DiploBasePopup_HideUI, false) end\n"
+    "if UIManager ~= nil and UIManager.DisablePopupQueue ~= nil then pcall(UIManager.DisablePopupQueue, UIManager, false) end\n"
+    "if UI ~= nil and UI.PlaySound ~= nil then\n"
+    "  pcall(UI.PlaySound, 'Stop_Leader_Speech')\n"
+    "  pcall(UI.PlaySound, 'Stop_Leader_Music')\n"
+    "  pcall(UI.PlaySound, 'Exit_Leader_Screen')\n"
+    "end\n"
+)
+
 
 def compile_action_lua(action: Action) -> str:
     """Compile one typed Action into a Lua 5.1 snippet printing `__VIC6_ACT__|<STATUS>|<MSG>`."""
@@ -967,10 +995,8 @@ def compile_action_lua(action: Action) -> str:
             "    pcall(DiplomacyManager.AddResponse, sid, localID, 'POSITIVE')\n"
             "    pcall(DiplomacyManager.CloseSession, sid)\n"
             "  end\n"
-            "  if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
-            "    pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
-            "  end\n"
-            f"  print('__VIC6_ACT__|OK|delegation:{action.target_player_id}')\n"
+            + _LUA_CLOSE_LEADER_SCREEN
+            + f"  print('__VIC6_ACT__|OK|delegation:{action.target_player_id}')\n"
             "  return\n"
             "end\n"
             "local params = {}\n"
@@ -1160,10 +1186,8 @@ def compile_action_lua(action: Action) -> str:
             "    pcall(DiplomacyManager.AddResponse, sid, localID, 'POSITIVE')\n"
             "    pcall(DiplomacyManager.CloseSession, sid)\n"
             "  end\n"
-            "  if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
-            "    pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
-            "  end\n"
-            f"  print('__VIC6_ACT__|OK|declare_war:{action.target_player_id}:{req_name}')\n"
+            + _LUA_CLOSE_LEADER_SCREEN
+            + f"  print('__VIC6_ACT__|OK|declare_war:{action.target_player_id}:{req_name}')\n"
             "  return\n"
             "end\n"
             f"print('__VIC6_ACT__|OK|queued:{action.kind}')\n"
@@ -1190,10 +1214,8 @@ def compile_action_lua(action: Action) -> str:
             "    pcall(DiplomacyManager.AddResponse, sid, localID, 'POSITIVE')\n"
             "    pcall(DiplomacyManager.CloseSession, sid)\n"
             "  end\n"
-            "  if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
-            "    pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
-            "  end\n"
-            f"  print('__VIC6_ACT__|OK|make_peace:{action.target_player_id}')\n"
+            + _LUA_CLOSE_LEADER_SCREEN
+            + f"  print('__VIC6_ACT__|OK|make_peace:{action.target_player_id}')\n"
             "  return\n"
             "end\n"
             f"print('__VIC6_ACT__|OK|queued:{action.kind}')\n"
@@ -1240,10 +1262,8 @@ def compile_action_lua(action: Action) -> str:
                 "      end\n"
                 "    end\n"
                 "  end\n"
-                "  if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
-                "    pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
-                "  end\n"
-                "end\n"
+                + _LUA_CLOSE_LEADER_SCREEN
+                + "end\n"
                 "if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
                 "  local clicked = false\n"
                 "  local btnNames = {'Close','CloseButton','Continue','ContinueButton','OkButton','OK','Ok','ConfirmButton','Confirm','AcceptButton','Accept','ModalScreenClose','DismissButton','Dismiss','DoneButton','Done','GoodbyeButton','ReturnButton','ResumeGame'}\n"
@@ -1623,10 +1643,8 @@ def compile_action_lua(action: Action) -> str:
                 "    pcall(DiplomacyManager.CloseSession, sid)\n"
                 "  end\n"
                 "end\n"
-                "if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
-                "  pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
-                "end\n"
-                f"print('__VIC6_ACT__|OK|dismiss_diplo_session:{sid_val}:{other_val}')\n"
+                + _LUA_CLOSE_LEADER_SCREEN
+                + f"print('__VIC6_ACT__|OK|dismiss_diplo_session:{sid_val}:{other_val}')\n"
             )
         pop_q = _lua_str(action.popup_name)
         return (

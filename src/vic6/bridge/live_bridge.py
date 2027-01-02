@@ -389,11 +389,85 @@ class LiveFireTunerBridge:
         raw = self.client.eval_lua(self._gameinfo_lua, state_name="InGame")
         return parse_gameinfo_sync_wire(raw)
 
+    @staticmethod
+    def _needs_leader_cleanup(action: Action) -> bool:
+        if action.kind in ("send_delegation", "declare_war", "make_peace"):
+            return True
+        if action.kind == "dismiss_popup":
+            pname = str(getattr(action, "popup_name", ""))
+            return pname.startswith("DIPLO_SESSION:") or any(
+                tag in pname for tag in ("LeaderScene", "DiplomacyActionView", "DiplomacyDealView")
+            )
+        return False
+
+    def clear_stuck_leader_scene(self) -> None:
+        """Cleanly close DiplomacyActionView & LeaderScene via their own Lua states + Events.HideLeaderScreen()."""
+        import contextlib
+
+        states = set(self.client.lua_states.values())
+        if "DiplomacyActionView" in states:
+            with contextlib.suppress(Exception):
+                self.client.eval_lua(
+                    "if ms_bIsViewInitialized and Close ~= nil then pcall(Close) end\n"
+                    "if Events ~= nil and Events.HideLeaderScreen ~= nil then pcall(Events.HideLeaderScreen) end\n"
+                    "print('__VIC6_LEADER_CLEAN__|DAV')\n",
+                    state_name="DiplomacyActionView",
+                    timeout=3.0,
+                )
+        if "LeaderScene" in states:
+            with contextlib.suppress(Exception):
+                self.client.eval_lua(
+                    "if UninitializeView ~= nil then pcall(UninitializeView) end\n"
+                    "if UIManager ~= nil and UIManager.DisablePopupQueue ~= nil then pcall(UIManager.DisablePopupQueue, UIManager, false) end\n"
+                    "print('__VIC6_LEADER_CLEAN__|LS')\n",
+                    state_name="LeaderScene",
+                    timeout=3.0,
+                )
+        with contextlib.suppress(Exception):
+            self.client.eval_lua(
+                "local localID = Game.GetLocalPlayer()\n"
+                "if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and PlayerManager ~= nil then\n"
+                "  local idFn = PlayerManager.GetAliveIDs or PlayerManager.GetAliveMajorIDs\n"
+                "  local okM, ids = false, nil\n"
+                "  if idFn ~= nil then okM, ids = pcall(idFn) end\n"
+                "  if okM and ids ~= nil then\n"
+                "    for _, oid in ipairs(ids) do\n"
+                "      if oid ~= localID then\n"
+                "        local okS, sid = pcall(DiplomacyManager.FindOpenSessionID, localID, oid)\n"
+                "        if okS and sid ~= nil and sid >= 0 then\n"
+                "          pcall(DiplomacyManager.AddResponse, sid, localID, 'POSITIVE')\n"
+                "          pcall(DiplomacyManager.CloseSession, sid)\n"
+                "        end\n"
+                "      end\n"
+                "    end\n"
+                "  end\n"
+                "end\n"
+                "if Events ~= nil and Events.HideLeaderScreen ~= nil then pcall(Events.HideLeaderScreen) end\n"
+                "if LuaEvents ~= nil and LuaEvents.DiploScene_SceneClosed ~= nil then pcall(LuaEvents.DiploScene_SceneClosed) end\n"
+                "if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then pcall(LuaEvents.DiplomacyActionView_ShowIngameUI) end\n"
+                "if LuaEvents ~= nil and LuaEvents.DiploBasePopup_HideUI ~= nil then pcall(LuaEvents.DiploBasePopup_HideUI, false) end\n"
+                "if UIManager ~= nil and UIManager.DisablePopupQueue ~= nil then pcall(UIManager.DisablePopupQueue, UIManager, false) end\n"
+                "if UI ~= nil and UI.PlaySound ~= nil then\n"
+                "  pcall(UI.PlaySound, 'Stop_Leader_Speech')\n"
+                "  pcall(UI.PlaySound, 'Stop_Leader_Music')\n"
+                "  pcall(UI.PlaySound, 'Exit_Leader_Screen')\n"
+                "end\n"
+                "print('__VIC6_LEADER_CLEAN__|IG')\n",
+                state_name="InGame",
+                timeout=3.0,
+            )
+
     def execute(self, action: Action) -> ActionResult:
         """Compile and execute one strictly UI-legal Action in Civ 6's `InGame` context."""
         lua_code = compile_action_lua(action)
         raw = self.client.eval_lua(lua_code, state_name="InGame")
-        return parse_action_output(action.kind, raw)
+        res = parse_action_output(action.kind, raw)
+        if self._needs_leader_cleanup(action):
+            import time
+
+            time.sleep(0.15)
+            self.clear_stuck_leader_scene()
+        return res
 
     def execute_batch(self, actions: list[Action], *, chunk_size: int = 12) -> list[ActionResult]:
         """Execute multiple UI-legal Actions in chunked single-roundtrip Lua batches (Turbo mode).
@@ -407,10 +481,13 @@ class LiveFireTunerBridge:
             return [self.execute(actions[0])]
 
         results: list[ActionResult] = []
+        needs_cleanup = False
         for start_idx in range(0, len(actions), max(1, chunk_size)):
             chunk = actions[start_idx : start_idx + max(1, chunk_size)]
             parts: list[str] = []
             for local_i, act in enumerate(chunk):
+                if self._needs_leader_cleanup(act):
+                    needs_cleanup = True
                 snippet = compile_action_lua(act)
                 parts.append(
                     f"print('__VIC6_B_START__|{local_i}')\n"
@@ -436,6 +513,11 @@ class LiveFireTunerBridge:
                     buckets[cur_i].append(s)
             for local_i, act in enumerate(chunk):
                 results.append(parse_action_output(act.kind, "\n".join(buckets[local_i])))
+        if needs_cleanup:
+            import time
+
+            time.sleep(0.15)
+            self.clear_stuck_leader_scene()
         return results
 
 

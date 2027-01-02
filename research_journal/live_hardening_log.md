@@ -138,13 +138,21 @@
       - `cli.py`: 대기 루프를 30초 `capture_state()` 대신 **5ms `LSQ:` 상태 확인 + 2.5초 `get_current_turn(timeout=2.5)`**로 전면 교체. `InGame` 상태가 `LSQ:`에 나타난 뒤 6초(페이드인 대기)가 지나고 `InGame`이 모달 `LoadScreen` 뒤에서 응답을 멈추면 소켓을 깔끔히 재초기화하고 **즉시 `try_click_civ6_begin_game()`을 실행** (`vic6 play`를 로딩 화면에서 바로 켰을 때도 동일하게 진입). 대기 로그에 `InGame=YES/NO` 표시 추가.
       - `win32_loadscreen.py`: Windows 11에서 백그라운드 PowerShell이 단순 `SetForegroundWindow`를 부르면 작업표시줄만 깜빡이고 창이 앞으로 안 올라오는 제한을 **`AttachThreadInput` + `BringWindowToTop` + `SetForegroundWindow`**(`_focus_window_win32`)로 정식 해결. 유휴 기준 `5초 → 3초`, 직접 클릭 진입을 `attempt >= 1`(2회차 시도, 약 10초 시점)로 단축.
 
-30. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
-    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **67/67 전체 통과**.
+30. **T21 '검은 허공의 세종대왕' 3D 지도자 잔류 & `'잠시만 기다리십시오.'` 정지 근본 수정** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - **원인**: 21턴(`run_20270102_072757_g1`)에 세종대왕과 첫 접촉(`NOTIFICATION_PLAYER_MET`) 및 사절단 파견(`SendDelegationAction`)으로 `DiplomacyActionView` + `LeaderScene` 3D 화면이 열렸습니다. 문명 6는 3D 지도자를 띄울 때 3D 월드맵 렌더링을 끄고(`Events.ShowLeaderScreen`), `LeaderScene.lua`가 `UIManager:DisablePopupQueue(true)`로 팝업 큐를 잠급니다. 기존 코드는 `LuaEvents.DiplomacyActionView_ShowIngameUI()`와 `SetHide(true)`만 부르고 **`Events.HideLeaderScreen()` · `LuaEvents.DiploScene_SceneClosed()` · `UIManager:DisablePopupQueue(false)`를 부르지 않았습니다.** 그 결과 2D HUD만 돌아오고 3D 맵은 새까맣게 꺼진 채 세종대왕만 덩그러니 남았으며, 팝업 큐 잠금이 풀리지 않아 `IsTurnActiveComplete=false`("잠시만 기다리십시오.") 상태로 턴 전환이 멈췄습니다.
+    - **수정**:
+      - `action_compiler.py`: 공통 정리 헬퍼 `_LUA_CLOSE_LEADER_SCREEN`을 도입해 `DiplomacyActionView/CloseButton:DoLeftClick()` + `Events.HideLeaderScreen()` + `LuaEvents.DiploScene_SceneClosed()` + `LuaEvents.DiplomacyActionView_ShowIngameUI()` + `LuaEvents.DiploBasePopup_HideUI(false)` + `UIManager:DisablePopupQueue(false)` + 사운드 복구까지 외교·리더씬 5개 경로 전체에 일괄 적용.
+      - `live_bridge.py`: FireTuner로 **`DiplomacyActionView` Lua 상태의 공식 `Close()`**와 **`LeaderScene` Lua 상태의 `UninitializeView()`**를 직접 호출하는 `clear_stuck_leader_scene()`을 구현해, 외교/리더씬 액션 직후 비동기 프레임까지 완벽하게 정리.
+      - `mvp_runner.py`: 턴 전환 대기 중 블로커 0개 상태로 `turn_ready=False`가 6초 이상 지속되면 자동으로 `clear_stuck_leader_scene()`을 호출해 잠긴 팝업 큐·3D 지도자 화면을 즉시 복구.
+
+31. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
+    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **68/68 전체 통과**.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **`Events.HideLeaderScreen()` & `LuaEvents.DiploScene_SceneClosed()`**: 문명 6에서 외교 화면을 열면 게임 그래픽 엔진이 **3D 지도 렌더링을 끄고 3D 지도자(세종대왕)를 무대에 올린 뒤**, `UIManager:DisablePopupQueue(true)`로 다른 팝업이 끼어들지 못하게 잠급니다. 외교를 닫을 때는 반드시 `HideLeaderScreen()`(지도자 퇴장 + 3D 맵 재점등)과 `DiploScene_SceneClosed()`(팝업 큐 잠금 해제)를 함께 불러야 화면과 턴 진행이 정상으로 돌아옵니다.
 - **45초 타임아웃 교착(`capture_state()` Deadlock)**: '게임 시작' 버튼이 떠 있는 동안 문명 6는 아직 게임 안쪽(`InGame`)에 대답을 안 해 주는데, 봇이 "버튼 누르기 전에 일단 맵 전체부터 스캔해 볼게!" 하고 30초 동안 하염없이 기다리다 에러로 돌아가는 바람에 정작 버튼 누르는 코드에 영영 도달하지 못했던 버그입니다.
 - **`LSQ:` 상태 목록 조회 (`refresh_states`)**: 게임 안쪽에 무거운 명령을 보내지 않고, FireTuner 접수처에 "지금 문명 6에 어떤 방(Lua 상태)들이 열려 있어요?"라고 0.005초 만에 명단만 훑어보는 초경량 확인 방식입니다. 맵 생성이 끝나면 이 명단에 `InGame`이 딱 나타납니다.
 - **Windows 11 `AttachThreadInput` 포커스 잠금 해제**: Windows 11은 백그라운드 터미널(PowerShell)이 다른 프로그램 창(문명 6)을 함부로 맨 앞으로 끌어오지 못하도록 `SetForegroundWindow`를 막아 둡니다. 현재 활성 창의 입력 스레드에 잠깐 연결(`AttachThreadInput`)했다가 문명 6를 앞으로 올리고 즉시 연결을 끊는 Windows 공식 기법으로, 사용자가 3초 이상 자리를 비웠을 때 확실하게 '게임 시작'을 누르게 해 줍니다.
@@ -171,8 +179,9 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 방금까지 `Win32=NONE`으로 45초마다 멈춰 있던 상황은 **문이 잠긴 가게 앞에서 "초인종('게임 시작')을 누르기 전에 일단 안에 전화를 걸어 손님이 몇 명인지 물어보고 누르자"고 45초 동안 통화음만 듣다가 끊어져서 정작 초인종은 한 번도 못 누른 셈**이었습니다.  
-이제는 가게 불이 켜진 것(`InGame=YES`)만 확인하고 2.5초 전화해 보고 안 받으면 **곧바로 문명 6 창을 깨워 초인종('게임 시작')을 꾹 누르도록** 고쳤습니다.
+비유하자면 이번 '검은 허공의 세종대왕' 현상은 **연극 무대에서 스포트라이트(외교 화면)를 켜고 객석 불(3D 맵)을 끈 채 세종대왕 배우를 무대에 올렸는데, 끝날 때 자막판(외교 버튼)만 떼어내고 배우 퇴장(`HideLeaderScreen`)과 객석 점등을 깜빡한 해프닝**이었습니다!  
+이제는 외교를 마칠 때마다 공식 퇴장 신호(`DiplomacyActionView.Close()` + `Events.HideLeaderScreen()` + `DiploScene_SceneClosed()` + 팝업 큐 잠금 해제)를 빠짐없이 보내므로, 3D 맵이 100% 깔끔하게 돌아오고 턴도 멈추지 않습니다.
+
 
 
 

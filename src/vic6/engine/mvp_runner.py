@@ -464,11 +464,14 @@ class TurnRunner:
             deadline = time.monotonic() + turn_advance_timeout_s
             last_probe_check = time.monotonic()
             same_turn_ready_since: float | None = None
+            not_ready_since: float | None = None
             recovery_attempts = 0
+            leader_clean_attempts = 0
             advanced = False
             game_ended = False
 
             turn_fn = getattr(self.bridge, "get_current_turn", None)
+            clean_leader_fn = getattr(self.bridge, "clear_stuck_leader_scene", None)
             while time.monotonic() < deadline:
                 time.sleep(eff_poll_s)
                 cur_turn = int(turn_fn()) if callable(turn_fn) else self.bridge.capture_state().turn
@@ -512,10 +515,12 @@ class TurnRunner:
                         # 1. Clear mid-AI-turn locking popups, diplomacy sessions, or World Congress!
                         if self._clear_async_holds(wait_probe, next_state, profile):
                             same_turn_ready_since = None
+                            not_ready_since = None
                             continue
                     # 2. If engine returned control to prev_turn (e.g. popup closed or unit stopped short),
                     #    resolve newly surfaced blockers and re-issue EndTurnAction cleanly.
                     if wait_probe.turn_ready:
+                        not_ready_since = None
                         if same_turn_ready_since is None:
                             same_turn_ready_since = now
                         elif (
@@ -560,6 +565,17 @@ class TurnRunner:
                                 self.bridge.execute(EndTurnAction())
                     else:
                         same_turn_ready_since = None
+                        if not_ready_since is None:
+                            not_ready_since = now
+                        elif (
+                            callable(clean_leader_fn)
+                            and leader_clean_attempts < 2
+                            and (now - not_ready_since) >= 6.0
+                        ):
+                            # Unstick hidden 3D LeaderScene / disabled UIManager popup queue.
+                            leader_clean_attempts += 1
+                            not_ready_since = now
+                            clean_leader_fn()
 
             if game_ended:
                 break

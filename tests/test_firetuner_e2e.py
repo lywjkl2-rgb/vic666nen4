@@ -1718,7 +1718,66 @@ def test_t50_world_congress_results_and_numeric_blocking_hash_dismiss() -> None:
     assert ("DISMISS", "334") in calls
 
 
+def test_t21_leader_scene_hide_and_popup_queue_restore() -> None:
+    """T21 regression: closing delegation / LeaderScene / DIPLO_SESSION must call HideLeaderScreen & re-enable popup queue."""
+    import lupa
 
+    from vic6.domain.actions import DismissPopupAction, SendDelegationAction
 
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        Players = {
+            [0] = {
+                GetDiplomacy = function()
+                    return { IsDiplomaticActionValid = function() return true end }
+                end,
+            },
+        }
+        PlayerManager = { GetAliveIDs = function() return { 0, 1 } end }
+        DiplomacyManager = {
+            FindOpenSessionID = function(_, other) return other == 1 and 7 or -1 end,
+            RequestSession = function(_, other, kind) _rec("REQ", tostring(other) .. ":" .. tostring(kind)) end,
+            AddResponse = function(sid, _, resp) _rec("RESP", tostring(sid) .. ":" .. tostring(resp)) end,
+            CloseSession = function(sid) _rec("CLOSE_SID", sid) end,
+        }
+        Events = { HideLeaderScreen = function() _rec("EVENT", "HideLeaderScreen") end }
+        LuaEvents = {
+            DiploScene_SceneClosed = function() _rec("LUA", "DiploScene_SceneClosed") end,
+            DiplomacyActionView_ShowIngameUI = function() _rec("LUA", "ShowIngameUI") end,
+            DiploBasePopup_HideUI = function(v) _rec("LUA", "HideUI:" .. tostring(v)) end,
+        }
+        UIManager = {
+            DisablePopupQueue = function(_, flag) _rec("QUEUE", tostring(flag)) end,
+            DequeuePopup = function(_, _) end,
+        }
+        UI = { PlaySound = function(s) _rec("SND", s) end }
+        ContextPtr = {
+            LookUpControl = function(_, path)
+                if path == "/InGame/DiplomacyActionView/CloseButton" then
+                    return { IsHidden = function() return false end, DoLeftClick = function() _rec("CLICK", "CloseButton") end }
+                end
+                return { SetHide = function(_, v) _rec("HIDE", path .. ":" .. tostring(v)) end }
+            end,
+        }
+        """
+    )
 
-
+    for act in (
+        SendDelegationAction(target_player_id=1),
+        DismissPopupAction(popup_name="DIPLO_SESSION:7:1"),
+        DismissPopupAction(popup_name="CINEMATIC_POPUP:LeaderScene"),
+    ):
+        printed.clear()
+        calls.clear()
+        lua.execute("(function()\n" + compile_action_lua(act) + "\nend)()")
+        assert parse_action_output(act.kind, "\n".join(printed)).ok
+        assert ("EVENT", "HideLeaderScreen") in calls
+        assert ("LUA", "DiploScene_SceneClosed") in calls
+        assert ("LUA", "ShowIngameUI") in calls
+        assert ("QUEUE", "False") in calls or ("QUEUE", "false") in calls
