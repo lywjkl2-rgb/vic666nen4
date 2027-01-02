@@ -368,7 +368,17 @@ class TurnRunner:
                     ended_turn = end_res.ok
                     if ended_turn:
                         break
-                    # EndTurnAction reported BLOCKED — continue resolving on next pass.
+                    # EndTurnAction reported BLOCKED (e.g. UI.CanEndTurn()==false from stacked civilians
+                    # or a unit that refused SKIP): immediately unstack & re-sweep instead of looping!
+                    if only_soft_units:
+                        unstack = self.bridge.execute(DismissPopupAction(popup_name="UNSTACK_UNITS"))
+                        results.append(unstack)
+                        if unstack.ok:
+                            blockers_resolved.append("unstack_units")
+                        resweep = self.bridge.execute(DismissPopupAction(popup_name="SKIP_ALL_UNITS"))
+                        results.append(resweep)
+                        if resweep.ok:
+                            blockers_resolved.append("skip_all_units")
                     continue
 
                 if only_soft_units and not unit_sweep_done:

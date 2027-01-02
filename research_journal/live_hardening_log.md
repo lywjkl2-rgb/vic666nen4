@@ -198,7 +198,17 @@
 40. **`Vic6AutoStart` 모드 미표시 원인 해결 (`%LOCALAPPDATA%` vs `Documents\My Games\...\Mods` 경로 분리)** ([`autostart_mod.py`](../src/vic6/bridge/autostart_mod.py), [`windows11_quickstart.md`](../docs/windows11_quickstart.md), [`test_acceleration_suite.py`](../tests/test_acceleration_suite.py))
     - **원인**: Windows 11 Steam 문명 6에서 `AppOptions.txt`·`Logs\`는 `%LOCALAPPDATA%\Firaxis Games\Sid Meier's Civilization VI\`로 이전됐지만, **로컬 모드(`Mods\`)와 `Saves\`는 여전히 `Documents\My Games\Sid Meier's Civilization VI\Mods\`에서만 스캔**됩니다. 기존 설치기가 `AppOptions.txt`가 있는 `%LOCALAPPDATA%` 폴더에 모드를 넣는 바람에 인게임 추가 콘텐츠 목록에 표시되지 않았습니다.
     - **수정**: `resolve_mods_root()`가 Windows `SHGetKnownFolderPath(FOLDERID_Documents)` / `Documents\My Games\Sid Meier's Civilization VI\Mods\`를 최우선으로 설치하도록 수정하고, 이전에 `%LOCALAPPDATA%\...\Mods\Vic6AutoStart`에 잘못 깔린 폴더는 설치 시 자동 정리. `Mods.sqlite` 활성 상태 확인은 양쪽 폴더를 모두 탐색하며, `docs/windows11_quickstart.md`에 모드 설치·키프레임 자동 저장·`vic6 replay-bench` 상세 가이드를 통합했습니다.
-    - **전체 검증**: `ruff check` 0오류, `mypy` 57개 파일 0오류, `pytest` **76/76 전체 통과**.
+
+41. **T50 `ENDTURN_BLOCKING_UNITS` 정지 & 개척자 5기 수도 겹침(1도시 고착) 동시 근본 해결** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`production_roi.py`](../src/vic6/economy/production_roi.py), [`settle_planner.py`](../src/vic6/tactics/settle_planner.py), [`civfish_planner.py`](../src/vic6/engine/civfish_planner.py))
+    - **실게임 진단(`origin/live-diag` 7판 전수 분석)**: `run_20270102_163830_g1`(T50 정지, `cities=1, settlers=3`)과 `run_20270102_164225_g2`(T50, `cities=1`, **수도 `(39,20)` 한 칸에 개척자 5기 겹침!**)에서 3개 버그가 연쇄 작동했음을 확인했습니다:
+      1. `production_roi.py`에 동시 개척자 상한과 도시 도심 점유 검사가 없어, 1도시 상태에서 개척자를 3~5기씩 연달아 구매·생산해 수도 한 칸에 겹쳐 버림.
+      2. `settle_planner.py`의 `_first_step_toward`가 육지 도달 가능성(BFS)·닫힌 타국 국경·타 개척자 예약 타일을 검사하지 않아 바다 건너 섬·산맥·닫힌 국경 앞에서 개척자가 제자리걸음하다 `SLEEP` 상태로 고착.
+      3. `mvp_runner.py`에서 `ENDTURN_BLOCKING_UNITS`만 남았을 때 `EndTurnAction`이 `UI.CanEndTurn()==false`(유닛 겹침·스킵 거부)로 거절되면 `UNSTACK_UNITS`를 부르지 않고 9회 헛돌며 정지.
+    - **수정**:
+      - **동시 개척자 상한 + 도심 겹침 구매 차단**: 1도시 시 동시 개척자 최대 1기(2도시 이상 최대 2기)로 제한하고, 이미 민간인이 서 있는 도심에서는 민간인 골드 구매 금지.
+      - **개척자 육지 BFS 최단경로(`_bfs_settler_paths`) + 2호 도시 즉각 정착**: 산·물·닫힌 국경·적 유닛·동시 이동 민간인 예약을 반영한 실제 육지 BFS로 도달 가능한 후보지만 채점하고, 1도시 시 합법 타일 도착 즉시 정착(`+25.0`). `UnitMoveAction` 실행 전 수면 유닛 자동 기상(`WAKE`).
+      - **`SKIP_ALL_UNITS` / `UNSTACK_UNITS` 전수 분산 + `EndTurn` 에스컬레이션**: 겹친 유닛 전수(`#list - 1`기, 반경 1~2타일)를 닫힌 국경을 피해 분산시키고, `SKIP` 거절 유닛은 1칸 안전 이동. `EndTurnAction`이 `only_soft_units`에서 거절되면 즉시 `UNSTACK_UNITS` + `SKIP_ALL_UNITS`로 에스컬레이션.
+    - **전체 검증**: `ruff check` 0오류, `mypy` 57개 파일 0오류, `pytest` **78/78 전체 통과**.
 
 ---
 

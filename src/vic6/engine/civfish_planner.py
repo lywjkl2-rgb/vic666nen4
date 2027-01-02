@@ -20,7 +20,7 @@ Combines all engine layers into a single deterministic, explainable per-turn pip
 
 from __future__ import annotations
 
-from vic6.domain.actions import Action, JoinSecretSocietyAction, ProposeDealAction
+from vic6.domain.actions import Action, JoinSecretSocietyAction, ProposeDealAction, UnitMoveAction
 from vic6.domain.hex_grid import HexCoord
 from vic6.domain.state import GameState, VictoryPath
 from vic6.domain.trace import DecisionTrace, TurnEvaluation
@@ -269,6 +269,9 @@ class CivFishPlanner:
         reserved: set[HexCoord] = {u.coord for u in state.my_units} | {
             e.coord for e in state.visible_enemy_units
         }
+        reserved_civ_steps: set[HexCoord] = {
+            a.target for a in b_acts if isinstance(a, UnitMoveAction)
+        }
         reserved_settle_sites: set[HexCoord] = set()
         for unit in state.my_units:
             if unit.moves_remaining <= 0 or unit.unit_id in handled_unit_ids:
@@ -277,10 +280,16 @@ class CivFishPlanner:
                 continue
             if unit.unit_type == "UNIT_SETTLER":
                 s_act, s_trace = plan_settler_action(
-                    unit, state, profile, reserved_targets=reserved_settle_sites
+                    unit,
+                    state,
+                    profile,
+                    reserved_targets=reserved_settle_sites,
+                    reserved_step_coords=reserved_civ_steps,
                 )
                 if s_act is not None:
                     actions.append(s_act)
+                    if isinstance(s_act, UnitMoveAction):
+                        reserved_civ_steps.add(s_act.target)
                 if s_trace is not None:
                     traces.append(s_trace)
                 continue

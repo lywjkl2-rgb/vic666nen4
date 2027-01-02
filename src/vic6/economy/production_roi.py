@@ -154,8 +154,13 @@ def plan_city_production_roi(
             f"유휴 교역로 즉시 가동 (상인 생산, ROI 최상위{' + 미네르바 사절 시너지' if owls_bonus else ''})",
         )
 
-    # 2. Settler when behind Deity expansion curve (T50: 4, T100: 8, T130: 11 cities)
-    if city.population >= 2 and effective_cities < max(4.0, par.par_cities + 1.0):
+    # 2. Settler when behind Deity expansion curve (cap concurrent Settlers so they never pile up!)
+    max_concurrent_settlers = 1 if len(state.my_cities) <= 1 else 2
+    if (
+        city.population >= 2
+        and settlers_in_flight < max_concurrent_settlers
+        and effective_cities < max(4.0, par.par_cities + 1.0)
+    ):
         gap = max(0.5, par.par_cities + 0.5 - effective_cities)
         cost = 80.0 + 30.0 * max(0, effective_cities - 1)
         if has_colonization:
@@ -760,6 +765,9 @@ def plan_gold_spending(
         )
 
     # 3. Tempo Unit Purchases (Trader -> Settler -> Builder)
+    occupied_civ_coords = {
+        u.coord for u in state.my_units if u.is_civilian and u.unit_type not in ("UNIT_TRADER", "UNIT_SPY")
+    }
     idle_trade_slots = max(
         0, state.empire.trade_routes_cap - state.empire.trade_routes_used - traders_in_flight
     )
@@ -790,9 +798,16 @@ def plan_gold_spending(
         )
 
     effective_cities = len(state.my_cities) + settlers_in_flight
+    max_concurrent_settlers = 1 if len(state.my_cities) <= 1 else 2
     settler_cost = (320.0 + 120.0 * max(0, effective_cities - 1)) * speed_mult
-    if effective_cities < max(4.0, par.par_cities) and gold >= reserve + settler_cost:
-        pop2_cities = [c for c in state.my_cities if c.population >= 2]
+    if (
+        settlers_in_flight < max_concurrent_settlers
+        and effective_cities < max(4.0, par.par_cities)
+        and gold >= reserve + settler_cost
+    ):
+        pop2_cities = [
+            c for c in state.my_cities if c.population >= 2 and c.coord not in occupied_civ_coords
+        ]
         if pop2_cities:
             scity = max(pop2_cities, key=lambda c: c.population)
             act_set = CityPurchaseAction(
@@ -804,6 +819,7 @@ def plan_gold_spending(
             actions.append(act_set)
             gold -= settler_cost
             effective_cities += 1
+            occupied_civ_coords.add(scity.coord)
             traces.append(
                 DecisionTrace(
                     turn=state.turn,
@@ -821,28 +837,31 @@ def plan_gold_spending(
     builder_count = sum(1 for u in state.my_units if u.build_charges > 0)
     builder_cost = (200.0 + 16.0 * builder_count) * speed_mult
     if builder_count < max(2, len(state.my_cities)) and gold >= reserve + builder_cost:
-        bcity = state.my_cities[0]
-        act_b = CityPurchaseAction(
-            city_id=bcity.city_id,
-            currency="YIELD_GOLD",
-            item_kind="UNIT",
-            item_type="UNIT_BUILDER",
-        )
-        actions.append(act_b)
-        gold -= builder_cost
-        traces.append(
-            DecisionTrace(
-                turn=state.turn,
-                subsystem="GOLD_SPENDING",
-                subject=f"City: {bcity.name}",
-                chosen=CandidateEval(
-                    action=act_b,
-                    score=82.0,
-                    components={"builder_tempo": 82.0},
-                    rationale="건설자 골드 구매 (자원/타일 개발 가속)",
-                ),
+        free_b_cities = [c for c in state.my_cities if c.coord not in occupied_civ_coords]
+        if free_b_cities:
+            bcity = free_b_cities[0]
+            act_b = CityPurchaseAction(
+                city_id=bcity.city_id,
+                currency="YIELD_GOLD",
+                item_kind="UNIT",
+                item_type="UNIT_BUILDER",
             )
-        )
+            actions.append(act_b)
+            gold -= builder_cost
+            occupied_civ_coords.add(bcity.coord)
+            traces.append(
+                DecisionTrace(
+                    turn=state.turn,
+                    subsystem="GOLD_SPENDING",
+                    subject=f"City: {bcity.name}",
+                    chosen=CandidateEval(
+                        action=act_b,
+                        score=82.0,
+                        components={"builder_tempo": 82.0},
+                        rationale="건설자 골드 구매 (자원/타일 개발 가속)",
+                    ),
+                )
+            )
 
     # 4. Core Tempo Buildings in newest / lowest-population cities (Monument, Granary, Library, Market)
     building_shop: tuple[tuple[str, float, str | None], ...] = (

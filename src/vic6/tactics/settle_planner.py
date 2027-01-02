@@ -253,6 +253,100 @@ def evaluate_settle_site(
     )
 
 
+def _is_passable_for_settler(
+    coord: HexCoord,
+    state: GameState,
+    *,
+    allow_water: bool,
+    open_owners: set[int],
+    enemy_coords: set[HexCoord],
+) -> bool:
+    t = state.tile_at(coord)
+    if t is None or t.is_mountain:
+        return False
+    if t.is_water and not allow_water:
+        return False
+    if coord in enemy_coords:
+        return False
+    return not (t.owner_id is not None and t.owner_id not in open_owners)
+
+
+def _bfs_settler_paths(
+    settler: UnitState,
+    state: GameState,
+    *,
+    allow_water: bool,
+    max_depth: int,
+    reserved_step_coords: set[HexCoord] | None = None,
+) -> dict[HexCoord, tuple[int, HexCoord]]:
+    """Compute shortest obstacle-free paths (`coord -> (steps, first_step)`) for a Settler.
+
+    Respects mountains, water (unless `allow_water`), enemy units, closed foreign borders,
+    and avoids stepping onto another civilian or within 1 tile of a visible enemy on step 1.
+    """
+    from collections import deque
+
+    open_owners: set[int] = {state.empire.player_id}
+    for p in state.players:
+        if p.at_war or p.open_borders_to_us:
+            open_owners.add(p.player_id)
+
+    enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
+    enemy_coords = {e.coord for e in state.visible_enemy_units}
+    blocked_first: set[HexCoord] = {
+        u.coord
+        for u in state.my_units
+        if u.is_civilian
+        and u.unit_type not in ("UNIT_TRADER", "UNIT_SPY")
+        and u.unit_id != settler.unit_id
+        and u.coord != settler.coord
+    }
+    if reserved_step_coords:
+        blocked_first |= reserved_step_coords
+
+    visited: dict[HexCoord, tuple[int, HexCoord]] = {settler.coord: (0, settler.coord)}
+    queue: deque[tuple[HexCoord, int, HexCoord]] = deque()
+
+    for nb in settler.coord.neighbors(
+        map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+    ):
+        if nb in blocked_first:
+            continue
+        if not _is_passable_for_settler(
+            nb, state, allow_water=allow_water, open_owners=open_owners, enemy_coords=enemy_coords
+        ):
+            continue
+        if any(
+            hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
+            for e in enemy_combat
+        ):
+            continue
+        visited[nb] = (1, nb)
+        queue.append((nb, 1, nb))
+
+    while queue:
+        cur, dist, first_step = queue.popleft()
+        if dist >= max_depth:
+            continue
+        for nb in cur.neighbors(
+            map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+        ):
+            if nb in visited:
+                continue
+            if not _is_passable_for_settler(
+                nb,
+                state,
+                allow_water=allow_water,
+                open_owners=open_owners,
+                enemy_coords=enemy_coords,
+            ):
+                continue
+            visited[nb] = (dist + 1, first_step)
+            queue.append((nb, dist + 1, first_step))
+
+    return visited
+
+
 def plan_settler_action(
     settler: UnitState,
     state: GameState,
@@ -260,8 +354,9 @@ def plan_settler_action(
     *,
     max_search_radius: int | None = None,
     reserved_targets: set[HexCoord] | None = None,
+    reserved_step_coords: set[HexCoord] | None = None,
 ) -> tuple[Action | None, DecisionTrace | None]:
-    """Choose the optimal action (Found City now vs Move toward better site) with PV trace."""
+    """Choose the optimal action (Found City now vs BFS-verified Move toward best reachable site)."""
     # Special case: Maori (Kupe) starting on ocean -> steer toward nearest revealed land!
     cur_tile = state.tile_at(settler.coord)
     if cur_tile is not None and cur_tile.is_water:
@@ -277,7 +372,13 @@ def plan_settler_action(
                     settler.coord, c, map_width=state.map_width, wrap_x=state.wrap_x
                 ),
             )
-            step = _first_step_toward(settler, target_land, state, allow_water=True)
+            step = _first_step_toward(
+                settler,
+                target_land,
+                state,
+                allow_water=True,
+                reserved_step_coords=reserved_step_coords,
+            )
             if step is not None:
                 act = UnitMoveAction(unit_id=settler.unit_id, target=step)
                 return act, DecisionTrace(
@@ -309,28 +410,31 @@ def plan_settler_action(
         if min_enemy_d <= 2:
             if is_legal_settle_tile(settler.coord, state):
                 return UnitFoundCityAction(unit_id=settler.unit_id), None
-            flee = _flee_from_hostiles(settler, enemy_combat, state)
+            flee = _flee_from_hostiles(
+                settler, enemy_combat, state, reserved_step_coords=reserved_step_coords
+            )
             if flee is not None:
                 return UnitMoveAction(unit_id=settler.unit_id, target=flee), None
 
     # CRITICAL: Turn-1 capital Settler (0 cities) searches radius 2 to settle fast,
-    # whereas expansion Settlers (spawned INSIDE an existing city!) MUST search beyond
-    # Civ 6's 3-tile min city spacing (up to radius 14 across revealed tiles)!
+    # whereas expansion Settlers use true land-BFS (up to 14 steps) so they NEVER chase
+    # unreachable islands across water or stall on mountains/closed borders!
     eff_radius = max_search_radius if max_search_radius is not None else (14 if is_expansion else 2)
     taken = reserved_targets or set()
+    bfs_paths = _bfs_settler_paths(
+        settler,
+        state,
+        allow_water=False,
+        max_depth=eff_radius,
+        reserved_step_coords=reserved_step_coords,
+    )
 
     if is_expansion:
-        search_coords = [
-            t.coord
-            for t in state.tiles.values()
-            if not t.is_water
-            and not t.is_mountain
-            and hex_distance(settler.coord, t.coord, map_width=state.map_width, wrap_x=state.wrap_x)
-            <= eff_radius
-        ]
+        search_coords = list(bfs_paths.keys())
     else:
-        search_coords = list(
-            hex_disk(
+        search_coords = [
+            c
+            for c in hex_disk(
                 settler.coord,
                 eff_radius,
                 include_center=True,
@@ -338,9 +442,10 @@ def plan_settler_action(
                 map_height=state.map_height,
                 wrap_x=state.wrap_x,
             )
-        )
+            if c in bfs_paths
+        ]
 
-    candidates: list[SettleSiteEvaluation] = []
+    candidates: list[tuple[SettleSiteEvaluation, HexCoord]] = []
     for coord in search_coords:
         if not is_legal_settle_tile(coord, state):
             continue
@@ -356,24 +461,24 @@ def plan_settler_action(
             for e in enemy_combat
         ):
             continue
-        dist = hex_distance(settler.coord, coord, map_width=state.map_width, wrap_x=state.wrap_x)
+        step_dist, first_step = bfs_paths[coord]
         t_obj = state.tile_at(coord)
-        if dist == 0:
+        if step_dist == 0:
             turns_delay = 0
         elif (
-            dist == 1
+            step_dist == 1
             and t_obj is not None
             and tile_movement_cost(t_obj) == 1.0
             and settler.moves_remaining >= 2.0
         ):
             turns_delay = 0  # Move onto flat tile & settle same turn!
         else:
-            turns_delay = max(1, (dist + 1) // 2) if is_expansion else dist
+            turns_delay = max(1, (step_dist + 1) // 2) if is_expansion else step_dist
 
         ev_site = evaluate_settle_site(coord, state, profile, turns_to_settle=turns_delay)
-        if is_expansion and dist == 0:
-            # Avoid infinite wandering when already standing on a valid expansion hex (especially 1-city T35+!)
-            here_bonus = 12.0 if (len(state.my_cities) == 1 and state.standard_turn >= 35) else 4.0
+        if is_expansion and step_dist == 0:
+            # Decisively found City #2 as soon as standing on a legal tile (prevents endless wandering!)
+            here_bonus = 25.0 if len(state.my_cities) == 1 else 6.0
             ev_site = SettleSiteEvaluation(
                 coord=ev_site.coord,
                 turns_to_settle=ev_site.turns_to_settle,
@@ -381,38 +486,60 @@ def plan_settler_action(
                 components={**ev_site.components, "settle_here_tempo": here_bonus},
                 rationale=ev_site.rationale,
             )
-        candidates.append(ev_site)
+        candidates.append((ev_site, first_step))
 
     if not candidates:
-        # Fallback for cramped fogged starts: march Settler outward away from our nearest city!
+        # Fallback for cramped/fogged starts: march via BFS toward farthest reachable land/fog-frontier!
         if is_expansion:
-            step = _step_away_from_cities(settler, state)
+            best_frontier: tuple[float, HexCoord] | None = None
+            for c, (s_dist, f_step) in bfs_paths.items():
+                if s_dist <= 0:
+                    continue
+                min_city_d = min(
+                    (
+                        hex_distance(c, city.coord, map_width=state.map_width, wrap_x=state.wrap_x)
+                        for city in state.my_cities
+                    ),
+                    default=0,
+                )
+                adj_fog = sum(
+                    1
+                    for n2 in c.neighbors(
+                        map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+                    )
+                    if state.tile_at(n2) is None
+                )
+                sc = float(min_city_d) * 3.0 + float(adj_fog) * 2.5 - float(s_dist) * 0.4
+                if best_frontier is None or sc > best_frontier[0]:
+                    best_frontier = (sc, f_step)
+            if best_frontier is not None:
+                return UnitMoveAction(unit_id=settler.unit_id, target=best_frontier[1]), None
+            step = _step_away_from_cities(settler, state, reserved_step_coords=reserved_step_coords)
             if step is not None:
                 return UnitMoveAction(unit_id=settler.unit_id, target=step), None
         return None, None
 
-    candidates.sort(key=lambda ev: ev.total_score, reverse=True)
+    candidates.sort(key=lambda item: item[0].total_score, reverse=True)
     if reserved_targets is not None:
-        reserved_targets.add(candidates[0].coord)
+        reserved_targets.add(candidates[0][0].coord)
 
     can_settle_here = is_legal_settle_tile(settler.coord, state)
 
-    def _action_for_site(site: SettleSiteEvaluation) -> Action:
+    def _action_for_site(site: SettleSiteEvaluation, f_step: HexCoord) -> Action:
         if site.coord == settler.coord:
             return UnitFoundCityAction(unit_id=settler.unit_id)
-        step = _first_step_toward(settler, site.coord, state, allow_water=False)
-        if step is None and can_settle_here:
+        if f_step == settler.coord and can_settle_here:
             return UnitFoundCityAction(unit_id=settler.unit_id)
-        return UnitMoveAction(unit_id=settler.unit_id, target=step or site.coord)
+        return UnitMoveAction(unit_id=settler.unit_id, target=f_step)
 
     pv = [
         CandidateEval(
-            action=_action_for_site(site),
+            action=_action_for_site(site, f_step),
             score=site.total_score,
             components=site.components,
             rationale=site.rationale,
         )
-        for site in candidates[:3]
+        for site, f_step in candidates[:3]
     ]
     trace = DecisionTrace(
         turn=state.turn,
@@ -428,19 +555,31 @@ def _flee_from_hostiles(
     unit: UnitState,
     enemy_combat: list[UnitState],
     state: GameState,
+    *,
+    reserved_step_coords: set[HexCoord] | None = None,
 ) -> HexCoord | None:
     """Move an endangered civilian away from nearby hostiles and toward our nearest city."""
-    other_civs = {
-        u.coord for u in state.my_units if u.is_civilian and u.unit_id != unit.unit_id
+    open_owners = {state.empire.player_id} | {
+        p.player_id for p in state.players if p.at_war or p.open_borders_to_us
     }
+    other_civs = {
+        u.coord
+        for u in state.my_units
+        if u.is_civilian and u.unit_type not in ("UNIT_TRADER", "UNIT_SPY") and u.unit_id != unit.unit_id
+    }
+    if reserved_step_coords:
+        other_civs |= reserved_step_coords
     enemy_coords = {e.coord for e in state.visible_enemy_units}
     best: HexCoord | None = None
     best_score = -999.0
     for nb in unit.coord.neighbors(
         map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
     ):
-        t = state.tile_at(nb)
-        if t is None or t.is_mountain or t.is_water or nb in enemy_coords or nb in other_civs:
+        if nb in other_civs:
+            continue
+        if not _is_passable_for_settler(
+            nb, state, allow_water=False, open_owners=open_owners, enemy_coords=enemy_coords
+        ):
             continue
         min_e = min(
             hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x)
@@ -460,20 +599,35 @@ def _flee_from_hostiles(
     return best
 
 
-def _step_away_from_cities(unit: UnitState, state: GameState) -> HexCoord | None:
+def _step_away_from_cities(
+    unit: UnitState,
+    state: GameState,
+    *,
+    reserved_step_coords: set[HexCoord] | None = None,
+) -> HexCoord | None:
     """Step an expansion Settler outward from existing cities onto a safe passable tile."""
+    open_owners = {state.empire.player_id} | {
+        p.player_id for p in state.players if p.at_war or p.open_borders_to_us
+    }
     enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
     enemy_coords = {e.coord for e in state.visible_enemy_units}
     other_civs = {
-        u.coord for u in state.my_units if u.is_civilian and u.unit_id != unit.unit_id
+        u.coord
+        for u in state.my_units
+        if u.is_civilian and u.unit_type not in ("UNIT_TRADER", "UNIT_SPY") and u.unit_id != unit.unit_id
     }
+    if reserved_step_coords:
+        other_civs |= reserved_step_coords
     best: HexCoord | None = None
     best_dist = -1
     for nb in unit.coord.neighbors(
         map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
     ):
-        t = state.tile_at(nb)
-        if t is None or t.is_mountain or t.is_water or nb in enemy_coords or nb in other_civs:
+        if nb in other_civs:
+            continue
+        if not _is_passable_for_settler(
+            nb, state, allow_water=False, open_owners=open_owners, enemy_coords=enemy_coords
+        ):
             continue
         if any(
             hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1
@@ -499,25 +653,33 @@ def _first_step_toward(
     state: GameState,
     *,
     allow_water: bool,
+    reserved_step_coords: set[HexCoord] | None = None,
 ) -> HexCoord | None:
+    open_owners = {state.empire.player_id} | {
+        p.player_id for p in state.players if p.at_war or p.open_borders_to_us
+    }
     enemy_combat = [e for e in state.visible_enemy_units if not e.is_civilian and not e.is_religious]
     enemy_coords = {e.coord for e in state.visible_enemy_units}
     other_civs = {
         u.coord
         for u in state.my_units
-        if u.is_civilian and u.unit_id != unit.unit_id and u.coord != unit.coord
+        if u.is_civilian
+        and u.unit_type not in ("UNIT_TRADER", "UNIT_SPY")
+        and u.unit_id != unit.unit_id
+        and u.coord != unit.coord
     }
+    if reserved_step_coords:
+        other_civs |= reserved_step_coords
     best: HexCoord | None = None
     best_dist = 9999
     for nb in unit.coord.neighbors(
         map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
     ):
-        t = state.tile_at(nb)
-        if t is None or t.is_mountain:
+        if nb in other_civs:
             continue
-        if t.is_water and not allow_water:
-            continue
-        if nb in enemy_coords or nb in other_civs:
+        if not _is_passable_for_settler(
+            nb, state, allow_water=allow_water, open_owners=open_owners, enemy_coords=enemy_coords
+        ):
             continue
         if any(
             hex_distance(nb, e.coord, map_width=state.map_width, wrap_x=state.wrap_x) <= 1

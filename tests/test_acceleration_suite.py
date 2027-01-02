@@ -309,3 +309,157 @@ def test_keyframe_capture_and_offline_replay_benchmark(tmp_path: Path) -> None:
     res = runner.invoke(cli_main, ["replay-bench", "--runs-dir", str(tmp_path)])
     assert res.exit_code == 0
     assert "실게임 키프레임 1개" in res.output
+
+
+def test_stacked_settlers_disperse_via_bfs_and_cap_blocks_spam() -> None:
+    from vic6.domain.actions import CityPurchaseAction, UnitMoveAction
+    from vic6.domain.hex_grid import HexCoord
+    from vic6.domain.state import (
+        CityState,
+        EmpirePrivateState,
+        GameModesConfig,
+        GameState,
+        TileState,
+        UnitState,
+    )
+    from vic6.engine.civfish_planner import CivFishPlanner
+
+    # Capital at (5,5) with TWO stacked Settlers; water moat blocks (6,5), land path goes via (5,6) -> (5,9)
+    tiles: dict[tuple[int, int], TileState] = {}
+    for y in range(2, 11):
+        for x in range(2, 10):
+            is_water = (x == 6 and 4 <= y <= 7) or (x == 7 and 4 <= y <= 7)
+            tiles[(x, y)] = TileState(
+                coord=HexCoord(x=x, y=y),
+                visibility=TileVisibility.VISIBLE,
+                terrain="TERRAIN_COAST" if is_water else "TERRAIN_PLAINS",
+                is_water=is_water,
+                is_fresh_water=(not is_water and y >= 9),
+                owner_id=0 if (abs(x - 5) <= 1 and abs(y - 5) <= 1 and not is_water) else None,
+            )
+
+    state = GameState(
+        turn=40,
+        game_speed="GAMESPEED_ONLINE",
+        map_width=20,
+        map_height=16,
+        modes=GameModesConfig(secret_societies=True, monopolies_and_corporations=True),
+        empire=EmpirePrivateState(
+            player_id=0,
+            civ_type="CIVILIZATION_KONGO",
+            leader_type="LEADER_MVEMBA",
+            treasury_gold=800.0,
+            gold_per_turn=30.0,
+        ),
+        my_cities=(
+            CityState(
+                city_id=1,
+                owner_id=0,
+                name="Mbanza Kongo",
+                coord=HexCoord(x=5, y=5),
+                is_capital=True,
+                population=4,
+                current_production="BUILDING_MONUMENT",
+            ),
+        ),
+        my_units=(
+            UnitState(
+                unit_id=101,
+                owner_id=0,
+                unit_type="UNIT_SETTLER",
+                coord=HexCoord(x=5, y=5),
+                moves_remaining=2.0,
+                max_moves=2.0,
+                is_civilian=True,
+            ),
+            UnitState(
+                unit_id=102,
+                owner_id=0,
+                unit_type="UNIT_SETTLER",
+                coord=HexCoord(x=5, y=5),
+                moves_remaining=2.0,
+                max_moves=2.0,
+                is_civilian=True,
+            ),
+        ),
+        tiles=tiles,
+    )
+    planner = CivFishPlanner()
+    actions = planner.plan_turn(state, resolve_civ_profile("CIVILIZATION_KONGO", "LEADER_MVEMBA"))
+
+    # Must NOT buy another Settler when 2 Settlers are already stacked on capital!
+    settler_buys = [
+        a for a in actions if isinstance(a, CityPurchaseAction) and a.item_type == "UNIT_SETTLER"
+    ]
+    assert not settler_buys
+
+    # Both stacked Settlers must disperse onto DISTINCT passable land tiles!
+    settler_moves = [
+        a for a in actions if isinstance(a, UnitMoveAction) and a.unit_id in (101, 102)
+    ]
+    assert len(settler_moves) == 2
+    assert settler_moves[0].target != settler_moves[1].target
+    for mv in settler_moves:
+        t = state.tile_at(mv.target)
+        assert t is not None and not t.is_water
+
+
+def test_turn_runner_escalates_unstack_when_endturn_blocked_on_soft_units() -> None:
+    from vic6.bridge.live_bridge import BlockerProbeResult, TurnBlocker
+    from vic6.domain.actions import Action, ActionResult, DismissPopupAction, EndTurnAction
+    from vic6.engine.mvp_runner import TurnRunner
+
+    world = FakeCiv6World(
+        turn=50,
+        width=10,
+        height=10,
+        players={0: FakePlayer(0, "CIVILIZATION_ROME", "LEADER_TRAJAN", gold=50.0)},
+        plots={(2, 2): FakePlot(2, 2, TileVisibility.VISIBLE, "TERRAIN_PLAINS", owner=0)},
+        cities=[FakeCity(1, 0, "Rome", 2, 2, is_capital=True, population=3, current_production="BUILDING_MONUMENT")],
+        units=[],
+    )
+    state = FakeCiv6LuaSource(world).capture_state()
+
+    class _StubStackedBridge:
+        def __init__(self) -> None:
+            self.unstacked = False
+            self.executed: list[str] = []
+
+        def capture_state(self):
+            return state
+
+        def probe_blockers(self) -> BlockerProbeResult:
+            return BlockerProbeResult(
+                can_end_turn=self.unstacked,
+                turn_ready=True,
+                blockers=(
+                    TurnBlocker(
+                        source="STATE_BLOCKER",
+                        blocker_type="ENDTURN_BLOCKING_UNITS",
+                        entity_id=0,
+                        message="FirstEndTurnBlocking",
+                        is_end_turn_blocking=True,
+                    ),
+                ),
+            )
+
+        def execute(self, action: Action) -> ActionResult:
+            if isinstance(action, DismissPopupAction):
+                self.executed.append(action.popup_name)
+                if action.popup_name == "UNSTACK_UNITS":
+                    self.unstacked = True
+                return ActionResult(ok=True, action_kind=action.kind, message="OK")
+            if isinstance(action, EndTurnAction):
+                self.executed.append("END_TURN")
+                return ActionResult(
+                    ok=self.unstacked,
+                    action_kind=action.kind,
+                    message="OK" if self.unstacked else "BLOCKED|UI.CanEndTurn() returned false",
+                )
+            return ActionResult(ok=True, action_kind=action.kind, message="OK")
+
+    bridge = _StubStackedBridge()
+    runner = TurnRunner(bridge, turbo=True, blocker_settle_s=0.0)
+    summary = runner.step_turn()
+    assert summary.ended_turn is True
+    assert "UNSTACK_UNITS" in bridge.executed
