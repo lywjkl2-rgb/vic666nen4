@@ -1,5 +1,5 @@
 -- vic6 InGame Lua 5.1 Fog-of-War-clean Snapshot Query
--- Strictly compatible with Lua 5.1 (Civ 6 Havok Script & lupa.lua51).
+-- Strictly compatible with Lua 5.1 (Civ 6 Havok Script InGame UI context & lupa.lua51).
 -- SINGLE CHOKE-POINT RULE:
 --   * Never emit any plot where pVis:IsRevealed(x, y) is false.
 --   * Never emit any foreign unit where pVis:IsVisible(x, y) is false.
@@ -27,6 +27,50 @@ local function bool_int(b)
     if b then return 1 else return 0 end
 end
 
+local function safe_call(obj, methodName, defaultVal, ...)
+    if obj == nil then return defaultVal end
+    local fn = obj[methodName]
+    if fn == nil then return defaultVal end
+    local ok, res = pcall(fn, obj, ...)
+    if not ok or res == nil then return defaultVal end
+    return res
+end
+
+local function safe_call_any(obj, names, defaultVal, ...)
+    if obj == nil then return defaultVal end
+    for i = 1, #names do
+        local fn = obj[names[i]]
+        if fn ~= nil then
+            local ok, res = pcall(fn, obj, ...)
+            if ok and res ~= nil then
+                return res
+            end
+        end
+    end
+    return defaultVal
+end
+
+local function safe_static(tbl, fnName, defaultVal, ...)
+    if tbl == nil then return defaultVal end
+    local fn = tbl[fnName]
+    if fn == nil then return defaultVal end
+    local ok, res = pcall(fn, ...)
+    if not ok or res == nil then return defaultVal end
+    return res
+end
+
+local function resolve_society_name(raw)
+    if raw == nil or raw == "" or raw == -1 then return "" end
+    if type(raw) == "string" then return raw end
+    if type(raw) == "number" and GameInfo ~= nil and GameInfo.SecretSocieties ~= nil then
+        local row = GameInfo.SecretSocieties[raw]
+        if row ~= nil and row.SecretSocietyType ~= nil then
+            return row.SecretSocietyType
+        end
+    end
+    return ""
+end
+
 local localID = Game.GetLocalPlayer()
 local pPlayer = Players[localID]
 local pVis = PlayersVisibility[localID]
@@ -34,8 +78,8 @@ local pDiplo = pPlayer:GetDiplomacy()
 local pConfig = PlayerConfigurations[localID]
 
 local width, height = Map.GetGridSize()
-local wrapX = Map.IsWrapX() and 1 or 0
-local wrapY = Map.IsWrapY() and 1 or 0
+local wrapX = safe_static(Map, "IsWrapX", true) and 1 or 0
+local wrapY = safe_static(Map, "IsWrapY", false) and 1 or 0
 
 local ssEnabled = 1
 local mcEnabled = 1
@@ -49,47 +93,66 @@ print("__VIC6_BEGIN__")
 -- 1. META
 emit(
     "META",
-    Game.GetCurrentGameTurn(),
+    safe_static(Game, "GetCurrentGameTurn", 1),
     width,
     height,
     wrapX,
     wrapY,
     localID,
-    pConfig:GetCivilizationTypeName(),
-    pConfig:GetLeaderTypeName(),
+    safe_call(pConfig, "GetCivilizationTypeName", "CIVILIZATION_GENERIC"),
+    safe_call(pConfig, "GetLeaderTypeName", "LEADER_GENERIC"),
     ssEnabled,
     mcEnabled
 )
 
 -- 2. EMPIRE PRIVATE STATE
-local pTreasury = pPlayer:GetTreasury()
-local pTech = pPlayer:GetTechs()
-local pCulture = pPlayer:GetCulture()
-local pReligion = pPlayer:GetReligion()
-local pTrade = pPlayer:GetTrade()
-local pGov = pPlayer:GetGovernors()
+local pTreasury = safe_call(pPlayer, "GetTreasury", nil)
+local pTech = safe_call(pPlayer, "GetTechs", nil)
+local pCulture = safe_call(pPlayer, "GetCulture", nil)
+local pReligion = safe_call(pPlayer, "GetReligion", nil)
+local pTrade = safe_call(pPlayer, "GetTrade", nil)
+local pGov = safe_call(pPlayer, "GetGovernors", nil)
 
-local gold = pTreasury:GetGoldBalance()
-local gpt = pTreasury:GetGoldYield() - pTreasury:GetTotalMaintenance()
-local faith = pReligion:GetFaithBalance()
-local fpt = pReligion:GetFaithYield()
-local spt = pTech:GetScienceYield()
-local cpt = pCulture:GetCultureYield()
-local favor = pPlayer:GetFavor()
-local routesUsed = pTrade:CountOutgoingRoutes()
-local routesCap = pTrade:GetOutgoingRouteCapacity()
-local govPoints = pGov:GetGovernorPoints() - pGov:GetGovernorPointsSpent()
-local canChangePolicies = bool_int(pCulture:CostToUnlockPolicies() == 0)
+local gold = safe_call(pTreasury, "GetGoldBalance", 0)
+local gpt = safe_call(pTreasury, "GetGoldYield", 0) - safe_call(pTreasury, "GetTotalMaintenance", 0)
+local faith = safe_call(pReligion, "GetFaithBalance", 0)
+local fpt = safe_call(pReligion, "GetFaithYield", 0)
+local spt = safe_call(pTech, "GetScienceYield", 0)
+local cpt = safe_call(pCulture, "GetCultureYield", 0)
+local favor = safe_call(pPlayer, "GetFavor", 0)
+
+-- Trade routes: real Civ 6 UI exposes GetOutgoingRouteCapacity() on PlayerTrade,
+-- and outgoing routes per city via city:GetTrade():GetOutgoingRoutes().
+local routesCap = safe_call(pTrade, "GetOutgoingRouteCapacity", 0)
+local routesUsed = 0
+if pTrade ~= nil and pTrade.CountOutgoingRoutes ~= nil then
+    routesUsed = safe_call(pTrade, "CountOutgoingRoutes", 0)
+else
+    local myCities = safe_call(pPlayer, "GetCities", nil)
+    if myCities ~= nil and myCities.Members ~= nil then
+        for _, c in myCities:Members() do
+            local ct = safe_call(c, "GetTrade", nil)
+            local outList = safe_call(ct, "GetOutgoingRoutes", nil)
+            if outList ~= nil then
+                routesUsed = routesUsed + #outList
+            end
+        end
+    end
+end
+
+local govPoints = safe_call(pGov, "GetGovernorPoints", 0) - safe_call(pGov, "GetGovernorPointsSpent", 0)
+local policyCost = safe_call_any(pCulture, {"GetCostToUnlockPolicies", "CostToUnlockPolicies"}, 1)
+local canChangePolicies = bool_int(policyCost == 0)
 
 local curTech = ""
-local curTechIdx = pTech:GetResearchingTech()
-if curTechIdx ~= nil and curTechIdx >= 0 and GameInfo.Technologies[curTechIdx] ~= nil then
+local curTechIdx = safe_call(pTech, "GetResearchingTech", -1)
+if curTechIdx ~= nil and curTechIdx >= 0 and GameInfo.Technologies ~= nil and GameInfo.Technologies[curTechIdx] ~= nil then
     curTech = GameInfo.Technologies[curTechIdx].TechnologyType
 end
 
 local curCivic = ""
-local curCivicIdx = pCulture:GetProgressingCivic()
-if curCivicIdx ~= nil and curCivicIdx >= 0 and GameInfo.Civics[curCivicIdx] ~= nil then
+local curCivicIdx = safe_call(pCulture, "GetProgressingCivic", -1)
+if curCivicIdx ~= nil and curCivicIdx >= 0 and GameInfo.Civics ~= nil and GameInfo.Civics[curCivicIdx] ~= nil then
     curCivic = GameInfo.Civics[curCivicIdx].CivicType
 end
 
@@ -111,25 +174,35 @@ emit(
 )
 
 -- 3. SECRET SOCIETIES STATE (if enabled)
-if ssEnabled == 1 and pGov.GetSecretSociety ~= nil then
-    local joined = pGov:GetSecretSociety() or ""
-    local discoveredList = ""
+if ssEnabled == 1 and pGov ~= nil then
+    local joinedRaw = safe_call(pGov, "GetSecretSociety", nil)
+    local joined = resolve_society_name(joinedRaw)
+    local discovered = {}
     if pGov.GetDiscoveredSecretSocieties ~= nil then
-        local d = pGov:GetDiscoveredSecretSocieties()
+        local d = safe_call(pGov, "GetDiscoveredSecretSocieties", nil)
         if d ~= nil then
-            discoveredList = table.concat(d, ",")
+            for i = 1, #d do
+                local nm = resolve_society_name(d[i])
+                if nm ~= "" then discovered[#discovered + 1] = nm end
+            end
+        end
+    elseif GameInfo ~= nil and GameInfo.SecretSocieties ~= nil and pGov.IsSecretSocietyVisible ~= nil then
+        for row in GameInfo.SecretSocieties() do
+            if safe_call(pGov, "IsSecretSocietyVisible", false, row.Index) then
+                discovered[#discovered + 1] = row.SecretSocietyType
+            end
         end
     end
-    local promoLvl = 0
-    if pGov.GetSecretSocietyLevel ~= nil then
-        promoLvl = pGov:GetSecretSocietyLevel() or 0
+    local promoLvl = safe_call(pGov, "GetSecretSocietyLevel", 0)
+    if joined ~= "" or #discovered > 0 then
+        emit("SS", joined, promoLvl, table.concat(discovered, ","))
     end
-    emit("SS", joined, promoLvl, discoveredList)
 end
 
--- 4. MONOPOLIES & CORPORATIONS LUXURY COUNTS (if enabled)
+-- 4. MONOPOLIES & CORPORATIONS LUXURY COUNTS (explicit API if available; plot-derived fallback below)
+local emittedLux = false
 if mcEnabled == 1 and pPlayer.GetLuxuryMonopolies ~= nil then
-    local luxRows = pPlayer:GetLuxuryMonopolies()
+    local luxRows = safe_call(pPlayer, "GetLuxuryMonopolies", nil)
     if luxRows ~= nil then
         for i = 1, #luxRows do
             local r = luxRows[i]
@@ -143,6 +216,7 @@ if mcEnabled == 1 and pPlayer.GetLuxuryMonopolies ~= nil then
                 bool_int(r.has_corporation),
                 r.products_created or 0
             )
+            emittedLux = true
         end
     end
 end
@@ -153,27 +227,27 @@ for i = 1, #allPlayerIDs do
     local pid = allPlayerIDs[i]
     local pp = Players[pid]
     local pc = PlayerConfigurations[pid]
-    local isMajor = pp:IsMajor()
-    local isMet = (pid == localID) or pDiplo:HasMet(pid)
+    local isMajor = safe_call(pp, "IsMajor", false)
+    local isMet = (pid == localID) or safe_call(pDiplo, "HasMet", false, pid)
     if isMajor and isMet then
-        local pStats = pp:GetStats()
-        local mil = pStats:GetMilitaryStrength()
-        local pspt = pp:GetTechs():GetScienceYield()
-        local pcpt = pp:GetCulture():GetCultureYield()
-        local pfpt = pp:GetReligion():GetFaithYield()
-        local nCities = pp:GetCities():GetCount()
-        local atWar = bool_int(pid ~= localID and pDiplo:IsAtWarWith(pid))
-        local isFriend = bool_int(pid ~= localID and pDiplo:HasDeclaredFriendship(pid))
-        local delegSent = bool_int(pid ~= localID and pDiplo:HasDelegationAt(pid))
+        local pStats = safe_call(pp, "GetStats", nil)
+        local mil = safe_call(pStats, "GetMilitaryStrength", 0)
+        local pspt = safe_call(safe_call(pp, "GetTechs", nil), "GetScienceYield", 0)
+        local pcpt = safe_call(safe_call(pp, "GetCulture", nil), "GetCultureYield", 0)
+        local pfpt = safe_call(safe_call(pp, "GetReligion", nil), "GetFaithYield", 0)
+        local nCities = safe_call(safe_call(pp, "GetCities", nil), "GetCount", 0)
+        local atWar = bool_int(pid ~= localID and safe_call(pDiplo, "IsAtWarWith", false, pid))
+        local isFriend = bool_int(pid ~= localID and safe_call(pDiplo, "HasDeclaredFriendship", false, pid))
+        local delegSent = bool_int(pid ~= localID and safe_call(pDiplo, "HasDelegationAt", false, pid))
         local soc = ""
-        if ssEnabled == 1 and pp:GetGovernors().GetSecretSociety ~= nil then
-            soc = pp:GetGovernors():GetSecretSociety() or ""
+        if ssEnabled == 1 then
+            soc = resolve_society_name(safe_call(safe_call(pp, "GetGovernors", nil), "GetSecretSociety", nil))
         end
         emit(
             "PLAYER",
             pid,
-            pc:GetCivilizationTypeName(),
-            pc:GetLeaderTypeName(),
+            safe_call(pc, "GetCivilizationTypeName", "CIVILIZATION_GENERIC"),
+            safe_call(pc, "GetLeaderTypeName", "LEADER_GENERIC"),
             1,
             mil,
             pspt,
@@ -189,6 +263,7 @@ for i = 1, #allPlayerIDs do
 end
 
 -- 6. REVEALED / VISIBLE MAP PLOTS (STRICT SINGLE CHOKE-POINT!)
+local luxMap = {}
 for y = 0, height - 1 do
     for x = 0, width - 1 do
         if pVis:IsRevealed(x, y) then
@@ -204,8 +279,11 @@ for y = 0, height - 1 do
                 end
                 local resIdx = plot:GetResourceType()
                 local resName = ""
+                local isLuxRes = false
                 if resIdx ~= nil and resIdx >= 0 and GameInfo.Resources[resIdx] ~= nil then
-                    resName = GameInfo.Resources[resIdx].ResourceType
+                    local rRow = GameInfo.Resources[resIdx]
+                    resName = rRow.ResourceType
+                    isLuxRes = (rRow.ResourceClassType == "RESOURCECLASS_LUXURY")
                 end
                 local impIdx = plot:GetImprovementType()
                 local impName = ""
@@ -219,6 +297,23 @@ for y = 0, height - 1 do
                 end
                 local owner = plot:GetOwner()
                 if owner == nil then owner = -1 end
+
+                -- FoW-clean plot-derived Monopolies tally (only revealed tiles!)
+                if mcEnabled == 1 and not emittedLux and isLuxRes and resName ~= "" then
+                    local entry = luxMap[resName]
+                    if entry == nil then
+                        entry = {imp = 0, owned = 0, world = 0, ind = 0, corp = 0}
+                        luxMap[resName] = entry
+                    end
+                    entry.world = entry.world + 1
+                    if owner == localID then
+                        entry.owned = entry.owned + 1
+                        if impName ~= "" then entry.imp = entry.imp + 1 end
+                        if impName == "IMPROVEMENT_INDUSTRY" then entry.ind = 1 end
+                        if impName == "IMPROVEMENT_CORPORATION" then entry.corp = 1 end
+                    end
+                end
+
                 emit(
                     "TILE",
                     x,
@@ -226,11 +321,11 @@ for y = 0, height - 1 do
                     visTag,
                     terrainName,
                     featName,
-                    bool_int(plot:IsHills()),
-                    bool_int(plot:IsMountain()),
-                    bool_int(plot:IsWater()),
-                    bool_int(plot:IsFreshWater()),
-                    bool_int(plot:IsRiver()),
+                    bool_int(safe_call(plot, "IsHills", false)),
+                    bool_int(safe_call(plot, "IsMountain", false)),
+                    bool_int(safe_call(plot, "IsWater", false)),
+                    bool_int(safe_call(plot, "IsFreshWater", false)),
+                    bool_int(safe_call(plot, "IsRiver", false)),
                     resName,
                     impName,
                     distName,
@@ -241,19 +336,27 @@ for y = 0, height - 1 do
     end
 end
 
+if mcEnabled == 1 and not emittedLux then
+    for resName, e in pairs(luxMap) do
+        if e.owned > 0 then
+            emit("LUX", resName, e.imp, e.owned, e.world, e.ind, e.corp, 0)
+        end
+    end
+end
+
 -- 7. MY CITIES + REVEALED FOREIGN CITIES
 for i = 1, #allPlayerIDs do
     local pid = allPlayerIDs[i]
     local pp = Players[pid]
-    local cities = pp:GetCities()
-    if cities ~= nil then
+    local cities = safe_call(pp, "GetCities", nil)
+    if cities ~= nil and cities.Members ~= nil then
         for _, city in cities:Members() do
             local cx = city:GetX()
             local cy = city:GetY()
             -- Choke-point: own cities always emitted; foreign cities ONLY if plot is revealed!
             if pid == localID or pVis:IsRevealed(cx, cy) then
-                local pop = city:GetPopulation()
-                local isCap = bool_int(city:IsCapital())
+                local pop = safe_call(city, "GetPopulation", 1)
+                local isCap = bool_int(safe_call(city, "IsCapital", false))
                 local curProd = ""
                 local prodProg = 0
                 local prodCost = 0
@@ -262,24 +365,28 @@ for i = 1, #allPlayerIDs do
                 local loyalty = 100
                 local loyaltyPT = 20
                 if pid == localID then
-                    local bq = city:GetBuildQueue()
-                    curProd = bq:CurrentProductionType() or ""
-                    prodProg = bq:GetProductionProgress() or 0
-                    prodCost = bq:GetProductionCost() or 0
-                    local growth = city:GetGrowth()
-                    amenities = growth:GetAmenities() or 0
-                    amenitiesNeeded = growth:GetAmenitiesNeeded() or 0
-                    local cult = city:GetCulturalIdentity()
+                    local bq = safe_call(city, "GetBuildQueue", nil)
+                    if bq ~= nil then
+                        local rawProd = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
+                        if rawProd == "NONE" then rawProd = "" end
+                        curProd = rawProd
+                        prodProg = safe_call(bq, "GetProductionProgress", 0)
+                        prodCost = safe_call(bq, "GetProductionCost", 0)
+                    end
+                    local growth = safe_call(city, "GetGrowth", nil)
+                    amenities = safe_call(growth, "GetAmenities", 0)
+                    amenitiesNeeded = safe_call(growth, "GetAmenitiesNeeded", 0)
+                    local cult = safe_call(city, "GetCulturalIdentity", nil)
                     if cult ~= nil then
-                        loyalty = cult:GetLoyalty() or 100
-                        loyaltyPT = cult:GetLoyaltyPerTurn() or 20
+                        loyalty = safe_call(cult, "GetLoyalty", 100)
+                        loyaltyPT = safe_call(cult, "GetLoyaltyPerTurn", 20)
                     end
                 end
                 emit(
                     "CITY",
                     city:GetID(),
                     pid,
-                    city:GetName(),
+                    safe_call(city, "GetName", "City"),
                     cx,
                     cy,
                     isCap,
@@ -301,8 +408,8 @@ end
 for i = 1, #allPlayerIDs do
     local pid = allPlayerIDs[i]
     local pp = Players[pid]
-    local units = pp:GetUnits()
-    if units ~= nil then
+    local units = safe_call(pp, "GetUnits", nil)
+    if units ~= nil and units.Members ~= nil then
         for _, unit in units:Members() do
             local ux = unit:GetX()
             local uy = unit:GetY()
@@ -310,12 +417,12 @@ for i = 1, #allPlayerIDs do
             if pid == localID or pVis:IsVisible(ux, uy) then
                 local uInfo = GameInfo.Units[unit:GetType()]
                 local uType = uInfo ~= nil and uInfo.UnitType or "UNIT_WARRIOR"
-                local cs = unit:GetCombat() or 0
-                local rs = unit:GetRangedCombat() or 0
-                local hp = (unit:GetMaxDamage() or 100) - (unit:GetDamage() or 0)
-                local moves = unit:GetMovesRemaining() or 0
-                local maxMoves = unit:GetMaxMoves() or 2
-                local charges = unit:GetBuildCharges() or 0
+                local cs = safe_call(unit, "GetCombat", 0)
+                local rs = safe_call(unit, "GetRangedCombat", 0)
+                local hp = safe_call(unit, "GetMaxDamage", 100) - safe_call(unit, "GetDamage", 0)
+                local moves = safe_call(unit, "GetMovesRemaining", 0)
+                local maxMoves = safe_call(unit, "GetMaxMoves", 2)
+                local charges = safe_call(unit, "GetBuildCharges", 0)
                 local isCiv = bool_int(cs == 0 and rs == 0)
                 emit(
                     "UNIT",

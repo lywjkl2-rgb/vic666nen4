@@ -10,11 +10,35 @@ local function safe_str(val)
     return s
 end
 
+local function safe_call(obj, methodName, defaultVal, ...)
+    if obj == nil then return defaultVal end
+    local fn = obj[methodName]
+    if fn == nil then return defaultVal end
+    local ok, res = pcall(fn, obj, ...)
+    if not ok or res == nil then return defaultVal end
+    return res
+end
+
+local function safe_call_any(obj, names, defaultVal, ...)
+    if obj == nil then return defaultVal end
+    for i = 1, #names do
+        local fn = obj[names[i]]
+        if fn ~= nil then
+            local ok, res = pcall(fn, obj, ...)
+            if ok and res ~= nil then
+                return res
+            end
+        end
+    end
+    return defaultVal
+end
+
 local localID = Game.GetLocalPlayer()
 local pPlayer = Players[localID]
 local canEnd = 0
-if UI ~= nil and UI.CanEndTurn ~= nil and UI.CanEndTurn() then
-    canEnd = 1
+if UI ~= nil and UI.CanEndTurn ~= nil then
+    local ok, res = pcall(UI.CanEndTurn)
+    if ok and res then canEnd = 1 end
 end
 
 print("__VIC6_BLOCKERS_BEGIN__")
@@ -22,24 +46,15 @@ print("CAN_END|" .. tostring(canEnd))
 
 -- 1. Active end-turn blocking notifications
 if NotificationManager ~= nil and NotificationManager.GetList ~= nil then
-    local notifIDs = NotificationManager.GetList(localID)
-    if notifIDs ~= nil then
+    local okList, notifIDs = pcall(NotificationManager.GetList, localID)
+    if okList and notifIDs ~= nil then
         for i = 1, #notifIDs do
             local nid = notifIDs[i]
-            local pNotif = NotificationManager.Find(localID, nid)
-            if pNotif ~= nil and not pNotif:IsDismissed() then
-                local nTypeName = ""
-                if pNotif.GetTypeName ~= nil then
-                    nTypeName = pNotif:GetTypeName() or ""
-                end
-                local msg = ""
-                if pNotif.GetMessage ~= nil then
-                    msg = pNotif:GetMessage() or ""
-                end
-                local isBlocking = 0
-                if pNotif.IsEndTurnBlocking ~= nil and pNotif:IsEndTurnBlocking() then
-                    isBlocking = 1
-                end
+            local okFind, pNotif = pcall(NotificationManager.Find, localID, nid)
+            if okFind and pNotif ~= nil and not safe_call(pNotif, "IsDismissed", false) then
+                local nTypeName = safe_call(pNotif, "GetTypeName", "")
+                local msg = safe_call(pNotif, "GetMessage", "")
+                local isBlocking = safe_call(pNotif, "IsEndTurnBlocking", false) and 1 or 0
                 print(
                     "NOTIF|"
                     .. tostring(nid) .. "|"
@@ -54,28 +69,30 @@ end
 
 -- 2. Direct empire state blocker checks (idle production / tech / civic / idle units)
 if pPlayer ~= nil then
-    local pTech = pPlayer:GetTechs()
-    if pTech ~= nil and (pTech:GetResearchingTech() == nil or pTech:GetResearchingTech() < 0) then
+    local pTech = safe_call(pPlayer, "GetTechs", nil)
+    local curTech = safe_call(pTech, "GetResearchingTech", -1)
+    if pTech ~= nil and (curTech == nil or curTech < 0) then
         print("STATE_BLOCKER|CHOOSE_TECH|0|No active technology selected")
     end
-    local pCult = pPlayer:GetCulture()
-    if pCult ~= nil and (pCult:GetProgressingCivic() == nil or pCult:GetProgressingCivic() < 0) then
+    local pCult = safe_call(pPlayer, "GetCulture", nil)
+    local curCivic = safe_call(pCult, "GetProgressingCivic", -1)
+    if pCult ~= nil and (curCivic == nil or curCivic < 0) then
         print("STATE_BLOCKER|CHOOSE_CIVIC|0|No active civic selected")
     end
-    local cities = pPlayer:GetCities()
-    if cities ~= nil then
+    local cities = safe_call(pPlayer, "GetCities", nil)
+    if cities ~= nil and cities.Members ~= nil then
         for _, city in cities:Members() do
-            local bq = city:GetBuildQueue()
-            local cur = bq ~= nil and bq:CurrentProductionType() or ""
-            if cur == nil or cur == "" then
-                print("STATE_BLOCKER|CHOOSE_PRODUCTION|" .. tostring(city:GetID()) .. "|" .. safe_str(city:GetName()))
+            local bq = safe_call(city, "GetBuildQueue", nil)
+            local cur = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
+            if cur == nil or cur == "" or cur == "NONE" then
+                print("STATE_BLOCKER|CHOOSE_PRODUCTION|" .. tostring(city:GetID()) .. "|" .. safe_str(safe_call(city, "GetName", "City")))
             end
         end
     end
-    local units = pPlayer:GetUnits()
-    if units ~= nil then
+    local units = safe_call(pPlayer, "GetUnits", nil)
+    if units ~= nil and units.Members ~= nil then
         for _, unit in units:Members() do
-            if (unit:GetMovesRemaining() or 0) > 0 then
+            if safe_call(unit, "GetMovesRemaining", 0) > 0 then
                 print("STATE_BLOCKER|UNIT_NEEDS_ORDERS|" .. tostring(unit:GetID()) .. "|" .. tostring(unit:GetX()) .. "," .. tostring(unit:GetY()))
             end
         end
