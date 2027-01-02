@@ -1,0 +1,195 @@
+{
+  "run_id": "run_20270102_171955_g3",
+  "timestamp_utc": "2027-01-02T17:22:43.352439+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
+  "live_diag": {
+    "meta": {
+      "turn": 50,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "126",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "344",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "437",
+        "type": "NOTIFICATION_PLAYER_MET",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 만남"
+      },
+      {
+        "id": "438",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 접촉"
+      },
+      {
+        "id": "439",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      },
+      {
+        "id": "440",
+        "type": "NOTIFICATION_GOVERNOR_ESTABLISHED_IN_CITY",
+        "end_turn_blocking": "0",
+        "message": "트빌리시 도시에 총독 정착함"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_TBILISI",
+        "pop": "5",
+        "bq_size": "1",
+        "bq_hash": "-798712536",
+        "can_builder": "true"
+      },
+      {
+        "id": "131073",
+        "name": "LOC_CITY_NAME_BATUMI",
+        "pop": "1",
+        "bq_size": "1",
+        "bq_hash": "-2025065568",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "53,29",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "720903",
+        "type": "UNIT_ARCHER",
+        "coord": "47,24",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.0183,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1119.78
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0189,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1092.36
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0189,
+      "actions": 16,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1391.85
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0188,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1186.39
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0187,
+      "actions": 16,
+      "blockers": 3,
+      "ended": true,
+      "ms": 1763.62
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0186,
+      "actions": 14,
+      "blockers": 0,
+      "ended": true,
+      "ms": 960.21
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0191,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 1704.54
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0205,
+      "actions": 17,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1612.86
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0206,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1510.84
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.02,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1222.1
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=2.0% x6T)"
+  }
+}
