@@ -1,0 +1,332 @@
+{
+  "run_id": "run_20270102_031919_g1",
+  "timestamp_utc": "2027-01-02T03:26:04.664571+00:00",
+  "reason": "TURN_ADVANCE_STALL",
+  "turn": 63,
+  "live_diag": {
+    "meta": {
+      "turn": 63,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "CINEMATIC"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "38",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "217",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "494",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "622",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "898",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "1408",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "0",
+        "message": "유닛 명령"
+      },
+      {
+        "id": "1409",
+        "type": "NOTIFICATION_BARBARIANS_SIGHTED",
+        "end_turn_blocking": "0",
+        "message": "야만인 접근 중"
+      },
+      {
+        "id": "1410",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      },
+      {
+        "id": "1411",
+        "type": "NOTIFICATION_RIVER_FLOODS_SEV2",
+        "end_turn_blocking": "0",
+        "message": "기록적인 강 범람"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [
+      "WorldCongressIntro"
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SETTLER",
+        "coord": "61,41",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_SLINGER",
+        "coord": "62,49",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "327683",
+        "type": "UNIT_SLINGER",
+        "coord": "65,50",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "393220",
+        "type": "UNIT_ARCHER",
+        "coord": "64,49",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "458757",
+        "type": "UNIT_WARRIOR",
+        "coord": "59,32",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "655368",
+        "type": "UNIT_WARRIOR",
+        "coord": "55,37",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "720905",
+        "type": "UNIT_WARRIOR",
+        "coord": "68,50",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "786442",
+        "type": "UNIT_WARRIOR",
+        "coord": "64,47",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1703947",
+        "type": "UNIT_WARRIOR",
+        "coord": "61,43",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "917516",
+        "type": "UNIT_CREE_OKIHTCITAW",
+        "coord": "62,48",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "983053",
+        "type": "UNIT_WARRIOR",
+        "coord": "57,39",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1048590",
+        "type": "UNIT_WARRIOR",
+        "coord": "61,39",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1114127",
+        "type": "UNIT_WARRIOR",
+        "coord": "66,46",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1179664",
+        "type": "UNIT_WARRIOR",
+        "coord": "61,48",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1245201",
+        "type": "UNIT_WARRIOR",
+        "coord": "62,41",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1310738",
+        "type": "UNIT_SETTLER",
+        "coord": "60,43",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1376275",
+        "type": "UNIT_WARRIOR",
+        "coord": "65,46",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1441812",
+        "type": "UNIT_WARRIOR",
+        "coord": "62,40",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1769494",
+        "type": "UNIT_WARRIOR",
+        "coord": "60,43",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 54,
+      "win_prob": 0.0231,
+      "actions": 29,
+      "blockers": 5,
+      "ended": true,
+      "ms": 3521.34
+    },
+    {
+      "turn": 55,
+      "win_prob": 0.0226,
+      "actions": 31,
+      "blockers": 5,
+      "ended": true,
+      "ms": 3222.28
+    },
+    {
+      "turn": 56,
+      "win_prob": 0.0222,
+      "actions": 26,
+      "blockers": 1,
+      "ended": true,
+      "ms": 4358.92
+    },
+    {
+      "turn": 57,
+      "win_prob": 0.0215,
+      "actions": 25,
+      "blockers": 1,
+      "ended": true,
+      "ms": 3021.1
+    },
+    {
+      "turn": 58,
+      "win_prob": 0.0217,
+      "actions": 25,
+      "blockers": 2,
+      "ended": true,
+      "ms": 2725.6
+    },
+    {
+      "turn": 59,
+      "win_prob": 0.0209,
+      "actions": 26,
+      "blockers": 1,
+      "ended": true,
+      "ms": 3168.13
+    },
+    {
+      "turn": 60,
+      "win_prob": 0.021,
+      "actions": 23,
+      "blockers": 0,
+      "ended": true,
+      "ms": 3563.08
+    },
+    {
+      "turn": 61,
+      "win_prob": 0.0207,
+      "actions": 27,
+      "blockers": 1,
+      "ended": true,
+      "ms": 2924.46
+    },
+    {
+      "turn": 62,
+      "win_prob": 0.0209,
+      "actions": 25,
+      "blockers": 1,
+      "ended": true,
+      "ms": 2490.97
+    },
+    {
+      "turn": 63,
+      "win_prob": 0.0207,
+      "actions": 27,
+      "blockers": 1,
+      "ended": true,
+      "ms": 3853.29
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "remaining_blockers": "없음"
+  }
+}
