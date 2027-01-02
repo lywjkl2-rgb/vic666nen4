@@ -1,0 +1,193 @@
+{
+  "run_id": "run_20270102_175313_g1",
+  "timestamp_utc": "2027-01-02T17:57:12.446819+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
+  "live_diag": {
+    "meta": {
+      "turn": 50,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "163",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "245",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "298",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "381",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "400",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      },
+      {
+        "id": "401",
+        "type": "NOTIFICATION_UNIT_CAPTURED",
+        "end_turn_blocking": "0",
+        "message": "유닛 생포"
+      },
+      {
+        "id": "402",
+        "type": "NOTIFICATION_DROUGHT_CLEARED",
+        "end_turn_blocking": "0",
+        "message": "반가운 비"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_STIRLING",
+        "pop": "4",
+        "bq_size": "1",
+        "bq_hash": "313932809",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "55,19",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "851969",
+        "type": "UNIT_SETTLER",
+        "coord": "51,22",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "1797587246"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.0176,
+      "actions": 12,
+      "blockers": 3,
+      "ended": true,
+      "ms": 1848.3
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0178,
+      "actions": 16,
+      "blockers": 3,
+      "ended": true,
+      "ms": 2184.06
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0181,
+      "actions": 16,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2645.51
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0178,
+      "actions": 18,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2643.15
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0175,
+      "actions": 10,
+      "blockers": 2,
+      "ended": true,
+      "ms": 2273.59
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0172,
+      "actions": 7,
+      "blockers": 0,
+      "ended": true,
+      "ms": 789.75
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.017,
+      "actions": 9,
+      "blockers": 0,
+      "ended": true,
+      "ms": 725.67
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.017,
+      "actions": 9,
+      "blockers": 1,
+      "ended": true,
+      "ms": 924.7
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.017,
+      "actions": 9,
+      "blockers": 1,
+      "ended": true,
+      "ms": 889.04
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.017,
+      "actions": 9,
+      "blockers": 1,
+      "ended": true,
+      "ms": 821.26
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.7% x6T)"
+  }
+}
