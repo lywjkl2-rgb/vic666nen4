@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_171955_g3",
-  "timestamp_utc": "2027-01-02T17:22:43.352439+00:00",
-  "reason": "RESIGNED_HOPELESS",
-  "turn": 50,
+  "run_id": "run_20270102_172311_g4",
+  "timestamp_utc": "2027-01-02T17:25:02.817478+00:00",
+  "reason": "GAME_OVER",
+  "turn": 30,
   "live_diag": {
     "meta": {
-      "turn": 50,
+      "turn": 30,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,161 +16,120 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "126",
+        "id": "66",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "344",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "id": "180",
+        "type": "NOTIFICATION_BARBARIANS_SIGHTED",
         "end_turn_blocking": "0",
-        "message": "불가사의 완료"
+        "message": "야만인 접근 중"
       },
       {
-        "id": "437",
-        "type": "NOTIFICATION_PLAYER_MET",
+        "id": "188",
+        "type": "NOTIFICATION_CAPITAL_LOST",
         "end_turn_blocking": "0",
-        "message": "새로운 문명 만남"
-      },
-      {
-        "id": "438",
-        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
-        "end_turn_blocking": "0",
-        "message": "새로운 문명 접촉"
-      },
-      {
-        "id": "439",
-        "type": "NOTIFICATION_UNIT_LOST",
-        "end_turn_blocking": "0",
-        "message": "유닛 처치됨"
-      },
-      {
-        "id": "440",
-        "type": "NOTIFICATION_GOVERNOR_ESTABLISHED_IN_CITY",
-        "end_turn_blocking": "0",
-        "message": "트빌리시 도시에 총독 정착함"
+        "message": "수도 점령함"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [],
+    "visible_popups": [
+      "EndGameMenu"
+    ],
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_TBILISI",
+        "name": "LOC_CITY_NAME_PATNA",
         "pop": "5",
         "bq_size": "1",
-        "bq_hash": "-798712536",
-        "can_builder": "true"
-      },
-      {
-        "id": "131073",
-        "name": "LOC_CITY_NAME_BATUMI",
-        "pop": "1",
-        "bq_size": "1",
-        "bq_hash": "-2025065568",
-        "can_builder": "true"
+        "bq_hash": "0",
+        "can_builder": "false"
       }
     ],
-    "ready_units": [
-      {
-        "id": "131073",
-        "type": "UNIT_WARRIOR",
-        "coord": "53,29",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "720903",
-        "type": "UNIT_ARCHER",
-        "coord": "47,24",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      }
-    ]
+    "ready_units": []
   },
   "recent_turns": [
     {
-      "turn": 41,
-      "win_prob": 0.0183,
-      "actions": 13,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1119.78
-    },
-    {
-      "turn": 42,
-      "win_prob": 0.0189,
-      "actions": 13,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1092.36
-    },
-    {
-      "turn": 43,
-      "win_prob": 0.0189,
-      "actions": 16,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1391.85
-    },
-    {
-      "turn": 44,
-      "win_prob": 0.0188,
-      "actions": 14,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1186.39
-    },
-    {
-      "turn": 45,
-      "win_prob": 0.0187,
-      "actions": 16,
-      "blockers": 3,
-      "ended": true,
-      "ms": 1763.62
-    },
-    {
-      "turn": 46,
+      "turn": 20,
       "win_prob": 0.0186,
-      "actions": 14,
-      "blockers": 0,
+      "actions": 11,
+      "blockers": 1,
       "ended": true,
-      "ms": 960.21
+      "ms": 1315.04
     },
     {
-      "turn": 47,
-      "win_prob": 0.0191,
-      "actions": 17,
+      "turn": 21,
+      "win_prob": 0.0183,
+      "actions": 10,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1545.33
+    },
+    {
+      "turn": 22,
+      "win_prob": 0.0178,
+      "actions": 13,
       "blockers": 4,
       "ended": true,
-      "ms": 1704.54
+      "ms": 2164.16
     },
     {
-      "turn": 48,
-      "win_prob": 0.0205,
-      "actions": 17,
+      "turn": 24,
+      "win_prob": 0.0186,
+      "actions": 11,
       "blockers": 1,
       "ended": true,
-      "ms": 1612.86
+      "ms": 1459.25
     },
     {
-      "turn": 49,
-      "win_prob": 0.0206,
+      "turn": 25,
+      "win_prob": 0.0183,
       "actions": 14,
-      "blockers": 1,
+      "blockers": 2,
       "ended": true,
-      "ms": 1510.84
+      "ms": 1698.18
     },
     {
-      "turn": 50,
-      "win_prob": 0.02,
-      "actions": 14,
+      "turn": 26,
+      "win_prob": 0.018,
+      "actions": 13,
+      "blockers": 2,
+      "ended": true,
+      "ms": 2105.22
+    },
+    {
+      "turn": 27,
+      "win_prob": 0.0177,
+      "actions": 13,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2308.0
+    },
+    {
+      "turn": 28,
+      "win_prob": 0.0175,
+      "actions": 8,
       "blockers": 1,
       "ended": true,
-      "ms": 1222.1
+      "ms": 1782.44
+    },
+    {
+      "turn": 29,
+      "win_prob": 0.0173,
+      "actions": 13,
+      "blockers": 3,
+      "ended": true,
+      "ms": 2860.91
+    },
+    {
+      "turn": 30,
+      "win_prob": 0.0174,
+      "actions": 13,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2244.54
     }
   ],
   "lua_log_tail": [
@@ -190,6 +149,6 @@
   ],
   "extra": {
     "won": false,
-    "reason": "RESIGNED_HOPELESS(T50, P=2.0% x6T)"
+    "victory_type": "DEFEAT_ELIMINATED"
   }
 }
