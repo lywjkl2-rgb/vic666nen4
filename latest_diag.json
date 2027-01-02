@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_115207_g4",
-  "timestamp_utc": "2027-01-02T11:58:51.660515+00:00",
+  "run_id": "run_20270102_115951_g5",
+  "timestamp_utc": "2027-01-02T12:04:18.629454+00:00",
   "reason": "GAME_OVER",
-  "turn": 53,
+  "turn": 50,
   "live_diag": {
     "meta": {
-      "turn": 53,
+      "turn": 50,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,94 +16,51 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "51",
+        "id": "95",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "181",
+        "id": "122",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "248",
-        "type": "NOTIFICATION_REBELLION",
-        "end_turn_blocking": "0",
-        "message": "도시 충성심 하락"
-      },
-      {
-        "id": "447",
-        "type": "NOTIFICATION_FOREIGN_CITY_BECAME_FREE_CITY",
-        "end_turn_blocking": "0",
-        "message": "자유 도시에서 문명에 요청"
-      },
-      {
-        "id": "450",
-        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
-        "end_turn_blocking": "0",
-        "message": "유닛 진급 가능"
-      },
-      {
-        "id": "723",
+        "id": "460",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "773",
-        "type": "NOTIFICATION_COMMAND_UNITS",
+        "id": "599",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
         "end_turn_blocking": "0",
-        "message": "유닛 명령"
+        "message": "패배!"
       },
       {
-        "id": "774",
-        "type": "NOTIFICATION_UNIT_CAPTURED",
-        "end_turn_blocking": "0",
-        "message": "유닛 생포"
-      },
-      {
-        "id": "775",
-        "type": "NOTIFICATION_UNIT_LOST",
-        "end_turn_blocking": "0",
-        "message": "유닛 처치됨"
-      },
-      {
-        "id": "776",
-        "type": "NOTIFICATION_UNIT_CAPTURED",
-        "end_turn_blocking": "0",
-        "message": "유닛 생포"
-      },
-      {
-        "id": "777",
+        "id": "608",
         "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
         "end_turn_blocking": "0",
-        "message": "커스코 도시 총독 제거"
+        "message": "누리 도시 총독 제거"
       },
       {
-        "id": "778",
+        "id": "609",
         "type": "NOTIFICATION_GOVERNOR_IDLE",
         "end_turn_blocking": "0",
         "message": "한가한 총독"
-      },
-      {
-        "id": "779",
-        "type": "NOTIFICATION_CAPITAL_LOST",
-        "end_turn_blocking": "0",
-        "message": "수도 점령함"
       }
     ],
     "open_diplo_sessions": [],
     "visible_popups": [
-      "InGamePopup",
       "EndGameMenu"
     ],
     "cities": [
       {
-        "id": "65536",
-        "name": "LOC_CITY_NAME_QUSQU",
-        "pop": "3",
+        "id": "131073",
+        "name": "LOC_CITY_NAME_NURI",
+        "pop": "4",
         "bq_size": "1",
         "bq_hash": "0",
         "can_builder": "false"
@@ -113,84 +70,84 @@
   },
   "recent_turns": [
     {
-      "turn": 44,
-      "win_prob": 0.0189,
-      "actions": 19,
-      "blockers": 4,
+      "turn": 41,
+      "win_prob": 0.0211,
+      "actions": 14,
+      "blockers": 2,
       "ended": true,
-      "ms": 2344.45
+      "ms": 1341.03
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0209,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1152.69
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0208,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1290.6
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0207,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1260.28
     },
     {
       "turn": 45,
-      "win_prob": 0.0188,
-      "actions": 24,
-      "blockers": 7,
+      "win_prob": 0.0185,
+      "actions": 10,
+      "blockers": 1,
       "ended": true,
-      "ms": 2762.88
+      "ms": 1026.13
     },
     {
       "turn": 46,
-      "win_prob": 0.0187,
-      "actions": 14,
-      "blockers": 1,
+      "win_prob": 0.0183,
+      "actions": 13,
+      "blockers": 0,
       "ended": true,
-      "ms": 1250.77
+      "ms": 927.82
     },
     {
       "turn": 47,
-      "win_prob": 0.0187,
-      "actions": 14,
-      "blockers": 1,
+      "win_prob": 0.0181,
+      "actions": 13,
+      "blockers": 3,
       "ended": true,
-      "ms": 1220.13
+      "ms": 1185.06
     },
     {
       "turn": 48,
-      "win_prob": 0.0186,
-      "actions": 16,
-      "blockers": 1,
+      "win_prob": 0.018,
+      "actions": 8,
+      "blockers": 0,
       "ended": true,
-      "ms": 1256.44
+      "ms": 657.97
     },
     {
       "turn": 49,
-      "win_prob": 0.0185,
-      "actions": 24,
-      "blockers": 8,
+      "win_prob": 0.018,
+      "actions": 8,
+      "blockers": 1,
       "ended": true,
-      "ms": 3427.09
+      "ms": 959.25
     },
     {
       "turn": 50,
-      "win_prob": 0.0182,
-      "actions": 15,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1252.96
-    },
-    {
-      "turn": 51,
-      "win_prob": 0.018,
-      "actions": 14,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1058.56
-    },
-    {
-      "turn": 52,
-      "win_prob": 0.018,
-      "actions": 13,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1084.23
-    },
-    {
-      "turn": 53,
       "win_prob": 0.0179,
-      "actions": 15,
-      "blockers": 1,
+      "actions": 8,
+      "blockers": 0,
       "ended": true,
-      "ms": 1185.92
+      "ms": 759.48
     }
   ],
   "lua_log_tail": [
