@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_175745_g2",
-  "timestamp_utc": "2027-01-02T18:00:52.956619+00:00",
-  "reason": "GAME_OVER",
-  "turn": 47,
+  "run_id": "run_20270102_180121_g3",
+  "timestamp_utc": "2027-01-02T18:05:01.216146+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
   "live_diag": {
     "meta": {
-      "turn": 47,
+      "turn": 50,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,138 +16,171 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "253",
+        "id": "128",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "346",
-        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "id": "129",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "패배!"
+        "message": "불가사의 완료"
       },
       {
-        "id": "486",
-        "type": "NOTIFICATION_UNIT_LOST",
+        "id": "265",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "유닛 처치됨"
+        "message": "불가사의 완료"
       },
       {
-        "id": "487",
-        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
+        "id": "440",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "아디스 아바바 도시 총독 제거"
+        "message": "불가사의 완료"
       },
       {
-        "id": "488",
-        "type": "NOTIFICATION_GOVERNOR_IDLE",
+        "id": "601",
+        "type": "NOTIFICATION_CIVIC_DISCOVERED",
         "end_turn_blocking": "0",
-        "message": "한가한 총독"
-      },
-      {
-        "id": "489",
-        "type": "NOTIFICATION_CAPITAL_LOST",
-        "end_turn_blocking": "0",
-        "message": "수도 점령함"
+        "message": "군사 전통이(가) 연구 완료"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [
-      "EndGameMenu"
-    ],
+    "visible_popups": [],
     "cities": [
       {
-        "id": "65536",
-        "name": "LOC_CITY_NAME_ADDIS_ABABA",
-        "pop": "3",
+        "id": "131073",
+        "name": "LOC_CITY_NAME_JAMBI",
+        "pop": "4",
         "bq_size": "1",
-        "bq_hash": "0",
-        "can_builder": "false"
+        "bq_hash": "-798712536",
+        "can_builder": "true"
       }
     ],
-    "ready_units": []
+    "ready_units": [
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "34,8",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "1797587246"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "35,13",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "720899",
+        "type": "UNIT_SETTLER",
+        "coord": "40,12",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "655366",
+        "type": "UNIT_BUILDER",
+        "coord": "35,11",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "983051",
+        "type": "UNIT_WARRIOR",
+        "coord": "36,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      }
+    ]
   },
   "recent_turns": [
     {
-      "turn": 38,
-      "win_prob": 0.0182,
-      "actions": 12,
-      "blockers": 4,
-      "ended": true,
-      "ms": 2004.96
-    },
-    {
-      "turn": 39,
-      "win_prob": 0.0182,
-      "actions": 15,
-      "blockers": 4,
-      "ended": true,
-      "ms": 2174.13
-    },
-    {
-      "turn": 40,
-      "win_prob": 0.019,
-      "actions": 14,
-      "blockers": 4,
-      "ended": true,
-      "ms": 2173.74
-    },
-    {
       "turn": 41,
-      "win_prob": 0.019,
-      "actions": 17,
-      "blockers": 4,
+      "win_prob": 0.0226,
+      "actions": 15,
+      "blockers": 1,
       "ended": true,
-      "ms": 2370.91
+      "ms": 1546.58
     },
     {
       "turn": 42,
-      "win_prob": 0.0195,
-      "actions": 17,
-      "blockers": 5,
+      "win_prob": 0.0224,
+      "actions": 16,
+      "blockers": 0,
       "ended": true,
-      "ms": 2786.6
+      "ms": 1441.45
     },
     {
       "turn": 43,
-      "win_prob": 0.0194,
-      "actions": 19,
-      "blockers": 4,
+      "win_prob": 0.0224,
+      "actions": 15,
+      "blockers": 1,
       "ended": true,
-      "ms": 2654.26
+      "ms": 1679.31
     },
     {
       "turn": 44,
-      "win_prob": 0.0199,
-      "actions": 17,
-      "blockers": 4,
+      "win_prob": 0.0201,
+      "actions": 16,
+      "blockers": 0,
       "ended": true,
-      "ms": 2662.35
+      "ms": 1358.42
     },
     {
       "turn": 45,
       "win_prob": 0.0198,
-      "actions": 18,
-      "blockers": 5,
+      "actions": 29,
+      "blockers": 14,
       "ended": true,
-      "ms": 2781.96
+      "ms": 2925.29
     },
     {
       "turn": 46,
       "win_prob": 0.0197,
-      "actions": 13,
-      "blockers": 1,
+      "actions": 16,
+      "blockers": 0,
       "ended": true,
-      "ms": 1380.13
+      "ms": 1548.44
     },
     {
       "turn": 47,
-      "win_prob": 0.0196,
-      "actions": 15,
+      "win_prob": 0.0195,
+      "actions": 20,
+      "blockers": 3,
+      "ended": true,
+      "ms": 2035.2
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.019,
+      "actions": 16,
       "blockers": 1,
       "ended": true,
-      "ms": 1666.84
+      "ms": 2571.48
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0186,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1769.72
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0185,
+      "actions": 22,
+      "blockers": 6,
+      "ended": true,
+      "ms": 3688.21
     }
   ],
   "lua_log_tail": [
@@ -167,6 +200,6 @@
   ],
   "extra": {
     "won": false,
-    "victory_type": "DEFEAT_ELIMINATED"
+    "reason": "RESIGNED_HOPELESS(T50, P=1.8% x6T)"
   }
 }
