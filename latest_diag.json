@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_175313_g1",
-  "timestamp_utc": "2027-01-02T17:57:12.446819+00:00",
-  "reason": "RESIGNED_HOPELESS",
-  "turn": 50,
+  "run_id": "run_20270102_175745_g2",
+  "timestamp_utc": "2027-01-02T18:00:52.956619+00:00",
+  "reason": "GAME_OVER",
+  "turn": 47,
   "live_diag": {
     "meta": {
-      "turn": 50,
+      "turn": 47,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,159 +16,138 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "163",
+        "id": "253",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "245",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "id": "346",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
         "end_turn_blocking": "0",
-        "message": "불가사의 완료"
+        "message": "패배!"
       },
       {
-        "id": "298",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "381",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "400",
+        "id": "486",
         "type": "NOTIFICATION_UNIT_LOST",
         "end_turn_blocking": "0",
         "message": "유닛 처치됨"
       },
       {
-        "id": "401",
-        "type": "NOTIFICATION_UNIT_CAPTURED",
+        "id": "487",
+        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
         "end_turn_blocking": "0",
-        "message": "유닛 생포"
+        "message": "아디스 아바바 도시 총독 제거"
       },
       {
-        "id": "402",
-        "type": "NOTIFICATION_DROUGHT_CLEARED",
+        "id": "488",
+        "type": "NOTIFICATION_GOVERNOR_IDLE",
         "end_turn_blocking": "0",
-        "message": "반가운 비"
+        "message": "한가한 총독"
+      },
+      {
+        "id": "489",
+        "type": "NOTIFICATION_CAPITAL_LOST",
+        "end_turn_blocking": "0",
+        "message": "수도 점령함"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [],
+    "visible_popups": [
+      "EndGameMenu"
+    ],
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_STIRLING",
-        "pop": "4",
+        "name": "LOC_CITY_NAME_ADDIS_ABABA",
+        "pop": "3",
         "bq_size": "1",
-        "bq_hash": "313932809",
-        "can_builder": "true"
+        "bq_hash": "0",
+        "can_builder": "false"
       }
     ],
-    "ready_units": [
-      {
-        "id": "196608",
-        "type": "UNIT_SCOUT",
-        "coord": "55,19",
-        "moves": "3",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "851969",
-        "type": "UNIT_SETTLER",
-        "coord": "51,22",
-        "moves": "1",
-        "ready_to_select": "false",
-        "activity": "1797587246"
-      }
-    ]
+    "ready_units": []
   },
   "recent_turns": [
     {
-      "turn": 41,
-      "win_prob": 0.0176,
+      "turn": 38,
+      "win_prob": 0.0182,
       "actions": 12,
-      "blockers": 3,
+      "blockers": 4,
       "ended": true,
-      "ms": 1848.3
+      "ms": 2004.96
+    },
+    {
+      "turn": 39,
+      "win_prob": 0.0182,
+      "actions": 15,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2174.13
+    },
+    {
+      "turn": 40,
+      "win_prob": 0.019,
+      "actions": 14,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2173.74
+    },
+    {
+      "turn": 41,
+      "win_prob": 0.019,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2370.91
     },
     {
       "turn": 42,
-      "win_prob": 0.0178,
-      "actions": 16,
-      "blockers": 3,
+      "win_prob": 0.0195,
+      "actions": 17,
+      "blockers": 5,
       "ended": true,
-      "ms": 2184.06
+      "ms": 2786.6
     },
     {
       "turn": 43,
-      "win_prob": 0.0181,
-      "actions": 16,
+      "win_prob": 0.0194,
+      "actions": 19,
       "blockers": 4,
       "ended": true,
-      "ms": 2645.51
+      "ms": 2654.26
     },
     {
       "turn": 44,
-      "win_prob": 0.0178,
-      "actions": 18,
+      "win_prob": 0.0199,
+      "actions": 17,
       "blockers": 4,
       "ended": true,
-      "ms": 2643.15
+      "ms": 2662.35
     },
     {
       "turn": 45,
-      "win_prob": 0.0175,
-      "actions": 10,
-      "blockers": 2,
+      "win_prob": 0.0198,
+      "actions": 18,
+      "blockers": 5,
       "ended": true,
-      "ms": 2273.59
+      "ms": 2781.96
     },
     {
       "turn": 46,
-      "win_prob": 0.0172,
-      "actions": 7,
-      "blockers": 0,
+      "win_prob": 0.0197,
+      "actions": 13,
+      "blockers": 1,
       "ended": true,
-      "ms": 789.75
+      "ms": 1380.13
     },
     {
       "turn": 47,
-      "win_prob": 0.017,
-      "actions": 9,
-      "blockers": 0,
-      "ended": true,
-      "ms": 725.67
-    },
-    {
-      "turn": 48,
-      "win_prob": 0.017,
-      "actions": 9,
+      "win_prob": 0.0196,
+      "actions": 15,
       "blockers": 1,
       "ended": true,
-      "ms": 924.7
-    },
-    {
-      "turn": 49,
-      "win_prob": 0.017,
-      "actions": 9,
-      "blockers": 1,
-      "ended": true,
-      "ms": 889.04
-    },
-    {
-      "turn": 50,
-      "win_prob": 0.017,
-      "actions": 9,
-      "blockers": 1,
-      "ended": true,
-      "ms": 821.26
+      "ms": 1666.84
     }
   ],
   "lua_log_tail": [
@@ -188,6 +167,6 @@
   ],
   "extra": {
     "won": false,
-    "reason": "RESIGNED_HOPELESS(T50, P=1.7% x6T)"
+    "victory_type": "DEFEAT_ELIMINATED"
   }
 }

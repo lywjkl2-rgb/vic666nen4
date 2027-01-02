@@ -1,0 +1,172 @@
+{
+  "run_id": "run_20270102_175745_g2",
+  "timestamp_utc": "2027-01-02T18:00:52.956619+00:00",
+  "reason": "GAME_OVER",
+  "turn": 47,
+  "live_diag": {
+    "meta": {
+      "turn": 47,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "253",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "346",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "486",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      },
+      {
+        "id": "487",
+        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
+        "end_turn_blocking": "0",
+        "message": "아디스 아바바 도시 총독 제거"
+      },
+      {
+        "id": "488",
+        "type": "NOTIFICATION_GOVERNOR_IDLE",
+        "end_turn_blocking": "0",
+        "message": "한가한 총독"
+      },
+      {
+        "id": "489",
+        "type": "NOTIFICATION_CAPITAL_LOST",
+        "end_turn_blocking": "0",
+        "message": "수도 점령함"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [
+      "EndGameMenu"
+    ],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_ADDIS_ABABA",
+        "pop": "3",
+        "bq_size": "1",
+        "bq_hash": "0",
+        "can_builder": "false"
+      }
+    ],
+    "ready_units": []
+  },
+  "recent_turns": [
+    {
+      "turn": 38,
+      "win_prob": 0.0182,
+      "actions": 12,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2004.96
+    },
+    {
+      "turn": 39,
+      "win_prob": 0.0182,
+      "actions": 15,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2174.13
+    },
+    {
+      "turn": 40,
+      "win_prob": 0.019,
+      "actions": 14,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2173.74
+    },
+    {
+      "turn": 41,
+      "win_prob": 0.019,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2370.91
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0195,
+      "actions": 17,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2786.6
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0194,
+      "actions": 19,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2654.26
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0199,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2662.35
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0198,
+      "actions": 18,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2781.96
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0197,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1380.13
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0196,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1666.84
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "victory_type": "DEFEAT_ELIMINATED"
+  }
+}
