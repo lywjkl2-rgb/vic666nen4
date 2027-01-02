@@ -111,17 +111,27 @@ uv run vic6 play --turbo --max-turns 50 --no-auto-report
 
 ---
 
-## 5. 게임 종료 후 복기 · 회귀 픽스처 · 로컬 모델 재학습 루프
+## 5. 게임 종료 후 복기 · 회귀 픽스처 · 로컬 모델 재학습 루프 (복붙 0회!)
 
-실게임 1판 이상이 끝났거나 중간에 크게 밀린 판이 생겼다면 아래 **3단계 개선 루프**로 AI의 판단력과 승률 예측 정확도를 지속적으로 끌어올립니다.
+> **편의 기능**: 이제 `runs/<run_id>/turn_trace.jsonl` 같은 긴 파일 경로를 **전혀 복사·붙여넣기 할 필요가 없습니다.** 명령어에 경로를 비워두면 **가장 최근 판을 자동 선택**하고, 번호(`1`, `2`, `3`...)나 `--all` / `--from-runs`로 모든 기록을 자동 처리합니다.
+
+### Step 0. 기록된 판 목록 & 번호 확인 (`vic6 runs`)
+```powershell
+uv run vic6 runs
+```
+- `1번(최신)`, `2번(직전)`... 순서로 지도자·최종 턴·승패 상태가 깔끔하게 출력됩니다.
 
 ### Step 1. 스톡피쉬형 실수 복기 (`vic6 autopsy`)
 ```powershell
-# 기본 기준: 직전 턴 대비 승률 P(Win)가 -10%p 이상 급락한 블런더 턴 탐지
-uv run vic6 autopsy runs/<run_id>/turn_trace.jsonl
+# 가장 최근 판 자동 복기 (경로 입력 불필요!)
+uv run vic6 autopsy
 
-# 더 촘촘하게 -5%p 이상 하락한 턴까지 모두 보고 싶을 때
-uv run vic6 autopsy runs/<run_id>/turn_trace.jsonl --drop 0.05
+# 목록의 2번 판만 골라 복기 / 최근 3판 한 번에 복기
+uv run vic6 autopsy 2
+uv run vic6 autopsy --last 3
+
+# 더 촘촘하게 승률 -5%p 이상 하락 턴까지 보기
+uv run vic6 autopsy --drop 0.05
 ```
 - **무엇을 보여주나?**
   - 해당 판의 지도자/문명, 시작~종료 턴, 전체 승률 추이(`P(Win)`)와 최종 템포 점수
@@ -132,25 +142,24 @@ uv run vic6 autopsy runs/<run_id>/turn_trace.jsonl --drop 0.05
 
 ### Step 2. 블런더 턴을 영구 회귀 픽스처로 박제 (`vic6 export-regression`)
 ```powershell
-uv run vic6 export-regression runs/<run_id>/turn_trace.jsonl --out fixtures/regressions --drop 0.10
+# 가장 최근 판에서 블런더 자동 추출
+uv run vic6 export-regression
+
+# 지금까지 쌓인 모든 판에서 한 번에 추출 (추천!)
+uv run vic6 export-regression --all
 ```
 - **회귀 픽스처(Regression Fixture)란?**
   - 블런더가 발생했던 특정 턴의 상태 특징량·승률 낙폭·긴급 경보를 `fixtures/regressions/<run_id>_T<턴>.json` 형태의 **영구 시험지**로 저장해 두는 기능입니다.
 - **왜 필요한가?**
   - 나중에 전략 알고리즘이나 가중치를 수정했을 때, **과거에 크게 당했던 실수가 다시 재발하지 않는지** 자동으로 재검증하는 안전장치 역할을 합니다.
 
-### Step 3. 실게임 승패 로그를 합쳐 로컬 WinProb 모델 재학습 (`vic6 train-winprob`)
-먼저 `runs/<run_id>/match_outcome.json`에서 해당 판의 승리(`"won": true`) / 패배(`"won": false`) 여부를 확인한 뒤, 실게임 트레이스를 넘겨 재학습합니다. (`--trace-won`, `--trace-lost`는 **여러 판을 반복 지정**할 수 있습니다!)
-
+### Step 3. 실게임 승패 로그를 합쳐 로컬 WinProb 모델 재학습 (`vic6 train-winprob --from-runs`)
 ```powershell
-# 예: 실게임 승리 2판 + 패배 1판 로그를 합산해 로컬 모델 재학습
-uv run vic6 train-winprob --campaigns 140 `
-  --trace-won runs/run_20270102_010000_g1/turn_trace.jsonl `
-  --trace-won runs/run_20270102_023000_g2/turn_trace.jsonl `
-  --trace-lost runs/run_20270102_040000_g3/turn_trace.jsonl
+# runs/ 폴더의 모든 완료된 승리/패배 판(match_outcome.json)을 자동 스캔해 원클릭 재학습!
+uv run vic6 train-winprob --from-runs
 ```
 - **내부 동작**:
-  - 합성 시뮬레이션 캠페인(`--campaigns 140`, 승리+패배 균형 샘플) + 전달한 실게임 JSONL 로그를 합쳐 **L2-Logistic + Boosted-Stumps 앙상블 모델**을 로컬 CPU에서 수 초 만에 학습합니다.
+  - `runs/*/match_outcome.json`의 `won: true/false`를 자동으로 분류해 합성 시뮬레이션 캠페인(`--campaigns 140`)과 합산한 뒤 **L2-Logistic + Boosted-Stumps 앙상블 모델**을 로컬 CPU에서 수 초 만에 학습합니다.
   - 훈련/검증 데이터를 **게임 시드 단위로 엄격 분리**해 데이터 누수(과적합)를 원천 차단합니다.
   - 학습된 가중치는 [`models/civfish_winprob_v1.json`](../models/civfish_winprob_v1.json)에 저장되며, **다음 `vic6 play` / `vic6 advise` 실행부터 별도 설정 없이 자동 로드**됩니다.
 - **재학습 출력 지표 읽는 법**:
@@ -159,17 +168,17 @@ uv run vic6 train-winprob --campaigns 140 `
   - `ECE`: 확률 보정 오차 — "AI가 70%라고 말했을 때 실제로 70% 이기는가" (0에 가까울수록 정직함)
   - `추론속도`: 턴당 모델 계산 시간 (일반적으로 `< 0.1ms/턴`, 체감 지연 0)
 
-### 한눈에 보는 전체 성장 사이클
+### 한눈에 보는 전체 성장 사이클 (전부 복붙 없이 1줄 명령!)
 ```text
-[1] 실게임 터보 수집 (vic6 play --turbo --max-turns 300 --games 5)
+[1] 실게임 터보 수집     : uv run vic6 play --turbo --max-turns 300 --games 5
         │
         ├──▶ 멈춤/오류 시 ──▶ origin/live-diag 자동 업로드 ──▶ 원인 수정 & git pull
         ▼
-[2] 블런더 복기 (vic6 autopsy runs/<id>/turn_trace.jsonl)
+[2] 최신 판 블런더 복기  : uv run vic6 autopsy
         ▼
-[3] 실수 턴 회귀 픽스처 저장 (vic6 export-regression ...)
+[3] 회귀 픽스처 일괄 추출: uv run vic6 export-regression --all
         ▼
-[4] 실게임 승패 로그 합산 재학습 (vic6 train-winprob --trace-won ... --trace-lost ...)
+[4] 실게임 합산 재학습   : uv run vic6 train-winprob --from-runs
         ▼
     models/civfish_winprob_v1.json 자동 갱신 ──▶ [1]로 돌아가 실전 승률 상승 확인
 ```

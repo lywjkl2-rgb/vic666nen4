@@ -82,3 +82,97 @@ def test_stockfish_blunder_detector_identifies_win_prob_drop() -> None:
     assert blunders[0].turn == 52
     assert blunders[0].win_prob_delta == -0.22
     assert "CIVILIAN_AT_RISK" in blunders[0].critical_alerts
+
+
+def test_zero_copy_paste_runs_autopsy_export_and_train_from_runs(tmp_path: Path) -> None:
+    """Verify `runs`, `autopsy`, `export-regression`, and `train-winprob --from-runs` work with zero path copy-paste."""
+    import json
+
+    from click.testing import CliRunner
+
+    from vic6.cli import main as cli_main
+
+    runs_dir = tmp_path / "runs"
+
+    def _write_run(run_name: str, won: bool, wps: list[float]) -> None:
+        rdir = runs_dir / run_name
+        rdir.mkdir(parents=True)
+        lines: list[str] = []
+        for idx, wp in enumerate(wps, start=1):
+            rec = TurnTelemetryRecord(
+                run_id=run_name,
+                timestamp_utc="2027-01-02T00:00:00+00:00",
+                turn=idx,
+                civ_type="CIVILIZATION_ROME",
+                leader_type="LEADER_TRAJAN",
+                secret_societies_on=True,
+                monopolies_on=True,
+                features={"turn": float(idx), "my_cities": 2.0, "science_pt": 15.0},
+                win_probability=wp,
+                tempo_score=0.5,
+                estimated_victory_turn=230,
+                primary_victory_plan="SCIENCE",
+                phase="EXPANSION",
+                critical_alerts=("EARLY_RUSH_THREAT",) if wp < 0.4 else (),
+            )
+            lines.append(rec.model_dump_json())
+        (rdir / "turn_trace.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        (rdir / "match_outcome.json").write_text(
+            json.dumps(
+                {
+                    "run_id": run_name,
+                    "won": won,
+                    "victory_type": "VICTORY" if won else "DEFEAT",
+                    "final_turn": len(wps),
+                    "civ_type": "CIVILIZATION_ROME",
+                    "leader_type": "LEADER_TRAJAN",
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    _write_run("run_20270102_010000_g1", won=False, wps=[0.60, 0.58, 0.32])  # blunder T3 (-26%p)
+    _write_run("run_20270102_020000_g2", won=True, wps=[0.62, 0.68, 0.75])  # latest (#1), no blunder
+
+    runner = CliRunner()
+
+    # 1. `vic6 runs` lists latest (#1 = g2) and previous (#2 = g1)
+    r_list = runner.invoke(cli_main, ["runs", "--runs-dir", str(runs_dir)])
+    assert r_list.exit_code == 0, r_list.output
+    assert "run_20270102_020000_g2" in r_list.output
+    assert "run_20270102_010000_g1" in r_list.output
+
+    # 2. `vic6 autopsy` (no args -> auto-picks latest g2) and `vic6 autopsy 2` (picks g1 with blunder!)
+    r_auto1 = runner.invoke(cli_main, ["autopsy", "--runs-dir", str(runs_dir)])
+    assert r_auto1.exit_code == 0 and "run_20270102_020000_g2" in r_auto1.output
+    r_auto2 = runner.invoke(cli_main, ["autopsy", "2", "--runs-dir", str(runs_dir)])
+    assert r_auto2.exit_code == 0 and "Turn 3" in r_auto2.output
+
+    # 3. `vic6 export-regression --all` exports blunder from g1 without any path copy-paste!
+    fix_out = tmp_path / "fixtures"
+    r_exp = runner.invoke(
+        cli_main,
+        ["export-regression", "--all", "--runs-dir", str(runs_dir), "--out", str(fix_out)],
+    )
+    assert r_exp.exit_code == 0, r_exp.output
+    assert list(fix_out.glob("*.json"))
+
+    # 4. `vic6 train-winprob --from-runs` auto-ingests 1 won + 1 lost game without copy-pasting paths!
+    model_out = tmp_path / "winprob.json"
+    r_train = runner.invoke(
+        cli_main,
+        [
+            "train-winprob",
+            "--campaigns",
+            "8",
+            "--from-runs",
+            "--runs-dir",
+            str(runs_dir),
+            "--out",
+            str(model_out),
+        ],
+    )
+    assert r_train.exit_code == 0, r_train.output
+    assert "승리 1판 · 패배 1판 반영" in r_train.output
+    assert model_out.is_file()
+

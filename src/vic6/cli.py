@@ -531,18 +531,109 @@ def bench_deity(seeds: int, base_seed: int) -> None:
     )
 
 
+def _discover_run_traces(runs_dir: Path) -> list[Path]:
+    """Return all recorded `turn_trace.jsonl` files under `runs_dir`, newest first."""
+    if not runs_dir.is_dir():
+        return []
+    traces = [p for p in runs_dir.glob("*/turn_trace.jsonl") if p.is_file()]
+    traces.sort(key=lambda p: (p.parent.name, p.stat().st_mtime), reverse=True)
+    return traces
+
+
+def _resolve_trace_targets(
+    target: str | None,
+    *,
+    runs_dir: Path,
+    run_all: bool = False,
+    last_n: int | None = None,
+) -> list[Path]:
+    """Resolve optional path, 1-based run index ('1'=latest), run_id, --last N, or --all."""
+    discovered = _discover_run_traces(runs_dir)
+    if run_all:
+        return discovered
+    if target is None:
+        if not discovered:
+            return []
+        count = max(1, last_n) if last_n is not None else 1
+        return discovered[:count]
+
+    # 1-based shortcut index from `vic6 runs` (e.g. `vic6 autopsy 1` or `vic6 autopsy 2`)
+    if target.isdigit():
+        idx = int(target)
+        if 1 <= idx <= len(discovered):
+            return [discovered[idx - 1]]
+        raise click.BadParameter(
+            f"기록 번호 {idx}번을 찾을 수 없습니다 (현재 기록 {len(discovered)}건, `uv run vic6 runs`로 확인)."
+        )
+
+    cand = Path(target)
+    if cand.is_file():
+        return [cand]
+    if cand.is_dir() and (cand / "turn_trace.jsonl").is_file():
+        return [cand / "turn_trace.jsonl"]
+    by_id = runs_dir / target / "turn_trace.jsonl"
+    if by_id.is_file():
+        return [by_id]
+    raise click.BadParameter(
+        f"트레이스 파일을 찾을 수 없습니다: {target} (경로 없이 `uv run vic6 autopsy`로 최신 판 자동 선택 가능)"
+    )
+
+
+@main.command("runs")
+@click.option("--runs-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
+@click.option("--limit", default=15, show_default=True, help="Maximum recent runs to display")
+def list_runs(runs_dir: Path, limit: int) -> None:
+    """List recorded live runs with 1-based shortcut numbers (no path copy-paste needed)."""
+    import json
+
+    traces = _discover_run_traces(runs_dir)
+    if not traces:
+        click.echo(f"기록된 실행 로그가 없습니다 ({runs_dir}). 먼저 `uv run vic6 play --turbo`를 실행해 주세요.")
+        return
+
+    click.echo(f"=== [기록된 실게임 목록 | 총 {len(traces)}판 | 번호 1 = 가장 최신] ===")
+    for idx, trace in enumerate(traces[: max(1, limit)], start=1):
+        run_dir = trace.parent
+        outcome_file = run_dir / "match_outcome.json"
+        verdict = "미완료"
+        leader = "?"
+        final_turn = "?"
+        if outcome_file.is_file():
+            try:
+                data = json.loads(outcome_file.read_text(encoding="utf-8"))
+                won = data.get("won")
+                verdict = "승리" if won is True else ("패배" if won is False else str(data.get("ended_reason", "진행중")))
+                leader = str(data.get("leader_type", "?"))
+                final_turn = f"T{data.get('final_turn', '?')}"
+            except Exception:
+                pass
+        else:
+            recs = load_telemetry_jsonl(trace)
+            if recs:
+                leader = recs[-1].leader_type
+                final_turn = f"T{recs[-1].turn}"
+        click.echo(f"  [{idx:>2d}] {run_dir.name} | {leader} | {final_turn} | {verdict}")
+    click.echo("사용 예: `uv run vic6 autopsy` (최신) / `uv run vic6 autopsy 2` (2번) / `uv run vic6 export-regression`")
+
+
 @main.command("train-winprob")
 @click.option("--campaigns", default=140, show_default=True, help="Paired synthetic campaigns for training")
 @click.option("--out", "out_path", type=click.Path(path_type=Path), default=DEFAULT_MODEL_PATH, show_default=True)
+@click.option("--from-runs", is_flag=True, help="Auto-load all completed won/lost live matches from --runs-dir (no path copy-paste)")
+@click.option("--runs-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
 @click.option("--trace-won", multiple=True, type=click.Path(exists=True, path_type=Path), help="Optional won live JSONL traces")
 @click.option("--trace-lost", multiple=True, type=click.Path(exists=True, path_type=Path), help="Optional lost live JSONL traces")
 def train_winprob(
     campaigns: int,
     out_path: Path,
+    from_runs: bool,
+    runs_dir: Path,
     trace_won: tuple[Path, ...],
     trace_lost: tuple[Path, ...],
 ) -> None:
     """Train 100% local L2-Logistic + Boosted-Stumps WinProb Value Model (zero cloud API)."""
+    import json
+
     samples: list[TrainingSample] = []
     # Mix both CivFish & Naive runs so the model sees rich winning AND losing states!
     for i in range(campaigns):
@@ -558,11 +649,30 @@ def train_winprob(
                     )
                 )
 
+    won_paths: list[Path] = list(trace_won)
+    lost_paths: list[Path] = list(trace_lost)
+    if from_runs:
+        for trace in _discover_run_traces(runs_dir):
+            outcome_file = trace.parent / "match_outcome.json"
+            if not outcome_file.is_file():
+                continue
+            try:
+                meta = json.loads(outcome_file.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if meta.get("won") is True and trace not in won_paths:
+                won_paths.append(trace)
+            elif meta.get("won") is False and trace not in lost_paths:
+                lost_paths.append(trace)
+        click.echo(
+            f"[실게임 자동 스캔] {runs_dir}에서 완료된 승리 {len(won_paths)}판 · 패배 {len(lost_paths)}판 반영"
+        )
+
     next_seed = 900000
-    for p in trace_won:
+    for p in won_paths:
         samples.extend(samples_from_telemetry_records(load_telemetry_jsonl(p), won=True, seed=next_seed))
         next_seed += 1
-    for p in trace_lost:
+    for p in lost_paths:
         samples.extend(samples_from_telemetry_records(load_telemetry_jsonl(p), won=False, seed=next_seed))
         next_seed += 1
 
@@ -581,47 +691,83 @@ def train_winprob(
 
 
 @main.command("export-regression")
-@click.argument("trace_path", type=click.Path(exists=True, path_type=Path))
+@click.argument("target", required=False, default=None)
+@click.option("--runs-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
+@click.option("--all", "run_all", is_flag=True, help="Export regression fixtures from ALL recorded runs")
 @click.option("--out", "out_dir", type=click.Path(path_type=Path), default=Path("fixtures/regressions"), show_default=True)
 @click.option("--drop", default=0.10, show_default=True, help="Win-probability drop threshold")
-def export_regression(trace_path: Path, out_dir: Path, drop: float) -> None:
-    """Export blunder turns from a recorded `turn_trace.jsonl` into JSON regression fixtures."""
-    written = export_regression_fixtures_from_trace(trace_path, out_dir, drop_threshold=drop)
-    if not written:
-        click.echo(f"승률 -{drop * 100:.0f}%p 이상 블런더 없음 — 추출된 회귀 픽스처 0건.")
+def export_regression(
+    target: str | None,
+    runs_dir: Path,
+    run_all: bool,
+    out_dir: Path,
+    drop: float,
+) -> None:
+    """Export blunder turns into JSON regression fixtures (omit path to auto-pick latest run)."""
+    targets = _resolve_trace_targets(target, runs_dir=runs_dir, run_all=run_all)
+    if not targets:
+        click.echo(f"추출할 실행 기록이 없습니다 ({runs_dir}).")
         return
-    click.echo(f"회귀 테스트 픽스처 {len(written)}건 생성 완료:")
-    for path in written:
+
+    all_written: list[Path] = []
+    for trace_path in targets:
+        written = export_regression_fixtures_from_trace(trace_path, out_dir, drop_threshold=drop)
+        all_written.extend(written)
+
+    if not all_written:
+        click.echo(
+            f"대상 {len(targets)}판에서 승률 -{drop * 100:.0f}%p 이상 블런더 없음 — 추출된 회귀 픽스처 0건."
+        )
+        return
+    click.echo(f"대상 {len(targets)}판에서 회귀 테스트 픽스처 {len(all_written)}건 생성 완료:")
+    for path in all_written:
         click.echo(f"  - {path}")
 
 
 @main.command()
-@click.argument("trace_path", type=click.Path(exists=True, path_type=Path))
+@click.argument("target", required=False, default=None)
+@click.option("--runs-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
+@click.option("--last", "last_n", type=int, default=None, help="Analyze the latest N runs")
+@click.option("--all", "run_all", is_flag=True, help="Analyze ALL recorded runs")
 @click.option("--drop", default=0.10, show_default=True, help="Win-probability drop threshold for blunders")
-def autopsy(trace_path: Path, drop: float) -> None:
-    """Analyze a recorded `turn_trace.jsonl` and report Stockfish-style blunder turns."""
-    records = load_telemetry_jsonl(trace_path)
-    if not records:
-        click.echo("텔레메트리 레코드가 비어 있습니다.")
+def autopsy(
+    target: str | None,
+    runs_dir: Path,
+    last_n: int | None,
+    run_all: bool,
+    drop: float,
+) -> None:
+    """Analyze recorded match traces for blunder turns (omit path to auto-pick latest run!)."""
+    targets = _resolve_trace_targets(target, runs_dir=runs_dir, run_all=run_all, last_n=last_n)
+    if not targets:
+        click.echo(f"복기할 실행 기록이 없습니다 ({runs_dir}). 먼저 `uv run vic6 play --turbo`를 실행해 주세요.")
         return
 
-    first, last = records[0], records[-1]
-    click.echo(
-        f"=== [CivFish 복기] {first.leader_type} ({first.civ_type}) | "
-        f"T{first.turn} -> T{last.turn} ({len(records)}턴 기록) ==="
-    )
-    click.echo(
-        f"승률 추이: {first.win_probability * 100:.1f}% -> {last.win_probability * 100:.1f}% "
-        f"(최종 템포 {last.tempo_score:+.2f})"
-    )
-    blunders = detect_blunder_turns(records, drop_threshold=drop)
-    if not blunders:
-        click.echo(f"치명적 실수(승률 -{drop * 100:.0f}%p 이상 급락) 없음.")
-        return
-    click.echo(f"\n[탐지된 블런더 턴 ({len(blunders)}건)]")
-    for b in blunders:
-        alerts_txt = ", ".join(b.critical_alerts) if b.critical_alerts else "없음"
-        click.echo(f"  - {b.summary} | 긴급경보: {alerts_txt}")
+    for trace_path in targets:
+        records = load_telemetry_jsonl(trace_path)
+        if not records:
+            click.echo(f"[{trace_path.parent.name}] 텔레메트리 레코드가 비어 있습니다.")
+            continue
+
+        first, last = records[0], records[-1]
+        click.echo(
+            f"=== [CivFish 복기 | {trace_path.parent.name}] {first.leader_type} ({first.civ_type}) | "
+            f"T{first.turn} -> T{last.turn} ({len(records)}턴 기록) ==="
+        )
+        click.echo(
+            f"승률 추이: {first.win_probability * 100:.1f}% -> {last.win_probability * 100:.1f}% "
+            f"(최종 템포 {last.tempo_score:+.2f})"
+        )
+        blunders = detect_blunder_turns(records, drop_threshold=drop)
+        if not blunders:
+            click.echo(f"치명적 실수(승률 -{drop * 100:.0f}%p 이상 급락) 없음.")
+        else:
+            click.echo(f"[탐지된 블런더 턴 ({len(blunders)}건)]")
+            for b in blunders:
+                alerts_txt = ", ".join(b.critical_alerts) if b.critical_alerts else "없음"
+                click.echo(f"  - {b.summary} | 긴급경보: {alerts_txt}")
+        if len(targets) > 1:
+            click.echo("")
 
 
 @main.command("inspect-civ")
