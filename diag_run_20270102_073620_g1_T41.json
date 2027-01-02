@@ -1,0 +1,285 @@
+{
+  "run_id": "run_20270102_073620_g1",
+  "timestamp_utc": "2027-01-02T07:40:23.505641+00:00",
+  "reason": "TURN_END_BLOCKED",
+  "turn": 41,
+  "live_diag": {
+    "meta": {
+      "turn": 41,
+      "local_player_id": 0,
+      "is_turn_active_complete": "true",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "ENDTURN_BLOCKING_PRODUCTION",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_PRODUCTION",
+      "ENDTURN_BLOCKING_UNITS"
+    ],
+    "notifications": [
+      {
+        "id": "40",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "62",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "255",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "307",
+        "type": "NOTIFICATION_CIVIC_DISCOVERED",
+        "end_turn_blocking": "0",
+        "message": "초기 제국이(가) 연구 완료"
+      },
+      {
+        "id": "308",
+        "type": "NOTIFICATION_CIVIC_BOOST",
+        "end_turn_blocking": "0",
+        "message": "사회 제도 상승"
+      },
+      {
+        "id": "309",
+        "type": "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+        "end_turn_blocking": "-513644209",
+        "message": "생산 품목 선택"
+      },
+      {
+        "id": "364",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_KRAKOW",
+        "pop": "4",
+        "bq_size": "0",
+        "bq_hash": "0",
+        "can_builder": "true"
+      },
+      {
+        "id": "131073",
+        "name": "LOC_CITY_NAME_GDANSK",
+        "pop": "2",
+        "bq_size": "1",
+        "bq_hash": "-2025065568",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "51,20",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "48,21",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "589826",
+        "type": "UNIT_TRADER",
+        "coord": "49,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "1225574625"
+      },
+      {
+        "id": "327683",
+        "type": "UNIT_SLINGER",
+        "coord": "51,17",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "393220",
+        "type": "UNIT_SLINGER",
+        "coord": "55,17",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "458757",
+        "type": "UNIT_ARCHER",
+        "coord": "53,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "524294",
+        "type": "UNIT_SETTLER",
+        "coord": "53,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "655367",
+        "type": "UNIT_WARRIOR",
+        "coord": "51,19",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "720904",
+        "type": "UNIT_WARRIOR",
+        "coord": "52,19",
+        "moves": "1",
+        "ready_to_select": "false",
+        "activity": "1225574625"
+      },
+      {
+        "id": "786441",
+        "type": "UNIT_WARRIOR",
+        "coord": "52,20",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 32,
+      "win_prob": 0.0177,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1100.57
+    },
+    {
+      "turn": 33,
+      "win_prob": 0.0177,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1217.94
+    },
+    {
+      "turn": 34,
+      "win_prob": 0.0193,
+      "actions": 10,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1110.81
+    },
+    {
+      "turn": 35,
+      "win_prob": 0.019,
+      "actions": 9,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1436.52
+    },
+    {
+      "turn": 36,
+      "win_prob": 0.019,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 965.55
+    },
+    {
+      "turn": 37,
+      "win_prob": 0.0191,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1133.4
+    },
+    {
+      "turn": 38,
+      "win_prob": 0.0192,
+      "actions": 16,
+      "blockers": 4,
+      "ended": true,
+      "ms": 1531.15
+    },
+    {
+      "turn": 39,
+      "win_prob": 0.0197,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1094.21
+    },
+    {
+      "turn": 40,
+      "win_prob": 0.0198,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1105.78
+    },
+    {
+      "turn": 41,
+      "win_prob": 0.0215,
+      "actions": 46,
+      "blockers": 34,
+      "ended": false,
+      "ms": 4991.33
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "remaining_blockers": "NOTIFICATION_CHOOSE_CITY_PRODUCTION(생산 품목 선택), NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_PRODUCTION(FirstEndTurnBlocking), ENDTURN_BLOCKING_UNITS(EndTurnBlocking), CHOOSE_PRODUCTION(LOC_CITY_NAME_KRAKOW)",
+    "failed_actions": [],
+    "last_actions": [
+      "OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0",
+      "OK:unit_fortify:fortify:196608:ALERT",
+      "OK:unit_fortify:fortify:196608:ALERT"
+    ]
+  }
+}
