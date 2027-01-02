@@ -1,0 +1,236 @@
+{
+  "run_id": "run_20270102_124608_g3",
+  "timestamp_utc": "2027-01-02T12:56:23.900805+00:00",
+  "reason": "TURN_ADVANCE_STALL",
+  "turn": 77,
+  "live_diag": {
+    "meta": {
+      "turn": 77,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "41",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "75",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "173",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "800",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "1641",
+        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
+        "end_turn_blocking": "0",
+        "message": "유닛 진급 가능"
+      },
+      {
+        "id": "1696",
+        "type": "NOTIFICATION_CITY_RANGE_ATTACK",
+        "end_turn_blocking": "0",
+        "message": "도시 원거리 공격"
+      },
+      {
+        "id": "1711",
+        "type": "NOTIFICATION_TECH_DISCOVERED",
+        "end_turn_blocking": "0",
+        "message": "등자이(가) 연구 완료"
+      },
+      {
+        "id": "1719",
+        "type": "NOTIFICATION_PLAYER_MET",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 만남"
+      },
+      {
+        "id": "1720",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 접촉"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "131073",
+        "name": "LOC_CITY_NAME_BAGACUM",
+        "pop": "7",
+        "bq_size": "1",
+        "bq_hash": "-798712536",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "1441793",
+        "type": "UNIT_BUILDER",
+        "coord": "71,35",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "589830",
+        "type": "UNIT_ARCHER",
+        "coord": "72,33",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "917514",
+        "type": "UNIT_ARCHER",
+        "coord": "70,40",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "983051",
+        "type": "UNIT_ARCHER",
+        "coord": "73,29",
+        "moves": "1",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1179662",
+        "type": "UNIT_ARCHER",
+        "coord": "71,35",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1638418",
+        "type": "UNIT_ARCHER",
+        "coord": "73,31",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 68,
+      "win_prob": 0.0311,
+      "actions": 22,
+      "blockers": 1,
+      "ended": true,
+      "ms": 2388.51
+    },
+    {
+      "turn": 69,
+      "win_prob": 0.0308,
+      "actions": 27,
+      "blockers": 7,
+      "ended": true,
+      "ms": 3812.58
+    },
+    {
+      "turn": 70,
+      "win_prob": 0.0305,
+      "actions": 22,
+      "blockers": 1,
+      "ended": true,
+      "ms": 2574.31
+    },
+    {
+      "turn": 71,
+      "win_prob": 0.0314,
+      "actions": 31,
+      "blockers": 8,
+      "ended": true,
+      "ms": 3270.59
+    },
+    {
+      "turn": 72,
+      "win_prob": 0.0298,
+      "actions": 23,
+      "blockers": 0,
+      "ended": true,
+      "ms": 2647.16
+    },
+    {
+      "turn": 73,
+      "win_prob": 0.0281,
+      "actions": 17,
+      "blockers": 0,
+      "ended": true,
+      "ms": 2118.71
+    },
+    {
+      "turn": 74,
+      "win_prob": 0.0249,
+      "actions": 22,
+      "blockers": 4,
+      "ended": true,
+      "ms": 3080.51
+    },
+    {
+      "turn": 75,
+      "win_prob": 0.0218,
+      "actions": 17,
+      "blockers": 2,
+      "ended": true,
+      "ms": 3352.61
+    },
+    {
+      "turn": 76,
+      "win_prob": 0.0201,
+      "actions": 15,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1260.28
+    },
+    {
+      "turn": 77,
+      "win_prob": 0.0198,
+      "actions": 18,
+      "blockers": 2,
+      "ended": true,
+      "ms": 2081.02
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "remaining_blockers": "없음"
+  }
+}
