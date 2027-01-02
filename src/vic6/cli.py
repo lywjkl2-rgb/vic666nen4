@@ -214,6 +214,7 @@ def play(
 ) -> None:
     """Play turns autonomously on a loaded Civ 6 match (CivFish v1.0 Full Engine) and log JSONL telemetry."""
     from vic6.bridge.live_bridge import BlockerProbeResult, GameOverStatus
+    from vic6.bridge.win32_loadscreen import try_click_civ6_begin_game
     from vic6.domain.actions import DismissPopupAction
     from vic6.eval.diag_reporter import push_diag_to_git_branch, save_stall_diagnostic
 
@@ -226,6 +227,8 @@ def play(
         start_t = time.monotonic()
         last_log_t = start_t
         clicked_announced = False
+        win32_attempts = 0
+        last_click_detail = "NONE"
         while True:
             elapsed = time.monotonic() - start_t
             if timeout_s > 0 and elapsed >= timeout_s:
@@ -238,7 +241,7 @@ def play(
                 if ls_status == "CLICKED":
                     if not clicked_announced:
                         click.echo(
-                            "  [로딩 화면 자동 시작] '게임 시작(ActivateButton)' 버튼을 자동으로 클릭했습니다!"
+                            "  [로딩 화면 자동 시작] Lua '게임 시작(ActivateButton)' 버튼을 자동으로 클릭했습니다!"
                         )
                         clicked_announced = True
                     time.sleep(1.5)
@@ -246,8 +249,12 @@ def play(
                 pr = live_bridge.probe_blockers()
                 turn_ok = (st.turn <= 2) if require_early_turn else (st.turn >= 1)
                 if turn_ok:
-                    # Dismiss any Turn-1 intro modal (e.g. ExpansionIntro) blocking turn_ready.
-                    if not pr.turn_ready:
+                    # Dismiss any Turn-1 InGame intro modal (e.g. ExpansionIntro) blocking turn_ready.
+                    has_ingame_popup = any(
+                        b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP"
+                        for b in pr.blockers
+                    )
+                    if not pr.turn_ready and has_ingame_popup:
                         for b in pr.blockers:
                             if b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP":
                                 live_bridge.execute(
@@ -257,6 +264,22 @@ def play(
                         pr = live_bridge.probe_blockers()
                     if pr.turn_ready:
                         return True
+                    # Map is 100% loaded (units spawned, InGame active) but FrontEnd LoadScreen is waiting
+                    # for the '게임 시작' button click -> trigger safe Windows 11 auto-click!
+                    if st.my_units and not has_ingame_popup:
+                        sent, detail = try_click_civ6_begin_game(attempt=win32_attempts)
+                        win32_attempts += 1
+                        last_click_detail = detail
+                        if sent and not clicked_announced:
+                            click.echo(
+                                f"  [로딩 화면 자동 클릭] 맵 로딩 완료 감지 → '게임 시작' 버튼 클릭 전송 ({detail})"
+                            )
+                            clicked_announced = True
+                        elif sent and detail.startswith("foreground_click:"):
+                            click.echo(
+                                f"  [로딩 화면 자동 클릭] 유휴 상태 확인 → '게임 시작' 직접 클릭 완료 ({detail})"
+                            )
+                        time.sleep(1.0)
             except (FireTunerError, OSError, TimeoutError):
                 try:
                     live_bridge.close()
@@ -266,10 +289,9 @@ def play(
             now = time.monotonic()
             if now - last_log_t >= 30.0:
                 last_log_t = now
-                state_preview = ", ".join(list(live_bridge.client.lua_states.values())[:6]) or "연결 대기"
                 click.echo(
                     f"  [새 판 로딩 대기 중] {int(now - start_t)}초 경과 "
-                    f"(LoadScreen={ls_status}, Lua={state_preview}) — 자동 진입 대기 중 (Ctrl+C로 중단)"
+                    f"(LoadScreen={ls_status}, Win32={last_click_detail}) — 자동 진입 대기 중 (Ctrl+C로 중단)"
                 )
             time.sleep(2.0)
 

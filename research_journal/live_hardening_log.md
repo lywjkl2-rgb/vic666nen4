@@ -119,13 +119,21 @@
       - `mvp_runner.py`: 1차 생산 요청 후에도 `PRODUCTION` 블로커가 풀리지 않으면 같은 품목을 되풀이하지 않고 **확정 훈련 품목(`UNIT_BUILDER` → `UNIT_SCOUT` → `UNIT_WARRIOR`)으로 자동 회전 에스컬레이션**.
       - `diag_reporter.py` & `cli.py`: 진단 리포트에 모든 도시의 생산 큐 상태(`cities`: `bq_size`, `bq_hash`, `can_builder`)와 마지막 15개 실행 액션 결과(`last_actions`)까지 함께 기록하도록 강화.
 
-27. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
-    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **65/65 전체 통과** (T38 3중 생산 블로커 중복 제거·완공/구매전용 필터·`UNIT_BUILDER`→`UNIT_SCOUT` 회전 에스컬레이션 회귀 포함).
+27. **Windows 11 로딩 화면 `'게임 시작'` 실제 클릭 구현 (FireTuner FrontEnd 격리 우회)** ([`win32_loadscreen.py`](../src/vic6/bridge/win32_loadscreen.py), [`cli.py`](../src/vic6/cli.py))
+    - **원인**: 실게임 로그(`LoadScreen=NONE, Lua=Main State, DebugHotloadCache, ...`)로 확인한 결과, 맵 생성이 끝나 `InGame`이 올라오는 순간 FireTuner `LSQ:` 목록은 `InGame` 쪽 126개 Lua 상태만 노출하며, `'게임 시작'` 버튼이 들어있는 `FrontEnd/LoadScreen.lua`는 별도 FrontEnd UI 엔진에 격리되어 있어 Lua만으로는 버튼에 닿을 수 없었습니다.
+    - **수정**:
+      - FireTuner로 **맵 로딩 완료 시점**(`st.turn <= 2` & `len(st.my_units) >= 1` & `turn_ready == False` & `InGame` 팝업 0개)을 100% 정확히 감지한 직후, Windows 11 표준 `user32` Win32 API로 Civ 6 창(`HWND`)의 `'게임 시작'` 버튼 좌표(실측 비율 `x=38.44%, y=84.31%`, DPI Per-Monitor V2 보정)에 자동 클릭을 전달합니다.
+      - **2단계 안전 클릭**: 1단계는 포커스·마우스를 전혀 건드리지 않는 백그라운드 `PostMessageW`를 먼저 시도하고, DirectX가 백그라운드 클릭을 무시할 경우 **문명 6 창이 이미 활성 상태이거나 사용자가 5초 이상 자리를 비운 유휴 상태(`GetLastInputInfo() >= 5s`)일 때만** 문명 6 창에 물리 클릭을 전달한 뒤 원래 커서 위치로 즉시 복원합니다.
+
+28. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
+    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **66/66 전체 통과**.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **FrontEnd UI 격리 vs Win32 `HWND` 자동 클릭**: 문명 6는 메인 메뉴·로딩 화면(`FrontEnd`)과 실제 게임 화면(`InGame`)이 서로 다른 방에 격리되어 있어서 `InGame` 쪽 FireTuner에서는 로딩 화면 버튼을 직접 누를 수 없습니다. 대신 Windows 11이 관리하는 문명 6 창 고유 번호(`HWND`)를 찾아 `'게임 시작'` 버튼 위치에 클릭 신호를 직접 보내는 방식으로 해결했습니다.
+- **유휴 감지(`GetLastInputInfo`) & 2단계 안전 클릭**: 노트북으로 다른 작업 중일 때 갑자기 문명 6 창이 튀어나와 마우스를 뺏지 않도록, Windows의 마지막 키보드·마우스 입력 시각(`GetLastInputInfo`)을 확인해 **5초 이상 자리를 비웠거나 문명 6 창을 보고 있을 때만** 실제 클릭을 수행하고 원래 커서 자리로 되돌려 놓는 안전장치입니다.
 - **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
 - **중복 생산 요청(Duplicate `VALUE_EXCLUSIVE` Batch) & 중복 제거(Deduplication)**: 한 도시의 생산이 비면 문명 6가 알림·공식 블로커·도시별 블로커 3개를 동시에 띄우는데, 터보 모드에서 이 3개를 모두 "지금 대기열을 비우고 이걸로 덮어써라(`VALUE_EXCLUSIVE`)" 명령으로 한꺼번에 보내면 서로 덮어쓰거나 헛돌 수 있어, 도시당 딱 1번만 깔끔히 보내도록 묶은 처리입니다.
 - **생산 회전 에스컬레이션(Production Escalation)**: 1차로 시킨 건물·유닛 생산이 어떤 특수 조건 때문에 씹혀서 도시가 계속 비어 있으면, 똑같은 걸 3번 더 시키는 대신 **건설자 → 정찰병 → 전사**처럼 무조건 뽑을 수 있는 품목으로 차례대로 갈아타서 탈출하는 안전장치입니다.
@@ -146,7 +154,8 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 T38 수정은 **주방(도시 하노이)에 똑같은 주문서를 한 번에 3장씩 겹쳐 넣고, 재료가 떨어져도 계속 같은 메뉴만 재주문하던 실수를 고친 것**입니다.  
-이제는 한 도시당 **딱 1장의 깔끔한 주문서만** 넣고, 이미 다 지은 건물이나 현금 구매 전용 메뉴는 애초에 주문 목록에서 빼며, 혹시 1차 주문이 안 들어가면 **건설자 → 정찰병 → 전사**처럼 무조건 만들 수 있는 메뉴로 자동 전환해 절대 생산 칸이 빈 채 멈추지 않게 했습니다.
+비유하자면 문명 6의 로딩 화면('게임 시작' 버튼)은 **현관문 바깥쪽(`FrontEnd`)에 달려 있어서 집 안(`InGame` Lua)에서는 손이 닿지 않는 구조**였습니다.  
+그래서 이번에 **집 안에서 "손님 도착!(맵 로딩 완료)" 신호가 울리는 순간, Windows 11 도우미가 문명 6 창의 '게임 시작' 버튼 위치를 정확히 눌러 열어 주도록** 만들었습니다. 다만 사용자님이 다른 작업 중일 때 방해하면 안 되니, **5초 이상 키보드·마우스를 안 만지고 자리를 비웠거나 문명 6 창을 보고 있을 때만** 깔끔하게 대신 눌러 주고 커서도 제자리로 돌려놓습니다.
+
 
 

@@ -210,3 +210,20 @@ def test_online_speed_normalization_and_offmap_spy_guard() -> None:
     assert ev.estimated_victory_turn is not None and ev.estimated_victory_turn < 200
 
 
+def test_win32_loadscreen_begin_game_button_geometry_and_safe_noop() -> None:
+    """Verify Civ 6 LoadScreen Begin Game button ratios match 1080p hitbox and safely no-op on Linux."""
+    from vic6.bridge.win32_loadscreen import compute_begin_game_points, try_click_civ6_begin_game
+
+    pts = compute_begin_game_points(1920, 1080)
+    assert len(pts) == 3
+    cx, cy = pts[0]
+    # Exact center measured on user's Civ 6 screen: ~38.4% x, ~84.3% y (inside 284x82px ribbon)
+    assert 720 <= cx <= 760
+    assert 895 <= cy <= 925
+    assert compute_begin_game_points(0, 0) == []
+
+    # Safe cross-platform no-op on Linux CI/VM
+    sent, detail = try_click_civ6_begin_game(attempt=0)
+    assert sent is False and detail == "non_windows"
+
+
