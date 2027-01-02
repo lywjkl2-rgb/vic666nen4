@@ -207,6 +207,12 @@ if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
         end
     end
 end
+if UI ~= nil and InterfaceModeTypes ~= nil and UI.GetInterfaceMode ~= nil and InterfaceModeTypes.CINEMATIC ~= nil then
+    local okM, curMode = pcall(UI.GetInterfaceMode)
+    if okM and curMode == InterfaceModeTypes.CINEMATIC then
+        add_state_blocker("CINEMATIC_POPUP", 0, "CINEMATIC_MODE", true)
+    end
+end
 
 -- 2. Entity-ID helpers (real Civ 6: ONLY emit when official blocker is active; offline mock: direct checks)
 if pPlayer ~= nil then

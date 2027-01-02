@@ -263,6 +263,7 @@ class TurnRunner:
                 and b.blocker_type.upper() in ("CINEMATIC_POPUP", "DIPLOMACY_SESSION")
             )
             or "WORLD_CONGRESS" in b.blocker_type.upper()
+            or "GIVE_INFLUENCE_TOKEN" in b.blocker_type.upper()
             or b.blocker_type.upper().startswith("BLOCKING_")
         )
         if not hold_blockers:
@@ -504,6 +505,7 @@ class TurnRunner:
                             and b.blocker_type.upper() in ("CINEMATIC_POPUP", "DIPLOMACY_SESSION")
                         )
                         or "WORLD_CONGRESS" in b.blocker_type.upper()
+                        or "GIVE_INFLUENCE_TOKEN" in b.blocker_type.upper()
                         or b.blocker_type.upper().startswith("BLOCKING_")
                         for b in wait_probe.blockers
                     )

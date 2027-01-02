@@ -380,26 +380,28 @@ def discover_builder_tasks(state: GameState, profile: CivProfile) -> list[Builde
                 )
                 continue
 
-        # 3. HIGH: Unimproved Luxury or Strategic resource
+        # 3. HIGH: Unimproved Luxury or Strategic resource (only if improvement tech is unlocked!)
         if tile.resource is not None and tile.improvement is None and not tile.is_water:
             imp = _improvement_for_tile(tile)
-            is_lux = tile.resource in LUXURY_INDUSTRY_BONUSES
-            tasks.append(
-                BuilderTask(
-                    coord=tile.coord,
-                    task_kind="IMPROVE",
-                    improvement_type=imp,
-                    priority=86.0 if is_lux else 80.0,
-                    rationale=f"미개선 자원({tile.resource}) -> {imp}",
+            if _improvement_tech_unlocked(state, imp):
+                is_lux = tile.resource in LUXURY_INDUSTRY_BONUSES
+                tasks.append(
+                    BuilderTask(
+                        coord=tile.coord,
+                        task_kind="IMPROVE",
+                        improvement_type=imp,
+                        priority=86.0 if is_lux else 80.0,
+                        rationale=f"미개선 자원({tile.resource}) -> {imp}",
+                    )
                 )
-            )
-            continue
+                continue
 
         # 4. HIGH: Magnus (+50%) Woods Chop (respecting Brazil / Vietnam / Bull Moose preserve!)
         if (
             tile.feature == "FEATURE_FOREST"
             and tile.improvement is None
             and tile.resource is None
+            and _improvement_tech_unlocked(state, "IMPROVEMENT_MINE")
             and not profile.district_rules.require_feature_woods_rainforest_marsh
             and profile.settle_modifiers.appeal_priority < 0.8
             and magnus_cities
@@ -420,9 +422,9 @@ def discover_builder_tasks(state: GameState, profile: CivProfile) -> list[Builde
                 )
                 continue
 
-        # 5. NORMAL: Hills Mine or Flatland Farm
+        # 5. NORMAL: Hills Mine (requires Mining) or Flatland Farm (always unlocked)
         if tile.improvement is None and not tile.is_water and tile.resource is None:
-            if tile.is_hills:
+            if tile.is_hills and _improvement_tech_unlocked(state, "IMPROVEMENT_MINE"):
                 tasks.append(
                     BuilderTask(
                         coord=tile.coord,
@@ -447,6 +449,23 @@ def discover_builder_tasks(state: GameState, profile: CivProfile) -> list[Builde
     return tasks
 
 
+def _improvement_tech_unlocked(state: GameState, imp: str) -> bool:
+    """Return True if the tech required for `imp` is unlocked (or omitted in sparse unit tests)."""
+    req_map = {
+        "IMPROVEMENT_MINE": "TECH_MINING",
+        "IMPROVEMENT_PASTURE": "TECH_ANIMAL_HUSBANDRY",
+        "IMPROVEMENT_CAMP": "TECH_ANIMAL_HUSBANDRY",
+        "IMPROVEMENT_PLANTATION": "TECH_IRRIGATION",
+        "IMPROVEMENT_QUARRY": "TECH_MASONRY",
+        "IMPROVEMENT_FISHING_BOATS": "TECH_SAILING",
+        "IMPROVEMENT_LUMBER_MILL": "TECH_MACHINERY",
+    }
+    req = req_map.get(imp)
+    if req is None or req not in state.empire.techs:
+        return True
+    return _tech_done(state, req)
+
+
 def plan_builder_actions(
     state: GameState,
     profile: CivProfile,
@@ -469,6 +488,7 @@ def plan_builder_actions(
     actions: list[Action] = []
     traces: list[DecisionTrace] = []
     claimed_coords: set[HexCoord] = set()
+    reserved_steps: set[HexCoord] = set()
 
     for builder in builders:
         scored: list[tuple[float, BuilderTask]] = []
@@ -495,8 +515,11 @@ def plan_builder_actions(
                     unit_id=builder.unit_id, improvement_type=best_task.improvement_type
                 )
         else:
-            step = _step_builder_toward(builder, best_task.coord, state)
+            step = _step_builder_toward(
+                builder, best_task.coord, state, reserved_steps=reserved_steps
+            )
             if step is not None:
+                reserved_steps.add(step)
                 act = UnitMoveAction(unit_id=builder.unit_id, target=step)
 
         if act is not None:
@@ -518,7 +541,20 @@ def plan_builder_actions(
     return actions, traces
 
 
-def _step_builder_toward(builder: UnitState, goal: HexCoord, state: GameState) -> HexCoord | None:
+def _step_builder_toward(
+    builder: UnitState,
+    goal: HexCoord,
+    state: GameState,
+    *,
+    reserved_steps: set[HexCoord] | None = None,
+) -> HexCoord | None:
+    enemy_coords = {e.coord for e in state.visible_enemy_units}
+    other_civs = {
+        u.coord
+        for u in state.my_units
+        if u.is_civilian and u.unit_id != builder.unit_id and u.coord != builder.coord
+    }
+    taken = reserved_steps or set()
     best: HexCoord | None = None
     best_d = hex_distance(builder.coord, goal, map_width=state.map_width, wrap_x=state.wrap_x)
     for nb in builder.coord.neighbors(
@@ -526,6 +562,8 @@ def _step_builder_toward(builder: UnitState, goal: HexCoord, state: GameState) -
     ):
         t = state.tile_at(nb)
         if t is None or tile_movement_cost(t) is None:
+            continue
+        if nb in enemy_coords or nb in other_civs or nb in taken:
             continue
         d = hex_distance(nb, goal, map_width=state.map_width, wrap_x=state.wrap_x)
         if d < best_d:

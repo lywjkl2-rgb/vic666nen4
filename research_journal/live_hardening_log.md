@@ -158,13 +158,29 @@
       - **1단계(백그라운드 무간섭)**: 스캔코드 `0x01`이 포함된 정식 `WM_KEYDOWN`/`WM_KEYUP`(`VK_ESCAPE`) + 클라이언트 클릭을 전송(해상도·DPI·창 위치와 무관하게 `LoadScreen.lua`가 로딩 완료 시 즉시 `OnActivateButtonClicked()` 실행, 로딩 중에는 무해하게 무시).
       - **2단계(하드웨어 `SendInput`)**: 문명 6 활성 상태 또는 사용자 유휴 `2초` 이상 시, Windows 11 `Alt` 키 잠금 해제 + 양방향 `AttachThreadInput`으로 문명 6 창 포커스(`fg=OK/FAIL` 로그 출력) → 하드웨어 `SendInput` `VK_ESCAPE` → DX12 호버 인식용 미세 이동(`+2/-2px`) 후 `SendInput` 100ms 홀드 클릭 수행.
 
-33. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
-    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **69/69 전체 통과**.
+33. **5연속 무인 주행 잔여 정지 2건 제거 (T6 강 범람 `CINEMATIC` & T108 전쟁 직후 `GIVE_INFLUENCE_TOKEN`)** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+    - **원인**: 5연속 자동 주행 중 `g3`(T6 마케도니아 펠라)는 강 범람 알림(`NOTIFICATION_RIVER_FLOODS_SEV0`) 직후 `interface_mode=CINEMATIC` 상태로 카메라가 잠겼고, `g1`(T108 일본 교토)는 AI 선전포고 직후 전원 전쟁 도시국가의 `ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN`이 `turn_ready=False` 중에 떠서 비동기 해제 목록에 잡히지 않았습니다.
+    - **수정**: `blocker_probe.lua`가 `InterfaceModeTypes.CINEMATIC`을 직접 감지해 `CINEMATIC_POPUP|CINEMATIC_MODE`로 보고하고, `clear_stuck_leader_scene()`과 `CINEMATIC_POPUP` 해제기가 `Events.StopAllCameraAnimations()` + `UI.SetInterfaceMode(SELECTION)` + `UIManager:DisablePopupQueue(false)`를 일괄 실행. `mvp_runner.py`의 `has_holds`에 `GIVE_INFLUENCE_TOKEN`을 추가해 `turn_ready=False` 중에도 즉시 해제.
+
+34. **신 난이도 초반 생존·확장 전략 근본 보강 (고대 성벽·방어선·건설자 6기 적체 방지·2호 도시 정착)** ([`early_survival.py`](../src/vic6/tactics/early_survival.py), [`civfish_planner.py`](../src/vic6/engine/civfish_planner.py), [`production_roi.py`](../src/vic6/economy/production_roi.py), [`settle_planner.py`](../src/vic6/tactics/settle_planner.py), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+    - **원인**: 5판 중 `g1`(T108)·`g2`(T58)·`g4`(T53)·`g5`(T50) 4판 모두 1도시 상태로 50~58턴 신 난이도 AI 러시에 멸망했고, 1판 교토에는 건설자 6기가 겹쳐 멈춰 있었습니다. 원인 분석 결과 ① `civfish_planner.py`가 `DEFENSIVE_ALERT` 태세에서 방어 생산을 건너뛰어 궁수·성벽 없이 40~50턴을 맞았고, ② 코드 전체에 **고대 성벽(`BUILDING_WALLS`)** 생산이 없었으며, ③ Lua 생산 폴백에 건설자 상한이 없고 미해금 타일 시설(재배지·채석장 등)로 건설자가 이동해 헛돌았고, ④ 확장 개척자가 합법 타일 위에 서고도 더 먼 타일을 쫓아 방황했습니다.
+    - **수정**:
+      - `early_survival.py` & `civfish_planner.py`: `EMERGENCY_SURVIVAL`뿐 아니라 `DEFENSIVE_ALERT`에서도 **궁수 2~3기 + 석공술 해금 시 고대 성벽(`BUILDING_WALLS`) 최우선 건설**을 강제하고, 포위되지 않은 상태(`nearest_enemy > 3`)에서 방어선 확보 후 **2호 도시 개척자**를 생산하도록 개선.
+      - `action_compiler.py` & `production_roi.py`: Lua 생산 폴백에 `builder_capped()`(`max(2, 도시수 × 2)`) 상한 도입, 건설자 임무에 해금 기술 필터(`_improvement_tech_unlocked`) + 민간 유닛 충돌 회피 + `UnitOperationResults.BEST_IMPROVEMENT` 자동 폴백 추가.
+      - `settle_planner.py`: 확장 개척자가 이미 합법 정착 타일 위에 서 있으면 정착 보너스(`+4.0`, 1도시 T35+ 시 `+12.0`)를 부여하고 경로 차단 시 즉시 정착(`UnitFoundCityAction`).
+
+35. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py), [`test_economy_phase3.py`](../tests/test_economy_phase3.py))
+    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` 전체 통과.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **로컬 승률 평가기 재학습(`train-winprob`) vs 전략 플래너(`CivFishPlanner`)**:
+  - **재학습(`train-winprob`)**은 바둑의 **형세 판단기(가치망)**처럼 현재 판세를 보고 "지금 승률 65% vs 18%"를 더 정확히 맞히도록 **판단 눈금(가중치)**을 보정합니다.
+  - 반면 **"고대 성벽을 짓자", "건설자를 6기씩 뽑지 말자", "개척자가 합법 땅에 도착하면 바로 도시를 세우자", "강 범람 시네마틱 락을 풀자"** 같은 구체적 행동 규칙은 **전략 플래너(코드)**와 **브리지**가 담당하므로, 코드 패치와 데이터 재학습을 함께 돌릴 때 승률이 폭발적으로 오릅니다.
+- **`UnitOperationResults.BEST_IMPROVEMENT`**: 문명 6 엔진이 "지금 이 건설자가 서 있는 타일에서 현재 기술로 당장 지을 수 있는 가장 좋은 시설"을 직접 계산해 돌려주는 공식 값입니다.
+- **`InterfaceModeTypes.CINEMATIC` 락**: 강 범람·자연 경관 연출 시 카메라가 시네마틱 모드로 전환되었다가 드물게 `SELECTION` 모드로 복귀하지 못해 턴 진행이 멈추는 현상입니다.
 - **`FrontEnd/LoadScreen.lua` `VK_ESCAPE` 단축키**: 문명 6 공식 로딩 화면 코드에 내장된 기능으로, 맵 로딩이 100% 끝났을 때 `ESC` 키를 누르면 마우스로 `'게임 시작'` 버튼을 클릭한 것과 똑같은 `OnActivateButtonClicked()`가 실행됩니다(로딩 중에는 아무 일도 안 일어납니다). 모니터 해상도나 배율(DPI)이 달라도 좌표가 어긋날 일이 없습니다.
 - **`SendInput` & 64비트 `ctypes` 시그니처**: Windows 11과 DirectX 12 게임이 "진짜 키보드·마우스 하드웨어에서 온 입력"으로 인정하는 공식 Win32 API입니다. 구형 `mouse_event`나 32비트 기본 인자 변환은 DX12 창에서 무시되거나 64비트 창 핸들(`HWND`)이 잘릴 수 있어, `argtypes`/`restype`을 64비트로 고정하고 `SendInput`으로 교체했습니다.
 - **`CanProduce(hash, true)` + `CanProduce(hash, false, true)` 이중 검사**: 문명 6 생산창(`ProductionPanel.lua`)이 사용하는 공식 2단 검사입니다. 첫 번째 `true`가 "이 도시에 조건(강 인접·선행 기술 등)이 맞아 목록에 뜰 자격이 있는지", 두 번째 `(false, true)`가 "지금 당장 자원·인구 부족 없이 누를 수 있는지"를 확인합니다. 둘 다 통과해야 진짜 생산 가능한 품목입니다.
@@ -195,9 +211,9 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 두 수정은:
-1. **크라쿠프 41턴 생산 정지**: 강도 없는 도시에서 계속 "물레방아 지어줘!"라고 주문하고, 대안으로 "그럼 건설자 뽑아줘"라고 할 때는 구매용 주문서 양식(`PARAM_MILITARY_FORMATION_TYPE`)을 잘못 써서 거절당하던 실수를 Firaxis 공식 생산창 양식과 100% 똑같이 교정한 것입니다.
-2. **로딩 화면 자동 진입**: 문명 6 공식 문 열쇠가 사실 Enter/Space가 아니라 **`ESC`(`VK_ESCAPE`)**였고, DX12 게임 창은 장난감 클릭(`mouse_event`)을 무시하고 진짜 하드웨어 입력(`SendInput`)만 받아들인다는 점을 확인해 **공식 `ESC` 열쇠 + DX12 정품 클릭**으로 교체한 것입니다.
+비유하자면 이번 패치는 **신 난이도에서 성벽도 없이 집 한 채(1도시)에 인부(건설자)만 6명 뽑아놓고 50턴마다 이웃 깡패(AI)에게 털리던 초보 운영을 고친 것**입니다!  
+이제는 이웃이 군사를 모으기 시작하면(`DEFENSIVE_ALERT`) **궁수 2~3기 + 고대 성벽**으로 방어막을 먼저 치고, 인부는 꼭 필요한 만큼만 뽑아 실제로 일하게 하며, 개척자가 좋은 땅에 도착하면 망설이지 않고 **2·3호 도시를 바로 세우도록** 업그레이드했습니다. (동시에 강 범람 카메라 멈춤과 전쟁 직후 사절 알림 2건도 마저 제거했습니다.)
+
 
 
 

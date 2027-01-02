@@ -352,9 +352,18 @@ def plan_settler_action(
         else:
             turns_delay = max(1, (dist + 1) // 2) if is_expansion else dist
 
-        candidates.append(
-            evaluate_settle_site(coord, state, profile, turns_to_settle=turns_delay)
-        )
+        ev_site = evaluate_settle_site(coord, state, profile, turns_to_settle=turns_delay)
+        if is_expansion and dist == 0:
+            # Avoid infinite wandering when already standing on a valid expansion hex (especially 1-city T35+!)
+            here_bonus = 12.0 if (len(state.my_cities) == 1 and state.standard_turn >= 35) else 4.0
+            ev_site = SettleSiteEvaluation(
+                coord=ev_site.coord,
+                turns_to_settle=ev_site.turns_to_settle,
+                total_score=round(ev_site.total_score + here_bonus, 2),
+                components={**ev_site.components, "settle_here_tempo": here_bonus},
+                rationale=ev_site.rationale,
+            )
+        candidates.append(ev_site)
 
     if not candidates:
         # Fallback for cramped fogged starts: march Settler outward away from our nearest city!
@@ -368,10 +377,14 @@ def plan_settler_action(
     if reserved_targets is not None:
         reserved_targets.add(candidates[0].coord)
 
+    can_settle_here = is_legal_settle_tile(settler.coord, state)
+
     def _action_for_site(site: SettleSiteEvaluation) -> Action:
         if site.coord == settler.coord:
             return UnitFoundCityAction(unit_id=settler.unit_id)
         step = _first_step_toward(settler, site.coord, state, allow_water=False)
+        if step is None and can_settle_here:
+            return UnitFoundCityAction(unit_id=settler.unit_id)
         return UnitMoveAction(unit_id=settler.unit_id, target=step or site.coord)
 
     pv = [

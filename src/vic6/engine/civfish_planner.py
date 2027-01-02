@@ -138,8 +138,8 @@ class CivFishPlanner:
         assigned_city_ids.update(loy_cities)
         handled_unit_ids.update(loy_units)
 
-        # 8. City Production & Endgame Finishers (Emergency Survival ALWAYS overrides!)
-        if assessment.stance == SurvivalStance.EMERGENCY_SURVIVAL:
+        # 8. City Production & Endgame Finishers (Emergency Survival overrides; Defensive Alert enforces Walls/Archers floor!)
+        if assessment.stance in (SurvivalStance.EMERGENCY_SURVIVAL, SurvivalStance.DEFENSIVE_ALERT):
             surv_acts, surv_traces = plan_survival_production_and_purchases(
                 state, profile, assessment
             )
@@ -149,7 +149,7 @@ class CivFishPlanner:
                 cid = getattr(a, "city_id", None)
                 if isinstance(cid, int):
                     assigned_city_ids.add(cid)
-        else:
+        if assessment.stance != SurvivalStance.EMERGENCY_SURVIVAL:
             # 8A. Endgame Victory Finisher (Science Spaceports/Lasers/Royal Society, Culture Turbo, Diplo)
             finisher: EndgameFinisherResult | None = None
             if victory_plan.primary_path == VictoryPath.DIPLOMACY:
