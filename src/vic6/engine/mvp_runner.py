@@ -445,10 +445,11 @@ class TurnRunner:
             advanced = False
             game_ended = False
 
+            turn_fn = getattr(self.bridge, "get_current_turn", None)
             while time.monotonic() < deadline:
                 time.sleep(eff_poll_s)
-                next_state = self.bridge.capture_state()
-                if next_state.turn > prev_turn:
+                cur_turn = int(turn_fn()) if callable(turn_fn) else self.bridge.capture_state().turn
+                if cur_turn > prev_turn:
                     # Wait briefly for the new turn's start-of-turn events (Era/Tech/Dedication) to settle.
                     settle_deadline = time.monotonic() + 3.0
                     while time.monotonic() < settle_deadline:
@@ -471,23 +472,40 @@ class TurnRunner:
                         game_ended = True
                         break
                     wait_probe = self.bridge.probe_blockers()
-                    profile = resolve_civ_profile(
-                        next_state.empire.civ_type, next_state.empire.leader_type
+                    has_holds = any(
+                        (
+                            b.source == "STATE_BLOCKER"
+                            and b.blocker_type.upper() in ("CINEMATIC_POPUP", "DIPLOMACY_SESSION")
+                        )
+                        or "WORLD_CONGRESS" in b.blocker_type.upper()
+                        for b in wait_probe.blockers
                     )
-                    # 1. Clear mid-AI-turn locking popups, diplomacy sessions, or World Congress!
-                    if self._clear_async_holds(wait_probe, next_state, profile):
-                        same_turn_ready_since = None
-                        continue
+                    if has_holds:
+                        next_state = self.bridge.capture_state()
+                        profile = resolve_civ_profile(
+                            next_state.empire.civ_type, next_state.empire.leader_type
+                        )
+                        # 1. Clear mid-AI-turn locking popups, diplomacy sessions, or World Congress!
+                        if self._clear_async_holds(wait_probe, next_state, profile):
+                            same_turn_ready_since = None
+                            continue
                     # 2. If engine returned control to prev_turn (e.g. popup closed or unit stopped short),
                     #    resolve newly surfaced blockers and re-issue EndTurnAction cleanly.
                     if wait_probe.turn_ready:
                         if same_turn_ready_since is None:
                             same_turn_ready_since = now
-                        elif now - same_turn_ready_since >= (1.2 if self.turbo else 2.0) and recovery_attempts < 3:
+                        elif (
+                            now - same_turn_ready_since >= (1.2 if self.turbo else 2.0)
+                            and recovery_attempts < 3
+                        ):
                             from vic6.domain.actions import DismissPopupAction
 
                             recovery_attempts += 1
                             same_turn_ready_since = None
+                            next_state = self.bridge.capture_state()
+                            profile = resolve_civ_profile(
+                                next_state.empire.civ_type, next_state.empire.leader_type
+                            )
                             soft_units = frozenset(
                                 {
                                     "UNIT_NEEDS_ORDERS",

@@ -81,8 +81,16 @@
     - **단일 왕복 Lua 배치 실행(`execute_batch`)**: 한 턴의 계획 액션(최대 12개 청크)을 격리된 `pcall(function() ... end)` 묶음으로 1번의 FireTuner TCP 왕복에 일괄 실행하고, 터보 모드에서는 턴당 중복 맵 재스캔을 생략·폴링 간격을 `0.25s → 0.08s`, 대기 시간을 `0.20s → 0.05s`로 단축.
     - **승패 자동 라벨링 & 무인 연속 주행**: `check_game_over()`(`Players[localID]:IsAlive()`, `Game.GetWinningTeam()`, `/InGame/EndGameMenu`)로 게임 종료를 자동 감지해 `runs/<run_id>/match_outcome.json`에 승패·승리 유형·최종 턴을 자동 기록하며, `--games N` 지정 시 공식 `Network.RestartGame()`으로 다음 판을 자동 재시작·재연결.
 
-20. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
-    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **58/58 전체 통과**.
+20. **모달/비밀결사/외교 팝업 25종 탐지 확장 & AI 턴 초경량 폴링 (`get_current_turn`)** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - **원인**: 15턴 AI 턴 전환 중 `turn_ready=False`, `잔여 블로커: 없음`으로 멈춘 현상은 기존 5종 목록 외 팝업(`SecretSocietyPopup`, `CreateCorporationPopup`, `LeaderScene`, `DiplomacyActionView`, `DiplomacyDealView`, `EraCompletePopup`, `TechCivicCompletedPopup`, `BoostUnlockedPopup`, `AdvisorPopup` 등)이 열리거나, AI 턴 대기 중 4,500타일 전체 `capture_state()`를 반복 호출해 UI 스레드에 부하를 준 영향입니다.
+    - **수정**: 탐지 대상을 25종 전체 모달/외교 팝업으로 확장하고, `LeaderScene`/`DiplomacyActionView` 닫기 시 전체 생존 플레이어 외교 세션 종료 + 8종 표준 닫기 버튼(`Close`/`CloseButton`/`OkButton`/`ConfirmButton`/`ContinueButton`/`ModalScreenClose`/`DismissButton`/`GoodbyeButton`) + `UIManager:DequeuePopup` 폴백 추가. AI 턴 대기 중에는 전체 맵 스캔 대신 2ms짜리 `get_current_turn()`만 폴링.
+
+21. **무충돌 Git 자동 진단 리포터 (`--auto-report` → `origin/live-diag` 브랜치 & `vic6 report-diag`)** ([`diag_reporter.py`](../src/vic6/eval/diag_reporter.py), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`cli.py`](../src/vic6/cli.py))
+    - 턴 정지·오류·게임 종료 발생 시 화면에 떠 있는 모든 `/InGame/*` 팝업, `UI.GetInterfaceMode()`, `IsTurnActiveComplete`, `IsProcessingMessages`, 알림/외교 세션/대기 유닛 상태, 그리고 Windows 문명 6 `Logs/Lua.log` 마지막 80줄까지 자동 수집해 `runs/<run_id>/stall_diag.json`에 저장.
+    - Git 하위 명령(`hash-object` / `mktree` / `commit-tree` / `push`)만으로 별도 브랜치 **`origin/live-diag`**에 자동 업로드하므로, 로컬 `main` 브랜치·작업 폴더를 전혀 건드리지 않고 **`git pull` 충돌이 0%**입니다. AI는 `git fetch origin live-diag`만으로 사용자 복붙 없이 즉시 원인을 직접 조회할 수 있습니다.
+
+22. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
+    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **59/59 전체 통과**.
 
 ---
 
@@ -94,6 +102,7 @@
 - **소프트 블로커 vs 필수 블로커**: 기술·생산·정책·시대 서약처럼 반드시 선택해야 다음 턴으로 넘어가는 게 필수 블로커이고, "아직 이동력이 조금 남은 유닛이 있다"는 단순 안내가 소프트 블로커입니다. 문명 6에서는 필수 블로커만 0개면 소프트 유닛 알림이 남아도 턴 종료가 합법적으로 통과됩니다.
 - **`SetGovernmentChangeConsidered(true)`**: "새 정부 체제가 열렸지만 확인했고(바꾸거나 현 체제를 유지하기로 결정했음)"라고 문명 6 엔진에 도장을 찍어주는 공식 함수입니다. 이 도장이 없으면 단순 알림 닫기만으로는 절대 턴이 넘어가지 않습니다.
 - **Lua 배치 실행(`execute_batch`)**: 유닛 이동·건설·연구 명령 15개를 게임에 한 개씩 15번 왕복해서 보내는 대신, 장바구니 하나에 담아 **딱 1번 통신으로 한꺼번에 처리**하는 터보 기법입니다.
+- **Git 플럼빙(Git Plumbing) 무충돌 업로드**: 일반 `git add/commit`처럼 현재 작업 중인 `main` 브랜치를 건드리지 않고, Git 내부 엔진 명령으로 **별도 전용 사서함 브랜치(`live-diag`)에만 진단 파일 JSON을 쏙 넣어 푸시**하는 기술입니다. 덕분에 나중에 `git pull`을 해도 충돌이 절대 나지 않습니다.
 - **시네마틱 팝업 이벤트 락(ExclusivePopupManager Lock)**: 불가사의 완성·자연 경관 발견·자연재해 연출 창이 뜨면 문명 6 엔진이 '닫기' 버튼을 누를 때까지 뒤쪽의 모든 유닛 이동과 AI 턴 진행을 일시정지시켜 버리는 구조입니다.
 - **고유 센티넬(Unique Sentinel)**: TCP 통신에서 "방금 보낸 Lua 명령 출력이 여기서 끝났다"고 알려주는 일회용 끝맺음 표식입니다. 매번 번호를 다르게 붙여 이전 명령의 남은 출력과 섞이지 않게 합니다.
 
@@ -101,7 +110,7 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 작업은 **자율주행차의 '정부 개편 확인 도장' 버그를 고치고, 고속 주행용 원스톱 일괄 지시(터보 배치)와 자동 다음 코스 출발(무인 연속 주행)까지 탑재한 업그레이드**입니다.  
-예전에는 새 정부가 해금됐을 때 알림창만 닫고 '확인 도장(`SetGovernmentChangeConsidered`)'을 안 찍어 게이트가 안 열렸고, 매 턴 명령도 하나씩 택배를 보내느라 시간이 걸렸습니다.  
-이제는 **새 정부가 열리면 상위 체제로 자동 승격 + 확인 도장까지 원클릭 처리**하고, **`--turbo --games N`을 켜면 한 턴 명령을 장바구니 한 번에 일괄 전송해 빠르게 완주한 뒤 승패 성적표(`match_outcome.json`)를 자동 저장하고 다음 판으로 스스로 넘어가도록** 완성했습니다.
+비유하자면 이번 작업은 **자율주행차에 '자동 블랙박스 클라우드 전송 장치'를 달고, 못 보던 사각지대 경고창 20종까지 전부 감지하게 만든 업그레이드**입니다.  
+예전에는 차가 갑자기 멈춰도 계기판에 "정지됨" 한 줄만 떠서 운전자가 직접 창밖을 보고 문자로 설명해야 했습니다.  
+이제는 **비밀 결사·지도자 대면·시대 전환 등 25종 팝업을 스스로 찾아 닫고**, 혹시라도 새로운 원인으로 멈추는 순간 **블랙박스(화면 팝업 목록 + 엔진 상태 + 문명 6 `Lua.log` 80줄)가 코드 브랜치(`main`)와 전혀 섞이지 않는 전용 사서함(`origin/live-diag`)으로 자동 전송**되어, 정비사(AI)가 직접 열어보고 바로 고칠 수 있게 되었습니다.
 

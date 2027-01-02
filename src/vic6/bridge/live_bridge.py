@@ -210,6 +210,27 @@ class LiveFireTunerBridge:
         raw = self.client.eval_lua(_GAME_OVER_PROBE_LUA, state_name="InGame")
         return parse_game_over_wire(raw)
 
+    def get_current_turn(self) -> int:
+        """Ultra-fast (~2ms) turn-number read to avoid full-map scans while AI civs move."""
+        raw = self.client.eval_lua(
+            "print('__VIC6_TURN__|' .. tostring((Game.GetCurrentGameTurn and Game.GetCurrentGameTurn()) or -1))\n",
+            state_name="InGame",
+        )
+        for line in raw.splitlines():
+            s = line.strip()
+            if s.startswith("__VIC6_TURN__|"):
+                val = s.split("|", 1)[1].strip()
+                if val.lstrip("-").isdigit():
+                    return int(val)
+        return -1
+
+    def capture_diagnostics(self) -> dict[str, object]:
+        """Capture full UI/popup/interface-mode/blocker/unit diagnostics for live stall debugging."""
+        from vic6.eval.diag_reporter import build_live_diag_lua, parse_live_diag_wire
+
+        raw = self.client.eval_lua(build_live_diag_lua(), state_name="InGame")
+        return parse_live_diag_wire(raw)
+
     def restart_game(self) -> bool:
         """Trigger Civ 6 official `Network.RestartGame()` to start a fresh match."""
         lua_code = (

@@ -1120,3 +1120,129 @@ def test_turbo_batch_execution_and_game_over_outcome(tmp_path: Path) -> None:
     assert '"won": true' in out_path.read_text(encoding="utf-8")
 
 
+def test_live_diag_probe_modal_popups_and_git_plumbing_upload(tmp_path: Path) -> None:
+    """Verify diagnostic Lua probe, SecretSocietyPopup/LeaderScene closing, and zero-conflict git live-diag push."""
+    import json
+    import subprocess
+
+    import lupa.lua51 as lupa
+
+    from vic6.domain.actions import DismissPopupAction
+    from vic6.eval.diag_reporter import (
+        build_live_diag_lua,
+        parse_live_diag_wire,
+        push_diag_to_git_branch,
+    )
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end, GetCurrentGameTurn = function() return 15 end }
+        InterfaceModeTypes = { SELECTION = 1, CINEMATIC = 2 }
+        UI = {
+            IsProcessingMessages = function() return false end,
+            CanEndTurn = function() return false end,
+            GetInterfaceMode = function() return 2 end,
+            SetInterfaceMode = function(m) _rec("IFACE", m) end,
+        }
+        EndTurnBlockingTypes = { NO_ENDTURN_BLOCKING = 0 }
+        NotificationManager = {
+            GetFirstEndTurnBlocking = function() return 0 end,
+            GetAllEndTurnBlocking = function() return {} end,
+            GetList = function() return {} end,
+        }
+        PlayerManager = { GetAliveIDs = function() return {0, 1} end }
+        DiplomacyManager = {
+            FindOpenSessionID = function(_, oid) return oid == 1 and 99 or -1 end,
+            AddResponse = function(sid, _, r) _rec("DIPLO_RESP", tostring(sid) .. ":" .. r) end,
+            CloseSession = function(sid) _rec("DIPLO_CLOSE", sid) end,
+        }
+        ContextPtr = {
+            LookUpControl = function(_, path)
+                if path == "/InGame/SecretSocietyPopup" then
+                    return { IsHidden = function() return false end, SetHide = function(_, v) _rec("HIDE", path .. ":" .. tostring(v)) end }
+                end
+                if path == "/InGame/SecretSocietyPopup/OkButton" then
+                    return { DoLeftClick = function() _rec("CLICK", path) end }
+                end
+                if path == "/InGame/LeaderScene" then
+                    return { IsHidden = function() return false end, SetHide = function(_, v) _rec("HIDE", path .. ":" .. tostring(v)) end }
+                end
+                return nil
+            end,
+        }
+        Players = {
+            [0] = {
+                IsTurnActiveComplete = function() return false end,
+                GetUnits = function() return { Members = function() return function() return nil end end } end,
+            },
+        }
+        """
+    )
+
+    # 1. Live diagnostic Lua detects SecretSocietyPopup + LeaderScene + CINEMATIC mode + diplo session!
+    lua.execute(build_live_diag_lua())
+    diag = parse_live_diag_wire("\n".join(printed))
+    assert diag["meta"]["turn"] == 15
+    assert diag["meta"]["interface_mode"] == "CINEMATIC"
+    assert diag["meta"]["is_turn_active_complete"] == "false"
+    assert "SecretSocietyPopup" in diag["visible_popups"]
+    assert "LeaderScene" in diag["visible_popups"]
+    assert diag["open_diplo_sessions"] == [{"session_id": "99", "other_player_id": "1"}]
+
+    # 2. Closing SecretSocietyPopup clicks OkButton; closing LeaderScene closes DiplomacyManager session 99!
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="CINEMATIC_POPUP:SecretSocietyPopup")) + "\nend)()")
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="CINEMATIC_POPUP:LeaderScene")) + "\nend)()")
+    assert ("CLICK", "/InGame/SecretSocietyPopup/OkButton") in calls
+    assert ("DIPLO_CLOSE", "99") in calls
+
+    # 3. Git plumbing upload pushes to origin/live-diag WITHOUT touching main or working tree!
+    remote_dir = tmp_path / "remote.git"
+    local_dir = tmp_path / "local"
+    subprocess.run(["git", "init", "--bare", str(remote_dir)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "-b", "main", str(local_dir)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(local_dir), "config", "user.email", "test@vic6.local"], check=True)
+    subprocess.run(["git", "-C", str(local_dir), "config", "user.name", "vic6"], check=True)
+    subprocess.run(["git", "-C", str(local_dir), "remote", "add", "origin", str(remote_dir)], check=True)
+    (local_dir / "README.md").write_text("hello\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(local_dir), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(local_dir), "commit", "-m", "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(local_dir), "push", "-u", "origin", "main"], check=True, capture_output=True)
+    head_before = subprocess.check_output(["git", "-C", str(local_dir), "rev-parse", "HEAD"], text=True).strip()
+
+    ok1, msg1 = push_diag_to_git_branch(
+        {"run_id": "run_test", "turn": 15, "reason": "TURN_ADVANCE_STALL", "live_diag": diag},
+        repo_dir=local_dir,
+    )
+    assert ok1, msg1
+    ok2, msg2 = push_diag_to_git_branch(
+        {"run_id": "run_test", "turn": 16, "reason": "TURN_ADVANCE_STALL", "live_diag": diag},
+        repo_dir=local_dir,
+    )
+    assert ok2, msg2
+
+    # main HEAD & working tree are 100% untouched!
+    head_after = subprocess.check_output(["git", "-C", str(local_dir), "rev-parse", "HEAD"], text=True).strip()
+    status_after = subprocess.check_output(["git", "-C", str(local_dir), "status", "--porcelain"], text=True).strip()
+    assert head_before == head_after
+    assert status_after == ""
+
+    # Remote live-diag has latest_diag.json (T16) and linear 2-commit history!
+    latest_raw = subprocess.check_output(
+        ["git", "--git-dir", str(remote_dir), "show", "refs/heads/live-diag:latest_diag.json"],
+        text=True,
+    )
+    assert json.loads(latest_raw)["turn"] == 16
+    rev_cnt = subprocess.check_output(
+        ["git", "--git-dir", str(remote_dir), "rev-list", "--count", "refs/heads/live-diag"],
+        text=True,
+    ).strip()
+    assert rev_cnt == "2"
+
+
+

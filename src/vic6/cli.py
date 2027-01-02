@@ -190,9 +190,23 @@ def advise(port: int, watch: bool, interval: float) -> None:
 @click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
 @click.option("--turbo", is_flag=True, help="Turbo mode: batch Lua execution per turn + fast polling/settle")
 @click.option("--games", default=1, show_default=True, help="Number of consecutive unattended games (uses Network.RestartGame between matches)")
-def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> None:
+@click.option(
+    "--auto-report/--no-auto-report",
+    default=True,
+    show_default=True,
+    help="Automatically upload stall/match diagnostics to GitHub branch `live-diag` (zero conflict with `main`)",
+)
+def play(
+    port: int,
+    max_turns: int,
+    log_dir: Path,
+    turbo: bool,
+    games: int,
+    auto_report: bool,
+) -> None:
     """Play turns autonomously on a loaded Civ 6 match (CivFish v1.0 Full Engine) and log JSONL telemetry."""
     from vic6.bridge.live_bridge import BlockerProbeResult, GameOverStatus
+    from vic6.eval.diag_reporter import push_diag_to_git_branch, save_stall_diagnostic
 
     bridge = LiveFireTunerBridge(FireTunerClient(port=port))
     try:
@@ -220,12 +234,62 @@ def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> N
                 "leader": "LEADER_GENERIC",
                 "turn": 0,
             }
+            recent_turn_briefs: list[dict[str, object]] = []
             game_over_holder: list[GameOverStatus] = []
 
+            def _emit_diag(
+                reason: str,
+                turn_num: int,
+                extra_info: dict[str, object] | None = None,
+                _run_dir: Path = log_path.parent,
+                _run_id: str = run_id,
+                _recent: list[dict[str, object]] = recent_turn_briefs,
+            ) -> None:
+                try:
+                    live_diag = bridge.capture_diagnostics()
+                except FireTunerError as exc:
+                    live_diag = {"capture_error": str(exc)}
+                popups = live_diag.get("visible_popups")
+                meta_d = live_diag.get("meta")
+                if isinstance(popups, list) and popups:
+                    click.echo(f"    [화면 팝업 감지] {', '.join(str(p) for p in popups)}")
+                if isinstance(meta_d, dict):
+                    click.echo(
+                        f"    [엔진 상태] mode={meta_d.get('interface_mode')} "
+                        f"active_done={meta_d.get('is_turn_active_complete')} "
+                        f"proc_msg={meta_d.get('is_processing_messages')}"
+                    )
+                diag_path, payload = save_stall_diagnostic(
+                    run_dir=_run_dir,
+                    run_id=_run_id,
+                    reason=reason,
+                    turn=turn_num,
+                    live_diag=live_diag,
+                    recent_turns=_recent[-10:],
+                    extra=extra_info,
+                )
+                click.echo(f"    [진단 저장] {diag_path}")
+                if auto_report:
+                    ok_up, msg_up = push_diag_to_git_branch(payload)
+                    tag = "자동 업로드 완료" if ok_up else "자동 업로드 생략"
+                    click.echo(f"    [Git {tag}] {msg_up}")
+
             def _print_turn(
-                s: TurnStepSummary, _meta: dict[str, str | int] = last_state_meta
+                s: TurnStepSummary,
+                _meta: dict[str, str | int] = last_state_meta,
+                _recent: list[dict[str, object]] = recent_turn_briefs,
             ) -> None:
                 _meta["turn"] = s.turn
+                _recent.append(
+                    {
+                        "turn": s.turn,
+                        "win_prob": round(s.evaluation.win_probability, 4),
+                        "actions": len(s.action_results),
+                        "blockers": len(s.blockers_resolved),
+                        "ended": s.ended_turn,
+                        "ms": s.duration_ms,
+                    }
+                )
                 click.echo(
                     f"  T{s.turn:>3d} | P(Win)={s.evaluation.win_probability * 100:5.1f}% "
                     f"| actions={len(s.action_results)} | blockers={len(s.blockers_resolved)} "
@@ -243,8 +307,17 @@ def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> N
                     if failed:
                         f_desc = "; ".join(f"{r.action_kind}:{r.message}" for r in failed[:5])
                         click.echo(f"    [실패 액션] {f_desc}")
+                    _emit_diag(
+                        "TURN_END_BLOCKED",
+                        s.turn,
+                        {
+                            "remaining_blockers": b_desc,
+                            "failed_actions": [f"{r.action_kind}:{r.message}" for r in failed[:10]],
+                        },
+                    )
 
             def _on_stall(stalled_turn: int, rem: object) -> None:
+                b_desc = "없음"
                 if isinstance(rem, BlockerProbeResult):
                     blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
                     b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
@@ -252,6 +325,7 @@ def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> N
                         f"    [턴 전환 정지 | T{stalled_turn}] turn_ready={rem.turn_ready} "
                         f"can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}"
                     )
+                _emit_diag("TURN_ADVANCE_STALL", stalled_turn, {"remaining_blockers": b_desc})
 
             def _on_game_over(
                 status: object, _holder: list[GameOverStatus] = game_over_holder
@@ -289,6 +363,12 @@ def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> N
                     ended_reason="GAME_OVER",
                 )
                 click.echo(f"  [결과 저장] {out_file}")
+                if auto_report:
+                    _emit_diag(
+                        "GAME_OVER",
+                        go.turn or int(last_state_meta["turn"]),
+                        {"won": go.won, "victory_type": go.victory_type},
+                    )
             elif summaries:
                 final_turn = summaries[-1].turn
                 ended_reason = "MAX_TURNS" if len(summaries) >= max_turns else "STALLED"
@@ -331,6 +411,42 @@ def play(port: int, max_turns: int, log_dir: Path, turbo: bool, games: int) -> N
         raise SystemExit(1) from None
     finally:
         bridge.close()
+
+
+@main.command("report-diag")
+@click.option("--port", default=DEFAULT_PORT, show_default=True, help="FireTuner TCP port")
+@click.option("--log-dir", type=click.Path(path_type=Path), default=Path("runs"), show_default=True)
+@click.option("--push/--no-push", default=True, show_default=True, help="Push to origin/live-diag")
+def report_diag(port: int, log_dir: Path, push: bool) -> None:
+    """Capture live Civ 6 UI/popup/Lua.log diagnostics right now and push to GitHub `live-diag` branch."""
+    from vic6.eval.diag_reporter import push_diag_to_git_branch, save_stall_diagnostic
+
+    run_id = datetime.now(UTC).strftime("diag_%Y%m%d_%H%M%S")
+    bridge = LiveFireTunerBridge(FireTunerClient(port=port))
+    live_diag: dict[str, object]
+    turn_num = 0
+    try:
+        bridge.connect()
+        live_diag = bridge.capture_diagnostics()
+        meta_d = live_diag.get("meta")
+        if isinstance(meta_d, dict) and isinstance(meta_d.get("turn"), int):
+            turn_num = int(meta_d["turn"])
+    except FireTunerError as exc:
+        live_diag = {"capture_error": str(exc)}
+    finally:
+        bridge.close()
+
+    diag_path, payload = save_stall_diagnostic(
+        run_dir=log_dir / run_id,
+        run_id=run_id,
+        reason="MANUAL_REPORT",
+        turn=turn_num,
+        live_diag=live_diag,
+    )
+    click.echo(f"[진단 저장] {diag_path}")
+    if push:
+        ok, msg = push_diag_to_git_branch(payload)
+        click.echo(f"[Git {'업로드 완료' if ok else '업로드 실패'}] {msg}")
 
 
 @main.command("bench-combat")

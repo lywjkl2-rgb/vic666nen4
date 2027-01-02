@@ -136,22 +136,25 @@ if hasOfficialBlockingAPI then
 end
 
 -- 1C. Engine holds NOT tracked in EndTurnBlockingTypes: Open AI Diplomacy sessions
-if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and PlayerManager ~= nil and PlayerManager.GetAliveMajorIDs ~= nil then
-    local okMaj, majIDs = pcall(PlayerManager.GetAliveMajorIDs)
-    if okMaj and majIDs ~= nil then
-        for i = 1, #majIDs do
-            local otherID = majIDs[i]
-            if otherID ~= localID then
-                local okSid, sid = pcall(DiplomacyManager.FindOpenSessionID, localID, otherID)
-                if okSid and sid ~= nil and sid >= 0 then
-                    add_state_blocker("DIPLOMACY_SESSION", sid, tostring(otherID), true)
+if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and PlayerManager ~= nil then
+    local idFn = PlayerManager.GetAliveIDs or PlayerManager.GetAliveMajorIDs
+    if idFn ~= nil then
+        local okMaj, allIDs = pcall(idFn)
+        if okMaj and allIDs ~= nil then
+            for i = 1, #allIDs do
+                local otherID = allIDs[i]
+                if otherID ~= localID then
+                    local okSid, sid = pcall(DiplomacyManager.FindOpenSessionID, localID, otherID)
+                    if okSid and sid ~= nil and sid >= 0 then
+                        add_state_blocker("DIPLOMACY_SESSION", sid, tostring(otherID), true)
+                    end
                 end
             end
         end
     end
 end
 
--- 1D. Engine holds NOT tracked in EndTurnBlockingTypes: Locking Cinematic Popups
+-- 1D. Engine holds NOT tracked in EndTurnBlockingTypes: Locking Cinematic / Modal / Diplo Popups
 if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
     local lockPopups = {
         "WonderBuiltPopup",
@@ -159,6 +162,26 @@ if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
         "NaturalDisasterPopup",
         "ProjectBuiltPopup",
         "RockBandMoviePopup",
+        "RockBandPopup",
+        "SecretSocietyPopup",
+        "CreateCorporationPopup",
+        "EraCompletePopup",
+        "EraReviewPopup",
+        "HistoricMoments",
+        "ExpansionIntro",
+        "TechCivicCompletedPopup",
+        "BoostUnlockedPopup",
+        "AdvisorPopup",
+        "InGamePopup",
+        "EventPopup",
+        "UnitCaptured",
+        "EspionagePopup",
+        "DeclareWarPopup",
+        "LeaderScene",
+        "DiplomacyActionView",
+        "DiplomacyDealView",
+        "WorldCrisisPopup",
+        "Automation_NarrationPopup",
     }
     for i = 1, #lockPopups do
         local pName = lockPopups[i]
