@@ -1574,8 +1574,8 @@ def test_t38_production_dedup_strict_filters_and_escalation() -> None:
         CityManager = {
             GetCity = function(_, cid) return cid == 65536 and city or nil end,
             CanStartOperation = function(_, _, p)
-                -- Must receive VALUE_EXCLUSIVE and STANDARD_MILITARY_FORMATION for Builder!
-                return p.U == 201 and p.INS == 77 and p.FORM == 0
+                -- Matches official Firaxis ProductionPanel.lua BuildUnit: VALUE_EXCLUSIVE only (no FORM)!
+                return p.U == 201 and p.INS == 77 and p.FORM == nil
             end,
             RequestOperation = function(_, _, p) _rec_req(p.INS, p.FORM, p.U) end,
         }
@@ -1590,7 +1590,7 @@ def test_t38_production_dedup_strict_filters_and_escalation() -> None:
     )
     res = parse_action_output("city_set_production", "\n".join(printed))
     assert res.ok and "UNIT_BUILDER" in res.message and ":q0" in res.message
-    assert req_params == [{"ins": 77, "form": 0, "uhash": 201}]
+    assert req_params == [{"ins": 77, "form": None, "uhash": 201}]
 
     # 3. TurnRunner production escalation rotates to UNIT_BUILDER -> UNIT_SCOUT if Pass 1 fails to clear!
     class _StuckProdBridge:
@@ -1781,3 +1781,98 @@ def test_t21_leader_scene_hide_and_popup_queue_restore() -> None:
         assert ("LUA", "DiploScene_SceneClosed") in calls
         assert ("LUA", "ShowIngameUI") in calls
         assert ("QUEUE", "False") in calls or ("QUEUE", "false") in calls
+
+
+def test_t41_krakow_water_mill_and_unit_build_params() -> None:
+    """T41 Krakow regression: BUILD must check CanProduce(hash,true)+(false,true), respect river, and omit PARAM_MILITARY_FORMATION_TYPE."""
+    import lupa
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    req_params: list[dict[str, object]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+
+    def _capture(p: object) -> None:
+        d: dict[str, object] = {}
+        if p is not None:
+            for k, v in p.items():  # type: ignore[attr-defined]
+                d[str(k)] = v
+        req_params.append(d)
+
+    lua.globals()._cap = _capture
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        MilitaryFormationTypes = { STANDARD_MILITARY_FORMATION = 0 }
+        CityOperationTypes = {
+            BUILD = 1,
+            PARAM_UNIT_TYPE = "U",
+            PARAM_BUILDING_TYPE = "B",
+            PARAM_DISTRICT_TYPE = "D",
+            PARAM_PROJECT_TYPE = "P",
+            PARAM_INSERT_MODE = "IM",
+            VALUE_EXCLUSIVE = 1,
+            PARAM_MILITARY_FORMATION_TYPE = "MF",
+        }
+        GameInfo = {
+            Buildings = {
+                BUILDING_MONUMENT = { Index = 1, Hash = 101, BuildingType = "BUILDING_MONUMENT", MustPurchase = false },
+                BUILDING_WATER_MILL = { Index = 2, Hash = 102, BuildingType = "BUILDING_WATER_MILL", MustPurchase = false, RequiresAdjacentRiver = true },
+            },
+            Units = {
+                UNIT_BUILDER = { Index = 10, Hash = 201, UnitType = "UNIT_BUILDER", CanTrain = true },
+                UNIT_SCOUT = { Index = 11, Hash = 202, UnitType = "UNIT_SCOUT", CanTrain = true },
+            },
+            Districts = {},
+            Projects = {},
+        }
+        setmetatable(GameInfo.Buildings, { __call = function() return function() return nil end end })
+        setmetatable(GameInfo.Units, { __call = function() return function() return nil end end })
+        setmetatable(GameInfo.Projects, { __call = function() return function() return nil end end })
+        Map = {
+            GetPlot = function(_, _) return { IsRiver = function() return false end } end,
+        }
+        local bq = {
+            GetSize = function() return 0 end,
+            GetCurrentProductionTypeHash = function() return 0 end,
+            -- Trap from T41: CanProduce(102, false) returns true, but CanProduce(102, true) is false!
+            CanProduce = function(_, h, bVis)
+                if h == 102 then return not bVis end
+                return h == 201 or h == 202
+            end,
+        }
+        local krakow = {
+            GetID = function() return 65536 end,
+            GetX = function() return 10 end,
+            GetY = function() return 10 end,
+            GetBuildQueue = function() return bq end,
+            GetBuildings = function()
+                return { HasBuilding = function(_, idx) return idx == 1 end, IsPillaged = function() return false end }
+            end,
+        }
+        CityManager = {
+            GetCity = function(_, cid) return cid == 65536 and krakow or nil end,
+            -- Reject if bogus PARAM_MILITARY_FORMATION_TYPE is passed on BUILD!
+            CanStartOperation = function(_, _, p)
+                if p.MF ~= nil then return false end
+                return p.U == 201 or p.U == 202
+            end,
+            RequestOperation = function(_, _, p) _cap(p) end,
+        }
+        """
+    )
+
+    # Requesting already-built Monument must skip Water Mill (no river / CanProduce(true)==false) and build UNIT_BUILDER cleanly!
+    lua.execute(
+        "(function()\n"
+        + compile_action_lua(
+            CitySetProductionAction(city_id=65536, item_kind="BUILDING", item_type="BUILDING_MONUMENT")
+        )
+        + "\nend)()"
+    )
+    res = parse_action_output("city_set_production", "\n".join(printed))
+    assert res.ok and "UNIT_BUILDER" in res.message
+    assert len(req_params) == 1
+    assert req_params[0].get("U") == 201
+    assert "MF" not in req_params[0]
+

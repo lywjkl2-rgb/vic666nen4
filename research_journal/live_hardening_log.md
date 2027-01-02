@@ -145,20 +145,36 @@
       - `live_bridge.py`: FireTuner로 **`DiplomacyActionView` Lua 상태의 공식 `Close()`**와 **`LeaderScene` Lua 상태의 `UninitializeView()`**를 직접 호출하는 `clear_stuck_leader_scene()`을 구현해, 외교/리더씬 액션 직후 비동기 프레임까지 완벽하게 정리.
       - `mvp_runner.py`: 턴 전환 대기 중 블로커 0개 상태로 `turn_ready=False`가 6초 이상 지속되면 자동으로 `clear_stuck_leader_scene()`을 호출해 잠긴 팝업 큐·3D 지도자 화면을 즉시 복구.
 
-31. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
-    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **68/68 전체 통과**.
+31. **T41 크라쿠프 `BUILDING_WATER_MILL` 생산 헛돌기(`q0`) & 유닛 에스컬레이션 차단 근본 수정** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+    - **원인**: 온라인 41턴 폴란드 크라쿠프(`run_20270102_073620_g1`, `origin/live-diag@44a67ae`)에서 5패스 연속 `OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0`만 반복하며 생산 대기열이 비어(`bq_size=0`) 멈췄습니다. Firaxis 공식 `Panels/ProductionPanel.lua` 대조 결과 2가지 버그가 동시에 작동했습니다:
+      1. `make_build_params`가 `CityOperationTypes.BUILD`에 구매 전용 키인 `PARAM_MILITARY_FORMATION_TYPE`을 끼워 넣어, `can_builder=true`인데도 `UNIT_BUILDER` / `UNIT_SCOUT` / `UNIT_WARRIOR` 에스컬레이션이 `CanStartOperation`에서 전부 거부되고 폴백 목록의 `BUILDING_WATER_MILL`로 되돌아갔습니다.
+      2. Firaxis `ProductionPanel.lua`는 모든 건물·유닛에 `bq:CanProduce(hash, true)`(선행 조건·강 인접 등 표시 가능 여부) **AND** `bq:CanProduce(hash, false, true)`(자원·인구 등 실제 생산 가능 여부)를 **둘 다** 검사하는데, 기존 코드는 `CanProduce(hash, false)`만 불러 강 없는 도시의 물레방아(`BUILDING_WATER_MILL`)가 통과해 버렸습니다.
+    - **수정**: `CityOperationTypes.BUILD`에서 `PARAM_MILITARY_FORMATION_TYPE` 제거, `CanProduce(hash, true)` + `CanProduce(hash, false, true)` 이중 검사 + `RequiresAdjacentRiver`(`IsRiver()`) + `RequiresPlacement` 검증 추가, 유닛 요청 시 폴백 목록도 유닛 우선으로 정렬.
+
+32. **로딩 화면(`LoadScreen`) 자동 진입 전면 업그레이드: Firaxis 공식 `VK_ESCAPE` 단축키 + 64비트 `SendInput` + DX12 호버 클릭** ([`win32_loadscreen.py`](../src/vic6/bridge/win32_loadscreen.py), [`cli.py`](../src/vic6/cli.py))
+    - **원인**: Firaxis 공식 `FrontEnd/LoadScreen.lua` 확인 결과, 로딩 완료(`m_isLoadComplete=true`) 시 `'게임 시작'`(`OnActivateButtonClicked`)을 호출하는 공식 키보드 단축키는 Enter/Space가 아니라 **`VK_ESCAPE`(`0x1B`, `KeyUp`)**였습니다! 게다가 기존 `win32_loadscreen.py`는 64비트 Windows 11에서 `ctypes` `argtypes`/`restype` 미지정, `Alt` 키 포커스 잠금 우회 누락, 구형 `mouse_event`(DX12 DirectInput 호버 무시) 문제로 백그라운드·유휴 상태에서 클릭이 무시되었습니다.
+    - **수정**:
+      - 모든 Win32 API에 64비트 안전 `argtypes`/`restype` 명시.
+      - **1단계(백그라운드 무간섭)**: 스캔코드 `0x01`이 포함된 정식 `WM_KEYDOWN`/`WM_KEYUP`(`VK_ESCAPE`) + 클라이언트 클릭을 전송(해상도·DPI·창 위치와 무관하게 `LoadScreen.lua`가 로딩 완료 시 즉시 `OnActivateButtonClicked()` 실행, 로딩 중에는 무해하게 무시).
+      - **2단계(하드웨어 `SendInput`)**: 문명 6 활성 상태 또는 사용자 유휴 `2초` 이상 시, Windows 11 `Alt` 키 잠금 해제 + 양방향 `AttachThreadInput`으로 문명 6 창 포커스(`fg=OK/FAIL` 로그 출력) → 하드웨어 `SendInput` `VK_ESCAPE` → DX12 호버 인식용 미세 이동(`+2/-2px`) 후 `SendInput` 100ms 홀드 클릭 수행.
+
+33. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
+    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **69/69 전체 통과**.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **`FrontEnd/LoadScreen.lua` `VK_ESCAPE` 단축키**: 문명 6 공식 로딩 화면 코드에 내장된 기능으로, 맵 로딩이 100% 끝났을 때 `ESC` 키를 누르면 마우스로 `'게임 시작'` 버튼을 클릭한 것과 똑같은 `OnActivateButtonClicked()`가 실행됩니다(로딩 중에는 아무 일도 안 일어납니다). 모니터 해상도나 배율(DPI)이 달라도 좌표가 어긋날 일이 없습니다.
+- **`SendInput` & 64비트 `ctypes` 시그니처**: Windows 11과 DirectX 12 게임이 "진짜 키보드·마우스 하드웨어에서 온 입력"으로 인정하는 공식 Win32 API입니다. 구형 `mouse_event`나 32비트 기본 인자 변환은 DX12 창에서 무시되거나 64비트 창 핸들(`HWND`)이 잘릴 수 있어, `argtypes`/`restype`을 64비트로 고정하고 `SendInput`으로 교체했습니다.
+- **`CanProduce(hash, true)` + `CanProduce(hash, false, true)` 이중 검사**: 문명 6 생산창(`ProductionPanel.lua`)이 사용하는 공식 2단 검사입니다. 첫 번째 `true`가 "이 도시에 조건(강 인접·선행 기술 등)이 맞아 목록에 뜰 자격이 있는지", 두 번째 `(false, true)`가 "지금 당장 자원·인구 부족 없이 누를 수 있는지"를 확인합니다. 둘 다 통과해야 진짜 생산 가능한 품목입니다.
 - **`Events.HideLeaderScreen()` & `LuaEvents.DiploScene_SceneClosed()`**: 문명 6에서 외교 화면을 열면 게임 그래픽 엔진이 **3D 지도 렌더링을 끄고 3D 지도자(세종대왕)를 무대에 올린 뒤**, `UIManager:DisablePopupQueue(true)`로 다른 팝업이 끼어들지 못하게 잠급니다. 외교를 닫을 때는 반드시 `HideLeaderScreen()`(지도자 퇴장 + 3D 맵 재점등)과 `DiploScene_SceneClosed()`(팝업 큐 잠금 해제)를 함께 불러야 화면과 턴 진행이 정상으로 돌아옵니다.
 - **45초 타임아웃 교착(`capture_state()` Deadlock)**: '게임 시작' 버튼이 떠 있는 동안 문명 6는 아직 게임 안쪽(`InGame`)에 대답을 안 해 주는데, 봇이 "버튼 누르기 전에 일단 맵 전체부터 스캔해 볼게!" 하고 30초 동안 하염없이 기다리다 에러로 돌아가는 바람에 정작 버튼 누르는 코드에 영영 도달하지 못했던 버그입니다.
 - **`LSQ:` 상태 목록 조회 (`refresh_states`)**: 게임 안쪽에 무거운 명령을 보내지 않고, FireTuner 접수처에 "지금 문명 6에 어떤 방(Lua 상태)들이 열려 있어요?"라고 0.005초 만에 명단만 훑어보는 초경량 확인 방식입니다. 맵 생성이 끝나면 이 명단에 `InGame`이 딱 나타납니다.
-- **Windows 11 `AttachThreadInput` 포커스 잠금 해제**: Windows 11은 백그라운드 터미널(PowerShell)이 다른 프로그램 창(문명 6)을 함부로 맨 앞으로 끌어오지 못하도록 `SetForegroundWindow`를 막아 둡니다. 현재 활성 창의 입력 스레드에 잠깐 연결(`AttachThreadInput`)했다가 문명 6를 앞으로 올리고 즉시 연결을 끊는 Windows 공식 기법으로, 사용자가 3초 이상 자리를 비웠을 때 확실하게 '게임 시작'을 누르게 해 줍니다.
+- **Windows 11 `AttachThreadInput` 포커스 잠금 해제**: Windows 11은 백그라운드 터미널(PowerShell)이 다른 프로그램 창(문명 6)을 함부로 맨 앞으로 끌어오지 못하도록 `SetForegroundWindow`를 막아 둡니다. `Alt` 키 신호와 현재 활성 창/대상 창의 입력 스레드 연결(`AttachThreadInput`)을 조합해 사용자가 2초 이상 자리를 비웠을 때 확실하게 문명 6를 앞으로 불러옵니다.
 - **`NOTIFICATION_WORLD_CONGRESS_RESULTS` & `BLOCKING_-138271579`**: 세계 의회 투표가 끝나고 각 문명의 투표 결과가 발표될 때 문명 6 확장팩(Gathering Storm)이 띄우는 결과 확인 알림입니다. `-138271579`는 확장팩에서 추가된 이 블로커의 내부 숫자 해시(음수 ID)로, 이를 확인·닫기(`Dismiss`)하기 전까지 다음 턴으로 넘어가지 않습니다.
-- **FrontEnd UI 격리 vs Win32 `HWND` 자동 클릭**: 문명 6는 메인 메뉴·로딩 화면(`FrontEnd`)과 실제 게임 화면(`InGame`)이 서로 다른 방에 격리되어 있어서 `InGame` 쪽 FireTuner에서는 로딩 화면 버튼을 직접 누를 수 없습니다. 대신 Windows 11이 관리하는 문명 6 창 고유 번호(`HWND`)를 찾아 `'게임 시작'` 버튼 위치에 클릭 신호를 직접 보내는 방식으로 해결했습니다.
-- **유휴 감지(`GetLastInputInfo`) & 2단계 안전 클릭**: 노트북으로 다른 작업 중일 때 갑자기 문명 6 창이 튀어나와 마우스를 뺏지 않도록, Windows의 마지막 키보드·마우스 입력 시각(`GetLastInputInfo`)을 확인해 **3초 이상 자리를 비웠거나 문명 6 창을 보고 있을 때만** 실제 클릭을 수행하고 원래 커서 자리로 되돌려 놓는 안전장치입니다.
+- **FrontEnd UI 격리 vs Win32 `HWND` 자동 클릭**: 문명 6는 메인 메뉴·로딩 화면(`FrontEnd`)과 실제 게임 화면(`InGame`)이 서로 다른 방에 격리되어 있어서 `InGame` 쪽 FireTuner에서는 로딩 화면 버튼을 직접 누를 수 없습니다. 대신 Windows 11이 관리하는 문명 6 창 고유 번호(`HWND`)를 찾아 `VK_ESCAPE`와 클릭 신호를 직접 보내는 방식으로 해결했습니다.
+- **유휴 감지(`GetLastInputInfo`) & 2단계 안전 클릭**: 노트북으로 다른 작업 중일 때 갑자기 문명 6 창이 튀어나와 마우스를 뺏지 않도록, Windows의 마지막 키보드·마우스 입력 시각(`GetLastInputInfo`)을 확인해 **2초 이상 자리를 비웠거나 문명 6 창을 보고 있을 때만** 실제 입력을 수행하고 원래 커서 자리로 되돌려 놓는 안전장치입니다.
 - **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
 - **중복 생산 요청(Duplicate `VALUE_EXCLUSIVE` Batch) & 중복 제거(Deduplication)**: 한 도시의 생산이 비면 문명 6가 알림·공식 블로커·도시별 블로커 3개를 동시에 띄우는데, 터보 모드에서 이 3개를 모두 "지금 대기열을 비우고 이걸로 덮어써라(`VALUE_EXCLUSIVE`)" 명령으로 한꺼번에 보내면 서로 덮어쓰거나 헛돌 수 있어, 도시당 딱 1번만 깔끔히 보내도록 묶은 처리입니다.
 - **생산 회전 에스컬레이션(Production Escalation)**: 1차로 시킨 건물·유닛 생산이 어떤 특수 조건 때문에 씹혀서 도시가 계속 비어 있으면, 똑같은 걸 3번 더 시키는 대신 **건설자 → 정찰병 → 전사**처럼 무조건 뽑을 수 있는 품목으로 차례대로 갈아타서 탈출하는 안전장치입니다.
@@ -179,8 +195,10 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 '검은 허공의 세종대왕' 현상은 **연극 무대에서 스포트라이트(외교 화면)를 켜고 객석 불(3D 맵)을 끈 채 세종대왕 배우를 무대에 올렸는데, 끝날 때 자막판(외교 버튼)만 떼어내고 배우 퇴장(`HideLeaderScreen`)과 객석 점등을 깜빡한 해프닝**이었습니다!  
-이제는 외교를 마칠 때마다 공식 퇴장 신호(`DiplomacyActionView.Close()` + `Events.HideLeaderScreen()` + `DiploScene_SceneClosed()` + 팝업 큐 잠금 해제)를 빠짐없이 보내므로, 3D 맵이 100% 깔끔하게 돌아오고 턴도 멈추지 않습니다.
+비유하자면 이번 두 수정은:
+1. **크라쿠프 41턴 생산 정지**: 강도 없는 도시에서 계속 "물레방아 지어줘!"라고 주문하고, 대안으로 "그럼 건설자 뽑아줘"라고 할 때는 구매용 주문서 양식(`PARAM_MILITARY_FORMATION_TYPE`)을 잘못 써서 거절당하던 실수를 Firaxis 공식 생산창 양식과 100% 똑같이 교정한 것입니다.
+2. **로딩 화면 자동 진입**: 문명 6 공식 문 열쇠가 사실 Enter/Space가 아니라 **`ESC`(`VK_ESCAPE`)**였고, DX12 게임 창은 장난감 클릭(`mouse_event`)을 무시하고 진짜 하드웨어 입력(`SendInput`)만 받아들인다는 점을 확인해 **공식 `ESC` 열쇠 + DX12 정품 클릭**으로 교체한 것입니다.
+
 
 
 

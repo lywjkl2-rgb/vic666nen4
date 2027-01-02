@@ -282,27 +282,36 @@ def play(
                             return True
 
                     # InGame context has loaded (map generation finished, '게임 시작' button is visible),
-                    # wait 6s for fade-in then click '게임 시작' via Windows 11 Win32!
+                    # wait 6s for fade-in then dismiss LoadScreen via Windows 11 Win32 (VK_ESCAPE + click)!
                     if (
                         ingame_seen_since is not None
                         and (time.monotonic() - ingame_seen_since) >= 6.0
                         and (not ingame_responsive or turn_ok)
                     ):
+                        prev_detail = last_click_detail
+                        sent, detail = try_click_civ6_begin_game(attempt=win32_attempts)
+                        win32_attempts += 1
+                        last_click_detail = detail
+                        if sent and (not clicked_announced or detail != prev_detail):
+                            click.echo(
+                                f"  [로딩 화면 자동 클릭] 맵 로딩 완료 감지 → '게임 시작' 진입 시도 ({detail})"
+                            )
+                            clicked_announced = True
+                        time.sleep(1.5)
+                else:
+                    ingame_seen_since = None
+                    # Safety fallback: even if LSQ hasn't surfaced InGame after 25s, LoadScreen.lua ignores
+                    # VK_ESCAPE until m_isLoadComplete==true, so trying Win32 after 25s is 100% safe.
+                    if elapsed >= 25.0 and win32_attempts < 20:
                         sent, detail = try_click_civ6_begin_game(attempt=win32_attempts)
                         win32_attempts += 1
                         last_click_detail = detail
                         if sent and not clicked_announced:
                             click.echo(
-                                f"  [로딩 화면 자동 클릭] 맵 로딩 완료 감지 → '게임 시작' 클릭 전송 ({detail})"
+                                f"  [로딩 화면 자동 클릭] 대기 {int(elapsed)}초 경과 → '게임 시작' 진입 시도 ({detail})"
                             )
                             clicked_announced = True
-                        elif sent and detail.startswith("foreground_click:"):
-                            click.echo(
-                                f"  [로딩 화면 자동 클릭] '게임 시작' 직접 클릭 완료 ({detail})"
-                            )
                         time.sleep(1.5)
-                else:
-                    ingame_seen_since = None
             except (FireTunerError, OSError, TimeoutError):
                 try:
                     live_bridge.close()
