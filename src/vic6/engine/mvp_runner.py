@@ -206,7 +206,8 @@ class TurnRunner:
         planner: TurnPlanner | None = None,
         evaluator: PositionEvaluator | None = None,
         telemetry: TurnTelemetryLogger | None = None,
-        max_blocker_passes: int = 5,
+        max_blocker_passes: int = 10,
+        blocker_settle_s: float = 0.2,
         dry_run: bool = False,
     ) -> None:
         self.bridge = bridge
@@ -216,35 +217,92 @@ class TurnRunner:
         )
         self.telemetry = telemetry
         self.max_blocker_passes = max_blocker_passes
+        self.blocker_settle_s = blocker_settle_s
         self.dry_run = dry_run
 
-    def step_turn(self) -> TurnStepSummary:
-        """Run one complete turn cycle: Capture -> Evaluate -> Plan/Act -> Clear Blockers -> EndTurn."""
-        t0 = time.perf_counter()
-        state = self.bridge.capture_state()
-        profile = resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
-        evaluation = self.evaluator.evaluate(state, profile)
+    def _clear_open_diplomacy_sessions(
+        self,
+        probe: BlockerProbeResult,
+        state: GameState,
+        profile: CivProfile,
+    ) -> list[ActionResult]:
+        """Respond to and close any open AI diplomacy session (safe even mid-AI-turn)."""
+        diplo_blockers = tuple(
+            b
+            for b in probe.blockers
+            if b.source == "STATE_BLOCKER" and b.blocker_type.upper() == "DIPLOMACY_SESSION"
+        )
+        if not diplo_blockers:
+            return []
+        diplo_probe = BlockerProbeResult(
+            can_end_turn=False, blockers=diplo_blockers, turn_ready=probe.turn_ready
+        )
+        out: list[ActionResult] = []
+        for act in plan_blocker_resolutions(diplo_probe, state, profile):
+            out.append(self.bridge.execute(act))
+        return out
 
+    def step_turn(self) -> TurnStepSummary:
+        """Run one complete turn cycle: WaitReady -> Capture -> Evaluate -> Plan/Act -> Clear Blockers -> EndTurn."""
+        t0 = time.perf_counter()
         results: list[ActionResult] = []
         blockers_resolved: list[str] = []
         ended_turn = False
 
         if not self.dry_run:
-            for action in self.planner.plan_turn(state, profile):
+            ready_deadline = time.monotonic() + 5.0
+            while time.monotonic() < ready_deadline:
+                init_probe = self.bridge.probe_blockers()
+                if init_probe.turn_ready:
+                    break
+                time.sleep(0.15)
+
+        state = self.bridge.capture_state()
+        profile = resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
+        evaluation = self.evaluator.evaluate(state, profile)
+
+        if not self.dry_run:
+            # Close any open AI diplomacy session before issuing turn orders.
+            pre_probe = self.bridge.probe_blockers()
+            pre_diplo = self._clear_open_diplomacy_sessions(pre_probe, state, profile)
+            if pre_diplo:
+                results.extend(pre_diplo)
+                blockers_resolved.extend(r.action_kind for r in pre_diplo if r.ok)
+                if self.blocker_settle_s > 0:
+                    time.sleep(self.blocker_settle_s)
+                state = self.bridge.capture_state()
+
+            planned = self.planner.plan_turn(state, profile)
+            for action in planned:
                 results.append(self.bridge.execute(action))
+            if planned and self.blocker_settle_s > 0:
+                time.sleep(min(0.15, self.blocker_settle_s))
 
             # Clear any remaining end-turn blockers before sending ACTION_ENDTURN.
             cur_state = state
             for pass_idx in range(self.max_blocker_passes):
                 if pass_idx > 0:
-                    time.sleep(0.05)
+                    if self.blocker_settle_s > 0:
+                        time.sleep(self.blocker_settle_s)
                     cur_state = self.bridge.capture_state()
                 probe = self.bridge.probe_blockers()
-                if probe.can_end_turn:
+                if not probe.turn_ready:
+                    if self.blocker_settle_s > 0:
+                        time.sleep(self.blocker_settle_s)
+                    continue
+                hard_blockers = [
+                    b
+                    for b in probe.blockers
+                    if b.is_end_turn_blocking and b.blocker_type != "UNIT_NEEDS_ORDERS"
+                ]
+                if probe.can_end_turn and not hard_blockers:
                     end_res = self.bridge.execute(EndTurnAction())
                     results.append(end_res)
                     ended_turn = end_res.ok
-                    break
+                    if ended_turn:
+                        break
+                    # EndTurnAction reported BLOCKED — continue resolving on next pass.
+                    continue
 
                 resolutions = plan_blocker_resolutions(probe, cur_state, profile)
                 if not resolutions:
@@ -281,8 +339,9 @@ class TurnRunner:
         turn_advance_timeout_s: float = 45.0,
         poll_interval_s: float = 0.25,
         on_turn: Callable[[TurnStepSummary], None] | None = None,
+        on_stall: Callable[[int, BlockerProbeResult], None] | None = None,
     ) -> list[TurnStepSummary]:
-        """Run up to `max_turns` consecutive turns, waiting cleanly for Civ 6 AI turn processing."""
+        """Run up to `max_turns` consecutive turns, auto-clearing AI diplomacy holds & popups."""
         summaries: list[TurnStepSummary] = []
         for idx in range(max_turns):
             summary = self.step_turn()
@@ -295,12 +354,64 @@ class TurnRunner:
             # Wait for Civ 6 to advance the turn counter after AI players finish moving.
             prev_turn = summary.turn
             deadline = time.monotonic() + turn_advance_timeout_s
+            last_probe_check = time.monotonic()
+            same_turn_ready_since: float | None = None
+            recovery_attempts = 0
+            advanced = False
+
             while time.monotonic() < deadline:
                 time.sleep(poll_interval_s)
                 next_state = self.bridge.capture_state()
                 if next_state.turn > prev_turn:
+                    # Wait briefly for the new turn's start-of-turn events (Era/Tech/Dedication) to settle.
+                    settle_deadline = time.monotonic() + 3.0
+                    while time.monotonic() < settle_deadline:
+                        np = self.bridge.probe_blockers()
+                        if np.turn_ready:
+                            break
+                        time.sleep(0.15)
+                    if self.blocker_settle_s > 0:
+                        time.sleep(min(0.2, self.blocker_settle_s))
+                    advanced = True
                     break
-            else:
+
+                now = time.monotonic()
+                if now - last_probe_check >= 1.5:
+                    last_probe_check = now
+                    wait_probe = self.bridge.probe_blockers()
+                    profile = resolve_civ_profile(
+                        next_state.empire.civ_type, next_state.empire.leader_type
+                    )
+                    # 1. AI diplomacy/deal popup mid-AI-turn pauses AI turns even when turn_ready=False!
+                    if self._clear_open_diplomacy_sessions(wait_probe, next_state, profile):
+                        same_turn_ready_since = None
+                        continue
+                    # 2. If engine returned control to prev_turn (e.g. popup closed or unit stopped short),
+                    #    resolve newly surfaced blockers and re-issue EndTurnAction cleanly.
+                    if wait_probe.turn_ready:
+                        if same_turn_ready_since is None:
+                            same_turn_ready_since = now
+                        elif now - same_turn_ready_since >= 2.0 and recovery_attempts < 3:
+                            recovery_attempts += 1
+                            same_turn_ready_since = None
+                            for act in plan_blocker_resolutions(wait_probe, next_state, profile):
+                                self.bridge.execute(act)
+                            if self.blocker_settle_s > 0:
+                                time.sleep(self.blocker_settle_s)
+                            recheck = self.bridge.probe_blockers()
+                            hard_rem = [
+                                b
+                                for b in recheck.blockers
+                                if b.is_end_turn_blocking and b.blocker_type != "UNIT_NEEDS_ORDERS"
+                            ]
+                            if recheck.can_end_turn and recheck.turn_ready and not hard_rem:
+                                self.bridge.execute(EndTurnAction())
+                    else:
+                        same_turn_ready_since = None
+
+            if not advanced:
+                if on_stall is not None:
+                    on_stall(prev_turn, self.bridge.probe_blockers())
                 break
 
         return summaries

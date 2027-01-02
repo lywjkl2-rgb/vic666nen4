@@ -35,14 +35,37 @@ end
 
 local localID = Game.GetLocalPlayer()
 local pPlayer = Players[localID]
-local canEnd = 0
-if UI ~= nil and UI.CanEndTurn ~= nil then
-    local ok, res = pcall(UI.CanEndTurn)
-    if ok and res then canEnd = 1 end
+
+-- 0. Turn readiness (matches ActionPanel.lua line 136: IsTurnActiveComplete & not UI.IsProcessingMessages)
+local turnReady = 1
+if pPlayer ~= nil and pPlayer.IsTurnActiveComplete ~= nil then
+    if not safe_call(pPlayer, "IsTurnActiveComplete", true) then
+        turnReady = 0
+    end
+end
+if UI ~= nil and UI.IsProcessingMessages ~= nil then
+    local okProc, isProc = pcall(UI.IsProcessingMessages)
+    if okProc and isProc then
+        turnReady = 0
+    end
 end
 
-print("__VIC6_BLOCKERS_BEGIN__")
-print("CAN_END|" .. tostring(canEnd))
+local uiCanEnd = 0
+if UI ~= nil and UI.CanEndTurn ~= nil then
+    local ok, res = pcall(UI.CanEndTurn)
+    if ok and res then uiCanEnd = 1 end
+end
+
+local outLines = {}
+local hasHardBlocker = false
+local seenState = {}
+local function add_state_blocker(btype, entityId, msg, isHard)
+    local key = tostring(btype) .. ":" .. tostring(entityId)
+    if seenState[key] then return end
+    seenState[key] = true
+    table.insert(outLines, "STATE_BLOCKER|" .. safe_str(btype) .. "|" .. tostring(entityId) .. "|" .. safe_str(msg))
+    if isHard then hasHardBlocker = true end
+end
 
 -- 1. Active end-turn blocking notifications
 if NotificationManager ~= nil and NotificationManager.GetList ~= nil then
@@ -55,7 +78,8 @@ if NotificationManager ~= nil and NotificationManager.GetList ~= nil then
                 local nTypeName = safe_call(pNotif, "GetTypeName", "")
                 local msg = safe_call(pNotif, "GetMessage", "")
                 local isBlocking = safe_call(pNotif, "IsEndTurnBlocking", false) and 1 or 0
-                print(
+                table.insert(
+                    outLines,
                     "NOTIF|"
                     .. tostring(nid) .. "|"
                     .. safe_str(nTypeName) .. "|"
@@ -67,39 +91,90 @@ if NotificationManager ~= nil and NotificationManager.GetList ~= nil then
     end
 end
 
--- 1B. Official Firaxis EndTurnBlockingTypes scan (matches ActionPanel.lua!)
-if NotificationManager ~= nil and NotificationManager.GetAllEndTurnBlocking ~= nil and EndTurnBlockingTypes ~= nil then
-    local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
-    if okAll and bTypes ~= nil then
-        local rev = {}
-        for k, v in pairs(EndTurnBlockingTypes) do
-            if type(v) == "number" then rev[v] = k end
+-- 1B. Official Firaxis EndTurnBlockingTypes scan (GetFirstEndTurnBlocking + GetAllEndTurnBlocking)
+-- NOTE: In real Civ 6, UI.CanEndTurn() often returns true even while EndTurnBlockingTypes are active!
+-- ActionPanel.lua checks GetFirstEndTurnBlocking(localID) == NO_ENDTURN_BLOCKING first.
+if NotificationManager ~= nil and EndTurnBlockingTypes ~= nil then
+    local rev = {}
+    for k, v in pairs(EndTurnBlockingTypes) do
+        if type(v) == "number" then rev[v] = k end
+    end
+    local noBlock = EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
+    if NotificationManager.GetFirstEndTurnBlocking ~= nil then
+        local okFirst, firstBt = pcall(NotificationManager.GetFirstEndTurnBlocking, localID)
+        if okFirst and firstBt ~= nil and firstBt ~= noBlock then
+            local bName = rev[firstBt] or ("BLOCKING_" .. tostring(firstBt))
+            add_state_blocker(bName, 0, "FirstEndTurnBlocking", true)
         end
-        for i = 1, #bTypes do
-            local bt = bTypes[i]
-            if bt ~= EndTurnBlockingTypes.NO_ENDTURN_BLOCKING then
-                local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
-                print("STATE_BLOCKER|" .. safe_str(bName) .. "|0|EndTurnBlocking")
+    end
+    if NotificationManager.GetAllEndTurnBlocking ~= nil then
+        local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
+        if okAll and bTypes ~= nil then
+            for i = 1, #bTypes do
+                local bt = bTypes[i]
+                if bt ~= nil and bt ~= noBlock then
+                    local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
+                    add_state_blocker(bName, 0, "EndTurnBlocking", true)
+                end
             end
         end
     end
 end
 
--- 2. Direct empire state blocker checks (idle production / tech / civic / idle units)
+-- 1C. Open AI Diplomacy sessions (Leader screen / deal / promise holds ACTION_ENDTURN!)
+if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and PlayerManager ~= nil and PlayerManager.GetAliveMajorIDs ~= nil then
+    local okMaj, majIDs = pcall(PlayerManager.GetAliveMajorIDs)
+    if okMaj and majIDs ~= nil then
+        for i = 1, #majIDs do
+            local otherID = majIDs[i]
+            if otherID ~= localID then
+                local okSid, sid = pcall(DiplomacyManager.FindOpenSessionID, localID, otherID)
+                if okSid and sid ~= nil and sid >= 0 then
+                    add_state_blocker("DIPLOMACY_SESSION", sid, tostring(otherID), true)
+                end
+            end
+        end
+    end
+end
+
+-- 1D. Era Commemoration / Dedication check (Gathering Storm / Rise & Fall)
+if Game ~= nil and Game.GetEras ~= nil then
+    local okEras, gameEras = pcall(Game.GetEras)
+    if okEras and gameEras ~= nil then
+        local curEra = safe_call(gameEras, "GetCurrentEra", 0)
+        local allowed = safe_call(gameEras, "GetPlayerNumAllowedCommemorations", 0, localID)
+        if curEra > 0 and allowed > 0 then
+            local active = safe_call(gameEras, "GetPlayerActiveCommemorations", nil, localID)
+            local choices = safe_call(gameEras, "GetPlayerCommemorateChoices", nil, localID)
+            local activeCount = (active ~= nil) and #active or 0
+            local choiceCount = (choices ~= nil) and #choices or 0
+            if choiceCount > 0 and activeCount < allowed then
+                add_state_blocker(
+                    "ENDTURN_BLOCKING_COMMEMORATION_AVAILABLE",
+                    0,
+                    "Dedication choices=" .. tostring(choiceCount) .. " allowed=" .. tostring(allowed),
+                    true
+                )
+            end
+        end
+    end
+end
+
+-- 2. Direct empire state blocker checks (idle production / tech / civic / policies / ready units)
 if pPlayer ~= nil then
     local pTech = safe_call(pPlayer, "GetTechs", nil)
     local curTech = safe_call(pTech, "GetResearchingTech", -1)
     if pTech ~= nil and (curTech == nil or curTech < 0) then
-        print("STATE_BLOCKER|CHOOSE_TECH|0|No active technology selected")
+        add_state_blocker("CHOOSE_TECH", 0, "No active technology selected", true)
     end
     local pCult = safe_call(pPlayer, "GetCulture", nil)
     local curCivic = safe_call(pCult, "GetProgressingCivic", -1)
     if pCult ~= nil and (curCivic == nil or curCivic < 0) then
-        print("STATE_BLOCKER|CHOOSE_CIVIC|0|No active civic selected")
+        add_state_blocker("CHOOSE_CIVIC", 0, "No active civic selected", true)
     end
     local openPolicySlots = safe_call(pCult, "GetNumPolicySlotsOpen", 0)
     if openPolicySlots > 0 then
-        print("STATE_BLOCKER|FILL_CIVIC_SLOT|0|Open policy slots: " .. tostring(openPolicySlots))
+        add_state_blocker("FILL_CIVIC_SLOT", 0, "Open policy slots: " .. tostring(openPolicySlots), true)
     end
     local cities = safe_call(pPlayer, "GetCities", nil)
     if cities ~= nil and cities.Members ~= nil then
@@ -107,18 +182,40 @@ if pPlayer ~= nil then
             local bq = safe_call(city, "GetBuildQueue", nil)
             local cur = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
             if cur == nil or cur == "" or cur == "NONE" then
-                print("STATE_BLOCKER|CHOOSE_PRODUCTION|" .. tostring(city:GetID()) .. "|" .. safe_str(safe_call(city, "GetName", "City")))
+                add_state_blocker("CHOOSE_PRODUCTION", city:GetID(), safe_call(city, "GetName", "City"), true)
             end
         end
     end
     local units = safe_call(pPlayer, "GetUnits", nil)
     if units ~= nil and units.Members ~= nil then
         for _, unit in units:Members() do
-            if safe_call(unit, "GetMovesRemaining", 0) > 0 then
-                print("STATE_BLOCKER|UNIT_NEEDS_ORDERS|" .. tostring(unit:GetID()) .. "|" .. tostring(unit:GetX()) .. "," .. tostring(unit:GetY()))
+            local needsOrder = false
+            if unit.IsReadyToSelect ~= nil then
+                needsOrder = safe_call(unit, "IsReadyToSelect", false)
+            else
+                needsOrder = safe_call(unit, "GetMovesRemaining", 0) > 0
+            end
+            if needsOrder then
+                add_state_blocker(
+                    "UNIT_NEEDS_ORDERS",
+                    unit:GetID(),
+                    tostring(unit:GetX()) .. "," .. tostring(unit:GetY()),
+                    false
+                )
             end
         end
     end
 end
 
+local canEnd = uiCanEnd
+if hasHardBlocker or turnReady == 0 then
+    canEnd = 0
+end
+
+print("__VIC6_BLOCKERS_BEGIN__")
+print("CAN_END|" .. tostring(canEnd))
+print("TURN_READY|" .. tostring(turnReady))
+for i = 1, #outLines do
+    print(outLines[i])
+end
 print("__VIC6_BLOCKERS_END__")

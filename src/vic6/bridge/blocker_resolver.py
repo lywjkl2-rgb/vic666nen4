@@ -18,12 +18,16 @@ from vic6.domain.actions import (
     CitySetProductionAction,
     DismissPopupAction,
     JoinSecretSocietyAction,
+    PromoteGovernorAction,
+    RecruitGreatPersonAction,
+    SendEnvoyAction,
     SetCivicAction,
     SetPoliciesAction,
     SetTechAction,
     UnitFortifyAction,
     UnitFoundCityAction,
     UnitHealAction,
+    UnitMoveAction,
     UnitSkipAction,
 )
 from vic6.domain.state import GameState
@@ -105,27 +109,38 @@ def resolve_single_blocker(
     """Map one active Civ 6 TurnBlocker into a legal resolving Action."""
     btype = blocker.blocker_type.upper()
 
-    # 1. Choose Technology
-    if "CHOOSE_TECH" in btype or "BLOCKING_RESEARCH" in btype:
+    # 0. Open AI Diplomacy Session (Leader screen / incoming deal / promise) — MUST close first!
+    if blocker.source == "STATE_BLOCKER" and btype == "DIPLOMACY_SESSION":
+        other_id = blocker.message.strip() if blocker.message.strip().lstrip("-").isdigit() else "-1"
+        return DismissPopupAction(popup_name=f"DIPLO_SESSION:{blocker.entity_id}:{other_id}")
+
+    # 1. Era Dedication / Commemoration (Classical/Medieval/etc. — Normal/Golden/Dark/Heroic Age)
+    if "COMMEMORATION" in btype or "DEDICATION" in btype:
+        if state.empire.faith_per_turn >= 12.0 or state.empire.faith >= 140.0:
+            return ChooseDedicationAction(commemoration_type="COMMEMORATION_INFRASTRUCTURE")
+        return ChooseDedicationAction(commemoration_type="COMMEMORATION_SCIENTIFIC")
+
+    # 2. Choose Technology
+    if "CHOOSE_TECH" in btype or "BLOCKING_RESEARCH" in btype or "RESEARCH" in btype:
         done = {k for k, v in state.empire.techs.items() if v.completed}
         avail = {k for k, v in state.empire.techs.items() if v.can_research and not v.completed}
         return SetTechAction(tech_type=_next_uncompleted(_DEFAULT_TECH_SPINE, done, avail or None))
 
-    # 2. Fill Open Policy Slots (e.g. right after Code of Laws or Gov change!)
+    # 3. Fill Open Policy Slots (e.g. right after Code of Laws or Gov change!)
     if "FILL_CIVIC_SLOT" in btype or "POLICY" in btype:
         pol_act, _ = optimize_policy_cards(state, profile)
         if pol_act is not None:
             return pol_act
         return SetPoliciesAction(policies=state.empire.unlocked_policies[:6])
 
-    # 3. Choose Civic
+    # 4. Choose Civic
     if "CHOOSE_CIVIC" in btype or "BLOCKING_CIVIC" in btype:
         done = {k for k, v in state.empire.civics.items() if v.completed}
         avail = {k for k, v in state.empire.civics.items() if v.can_research and not v.completed}
         return SetCivicAction(civic_type=_next_uncompleted(_DEFAULT_CIVIC_SPINE, done, avail or None))
 
-    # 3. Choose City Production
-    if "CHOOSE_PRODUCTION" in btype or "CHOOSE_CITY_PRODUCTION" in btype:
+    # 5. Choose City Production (matches CHOOSE_PRODUCTION, CHOOSE_CITY_PRODUCTION, ENDTURN_BLOCKING_PRODUCTION)
+    if "PRODUCTION" in btype:
         city_id = blocker.entity_id
         if city_id <= 0 and state.my_cities:
             idle = [c for c in state.my_cities if not c.current_production]
@@ -147,14 +162,28 @@ def resolve_single_blocker(
             city_id=city_id, item_kind="BUILDING", item_type="BUILDING_MONUMENT"
         )
 
-    # 4. Unit Needs Orders
-    if "UNIT_NEEDS_ORDERS" in btype or "COMMAND_UNITS" in btype:
+    # 6. Unit Needs Orders / Stacked Units
+    if (
+        "UNIT_NEEDS_ORDERS" in btype
+        or "COMMAND_UNITS" in btype
+        or "BLOCKING_UNITS" in btype
+        or "STACKED_UNITS" in btype
+    ):
         unit = next((u for u in state.my_units if u.unit_id == blocker.entity_id), None)
         if unit is None:
             movable = [u for u in state.my_units if u.moves_remaining > 0]
             unit = movable[0] if movable else None
         if unit is None:
             return None
+        # Stacked units: step one unit onto a free adjacent land tile to unstack
+        if "STACKED_UNITS" in btype:
+            occupied = {u.coord for u in state.my_units if u.unit_id != unit.unit_id}
+            for nb in unit.coord.neighbors(
+                map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
+            ):
+                tile = state.tile_at(nb)
+                if tile is not None and not tile.is_water and not tile.is_mountain and nb not in occupied:
+                    return UnitMoveAction(unit_id=unit.unit_id, target=nb)
         # Turn 1 Settler on land (not Kupe ocean start) -> settle immediately to avoid stalling
         if (
             unit.unit_type == "UNIT_SETTLER"
@@ -168,7 +197,7 @@ def resolve_single_blocker(
             return UnitFortifyAction(unit_id=unit.unit_id)
         return UnitSkipAction(unit_id=unit.unit_id)
 
-    # 5. Choose Pantheon
+    # 7. Choose Pantheon
     if "PANTHEON" in btype:
         if profile.settle_modifiers.tundra_bonus >= 0.8:
             return ChoosePantheonAction(belief_type="BELIEF_DANCE_OF_THE_AURORA")
@@ -176,17 +205,36 @@ def resolve_single_blocker(
             return ChoosePantheonAction(belief_type="BELIEF_DESERT_FOLKLORE")
         return ChoosePantheonAction(belief_type="BELIEF_RELIGIOUS_SETTLEMENTS")
 
-    # 6. City Capture Keep/Raze
-    if "RAZE_CITY" in btype or "CITY_CAPTURE" in btype:
-        return CityCaptureDecisionAction(city_id=max(1, blocker.entity_id), decision="KEEP")
+    # 8. Send Envoy (ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN)
+    if "INFLUENCE_TOKEN" in btype or "ENVOY" in btype:
+        peaceful_cs = [
+            p
+            for p in state.players
+            if p.is_city_state and p.is_alive and p.is_met and not p.at_war
+        ]
+        if peaceful_cs:
+            return SendEnvoyAction(city_state_player_id=peaceful_cs[0].player_id, count=1)
+        return DismissPopupAction(popup_name=btype)
 
-    # 7. Era Dedication / Commemoration
-    if "COMMEMORATION" in btype or "DEDICATION" in btype:
-        if state.empire.faith_per_turn >= 15.0 or state.empire.faith >= 200.0:
-            return ChooseDedicationAction(commemoration_type="COMMEMORATION_INFRASTRUCTURE")
-        return ChooseDedicationAction(commemoration_type="COMMEMORATION_SCIENTIFIC")
+    # 9. Claim Great Person (ENDTURN_BLOCKING_CLAIM_GREAT_PERSON)
+    if "GREAT_PERSON" in btype:
+        return RecruitGreatPersonAction(great_person_id=max(0, blocker.entity_id))
 
-    # 8. Governor Appointment / Secret Society Discovery
+    # 10. City Capture Keep/Raze / Disloyal City
+    if "RAZE_CITY" in btype or "CITY_CAPTURE" in btype or "DISLOYAL_CITY" in btype:
+        city_id = blocker.entity_id if blocker.entity_id > 0 else (
+            state.my_cities[-1].city_id if state.my_cities else 1
+        )
+        return CityCaptureDecisionAction(city_id=city_id, decision="KEEP")
+
+    # 11. Governor Promotion
+    if "GOVERNOR_PROMOTION" in btype:
+        return PromoteGovernorAction(
+            governor_type="GOVERNOR_THE_EDUCATOR",
+            promotion_type="GOVERNOR_PROMOTION_EDUCATOR_CONNOISSEUR",
+        )
+
+    # 12. Governor Appointment / Opportunity / Idle / Secret Society Discovery
     if "GOVERNOR" in btype or "SECRETSOCIETY" in btype:
         ss = state.empire.secret_societies
         if state.modes.secret_societies and ss.enabled and ss.joined is None and ss.discovered:
@@ -194,17 +242,44 @@ def resolve_single_blocker(
             if ranked[0].society in ss.discovered:
                 return JoinSecretSocietyAction(society=ranked[0].society)
         cap_id = next((c.city_id for c in state.my_cities if c.is_capital), None)
+        if cap_id is None and state.my_cities:
+            cap_id = state.my_cities[0].city_id
         return AppointGovernorAction(governor_type="GOVERNOR_THE_EDUCATOR", city_id=cap_id)
 
-    # 9. Change Government
+    # 13. Change Government (only switch if Tier 1 is unlocked and still on Chiefdom, else dismiss!)
     if "GOVERNMENT" in btype:
-        return ChangeGovernmentAction(government_type="GOVERNMENT_CLASSICAL_REPUBLIC")
+        pp_done = (
+            "CIVIC_POLITICAL_PHILOSOPHY" in state.empire.civics
+            and state.empire.civics["CIVIC_POLITICAL_PHILOSOPHY"].completed
+        )
+        if state.empire.current_government == "GOVERNMENT_CHIEFDOM" and (
+            pp_done or not state.empire.civics
+        ):
+            return ChangeGovernmentAction(government_type="GOVERNMENT_CLASSICAL_REPUBLIC")
+        return DismissPopupAction(popup_name=btype)
 
-    # 10-15. Blocking Notifications / Diplomacy Sessions / World Congress / Popups
+    # 14-26. Blocking Notifications / World Congress / Emergency / Spy / Artifact / Popups
     if blocker.source == "NOTIF" and blocker.entity_id >= 0:
         return DismissPopupAction(popup_name=str(blocker.entity_id))
 
     return DismissPopupAction(popup_name=btype)
+
+
+def _blocker_priority(blocker: TurnBlocker) -> int:
+    btype = blocker.blocker_type.upper()
+    if "DIPLOMACY_SESSION" in btype:
+        return 0
+    if "COMMEMORATION" in btype or "DEDICATION" in btype:
+        return 1
+    if "GOVERNMENT" in btype:
+        return 2
+    if "FILL_CIVIC_SLOT" in btype or "POLICY" in btype:
+        return 3
+    if "TECH" in btype or "RESEARCH" in btype or "CIVIC" in btype:
+        return 4
+    if "PRODUCTION" in btype:
+        return 5
+    return 6
 
 
 def plan_blocker_resolutions(
@@ -218,7 +293,8 @@ def plan_blocker_resolutions(
 
     actions: list[Action] = []
     seen_keys: set[tuple[str, int]] = set()
-    for blocker in probe.blockers:
+    ordered_blockers = sorted(probe.blockers, key=_blocker_priority)
+    for blocker in ordered_blockers:
         if not blocker.is_end_turn_blocking:
             continue
         key = (blocker.blocker_type, blocker.entity_id)

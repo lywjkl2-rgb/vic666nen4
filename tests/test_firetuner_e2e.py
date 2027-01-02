@@ -208,3 +208,192 @@ def test_action_compiler_executes_all_major_actions_in_lua51() -> None:
         lines = session.execute_ingame_lua(lua_code)
         result = parse_action_output(act.kind, "\n".join(lines))
         assert result.ok, f"Action {act.kind} failed: {result.message}"
+
+
+def test_blocker_probe_overrides_ui_can_end_turn_for_dedication_and_diplo_session() -> None:
+    """Real Civ 6 UI.CanEndTurn() returns true even with active blockers — probe must set CAN_END=0."""
+    from importlib import resources
+
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.blocker_resolver import plan_blocker_resolutions
+    from vic6.bridge.live_bridge import parse_blocker_probe_wire
+    from vic6.rules.civ_profiles import resolve_civ_profile
+    from vic6.sim.fake_civ6_lua import FakeCiv6LuaSource
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.execute(
+        """
+        Game = {
+            GetLocalPlayer = function() return 0 end,
+            GetEras = function()
+                return {
+                    GetCurrentEra = function() return 1 end,
+                    GetPlayerNumAllowedCommemorations = function(_, _) return 1 end,
+                    GetPlayerActiveCommemorations = function(_, _) return {} end,
+                    GetPlayerCommemorateChoices = function(_, _) return {0, 1, 2, 3} end,
+                }
+            end,
+        }
+        UI = {
+            CanEndTurn = function() return true end,
+            IsProcessingMessages = function() return false end,
+        }
+        EndTurnBlockingTypes = {
+            NO_ENDTURN_BLOCKING = 0,
+            ENDTURN_BLOCKING_COMMEMORATION_AVAILABLE = 17,
+            ENDTURN_BLOCKING_RESEARCH = 5,
+        }
+        NotificationManager = {
+            GetList = function() return {} end,
+            GetFirstEndTurnBlocking = function() return 17 end,
+            GetAllEndTurnBlocking = function() return {17, 5} end,
+        }
+        PlayerManager = {
+            GetAliveMajorIDs = function() return {0, 1} end,
+        }
+        DiplomacyManager = {
+            FindOpenSessionID = function(_, other) if other == 1 then return 42 end return -1 end,
+        }
+        Players = {
+            [0] = {
+                IsTurnActiveComplete = function() return true end,
+                GetTechs = function() return { GetResearchingTech = function() return -1 end } end,
+                GetCulture = function()
+                    return {
+                        GetProgressingCivic = function() return 2 end,
+                        GetNumPolicySlotsOpen = function() return 0 end,
+                    }
+                end,
+                GetCities = function() return { Members = function() return function() return nil end end } end,
+                GetUnits = function() return { Members = function() return function() return nil end end } end,
+            },
+        }
+        """
+    )
+    probe_lua = (
+        resources.files("vic6.bridge.lua").joinpath("blocker_probe.lua").read_text(encoding="utf-8")
+    )
+    lua.execute(probe_lua)
+    probe = parse_blocker_probe_wire("\n".join(printed))
+    assert probe.turn_ready is True
+    assert probe.can_end_turn is False
+    btypes = {b.blocker_type for b in probe.blockers}
+    assert "DIPLOMACY_SESSION" in btypes
+    assert "ENDTURN_BLOCKING_COMMEMORATION_AVAILABLE" in btypes
+    assert "ENDTURN_BLOCKING_RESEARCH" in btypes
+
+    session = _make_session_with_blockers()
+    state = FakeCiv6LuaSource(session.world).capture_state()
+    profile = resolve_civ_profile(state.empire.civ_type, state.empire.leader_type)
+    resolved = plan_blocker_resolutions(probe, state, profile)
+    assert resolved[0].kind == "dismiss_popup"
+    assert any(a.kind == "choose_dedication" for a in resolved)
+    assert any(a.kind == "set_tech" for a in resolved)
+
+
+def test_dedication_uses_row_index_and_heroic_age_3_picks_plus_pantheon_and_diplo() -> None:
+    """Verify Dedication sends row.Index (not Hash) x3 on Heroic Age, Pantheon skips taken beliefs,
+    Governor passes PARAM_PLAYER_ONE, and Diplomacy session rejects deals vs accepts promises."""
+    import lupa.lua51 as lupa
+
+    from vic6.domain.actions import AppointGovernorAction, DismissPopupAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, object]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._record = lambda tag, val: calls.append((str(tag), val))
+    lua.execute(
+        """
+        Game = {
+            GetLocalPlayer = function() return 0 end,
+            GetEras = function()
+                return {
+                    GetPlayerNumAllowedCommemorations = function(_, _) return 3 end,
+                    GetPlayerActiveCommemorations = function(_, _) return {} end,
+                    GetPlayerCommemorateChoices = function(_, _) return {0, 1, 2, 3} end,
+                }
+            end,
+            GetReligion = function()
+                return {
+                    IsInSomePantheon = function(_, idx) return idx == 0 end,
+                    IsInSomeReligion = function(_, _) return false end,
+                }
+            end,
+        }
+        GameInfo = {
+            CommemorationTypes = {
+                [0] = { Index = 0, Hash = 9000, CommemorationType = "COMMEMORATION_SCIENTIFIC" },
+                [1] = { Index = 1, Hash = 9001, CommemorationType = "COMMEMORATION_CULTURAL" },
+                [2] = { Index = 2, Hash = 9002, CommemorationType = "COMMEMORATION_INFRASTRUCTURE" },
+                [3] = { Index = 3, Hash = 9003, CommemorationType = "COMMEMORATION_RELIGIOUS" },
+            },
+            Beliefs = {
+                BELIEF_RELIGIOUS_SETTLEMENTS = { Index = 0, Hash = 8000, BeliefType = "BELIEF_RELIGIOUS_SETTLEMENTS", BeliefClassType = "BELIEF_CLASS_PANTHEON" },
+                BELIEF_DANCE_OF_THE_AURORA = { Index = 1, Hash = 8001, BeliefType = "BELIEF_DANCE_OF_THE_AURORA", BeliefClassType = "BELIEF_CLASS_PANTHEON" },
+            },
+            Governors = {
+                GOVERNOR_THE_EDUCATOR = { Index = 4, Hash = 7004, GovernorType = "GOVERNOR_THE_EDUCATOR" },
+            },
+        }
+        PlayerOperations = {
+            COMMEMORATE = 11, PARAM_COMMEMORATION_TYPE = "COMM",
+            FOUND_PANTHEON = 12, PARAM_BELIEF_TYPE = "BELIEF", PARAM_INSERT_MODE = "MODE", VALUE_EXCLUSIVE = 99,
+            APPOINT_GOVERNOR = 13, ASSIGN_GOVERNOR = 14,
+            PARAM_GOVERNOR_TYPE = "GOV", PARAM_PLAYER_ONE = "P1", PARAM_CITY_DEST = "CITY",
+        }
+        UI = {
+            RequestPlayerOperation = function(_, op, params)
+                if op == 11 then _record("COMM", params.COMM) end
+                if op == 12 then _record("PANTHEON", tostring(params.BELIEF) .. ":" .. tostring(params.MODE)) end
+                if op == 14 then _record("ASSIGN_GOV", tostring(params.GOV) .. ":" .. tostring(params.P1) .. ":" .. tostring(params.CITY)) end
+            end,
+        }
+        Players = { [0] = {} }
+        _pendingDeal = true
+        DealManager = { HasPendingDeal = function(_, _) return _pendingDeal end }
+        DiplomacyManager = {
+            AddResponse = function(sid, _, resp) _record("DIPLO_RESP", tostring(sid) .. ":" .. tostring(resp)) end,
+            CloseSession = function(sid) _record("DIPLO_CLOSE", sid) end,
+        }
+        """
+    )
+
+    # 1. Heroic Age Dedication -> 3 distinct row.Index values (2, 0, 1), NEVER 9000+ Hash!
+    res_ded = parse_action_output(
+        "choose_dedication",
+        (
+            lua.execute("(function()\n" + compile_action_lua(ChooseDedicationAction(commemoration_type="COMMEMORATION_INFRASTRUCTURE")) + "\nend)()")
+            or "\n".join(printed)
+        ),
+    )
+    assert res_ded.ok
+    comm_vals = [v for k, v in calls if k == "COMM"]
+    assert comm_vals == [2, 0, 1]
+
+    # 2. Pantheon skips taken BELIEF_RELIGIOUS_SETTLEMENTS (idx 0) -> picks BELIEF_DANCE_OF_THE_AURORA (Hash 8001) + VALUE_EXCLUSIVE (99)
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(ChoosePantheonAction(belief_type="BELIEF_RELIGIOUS_SETTLEMENTS")) + "\nend)()")
+    assert parse_action_output("choose_pantheon", "\n".join(printed)).ok
+    assert ("PANTHEON", "8001:99") in calls
+
+    # 3. Governor assign includes PARAM_PLAYER_ONE = 0
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(AppointGovernorAction(governor_type="GOVERNOR_THE_EDUCATOR", city_id=65536)) + "\nend)()")
+    assert parse_action_output("appoint_governor", "\n".join(printed)).ok
+    assert ("ASSIGN_GOV", "4:0:65536") in calls
+
+    # 4. Diplomacy session: pending deal -> NEGATIVE + Close; promise (no deal) -> POSITIVE + Close
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="DIPLO_SESSION:42:1")) + "\nend)()")
+    assert ("DIPLO_RESP", "42:NEGATIVE") in calls
+    assert ("DIPLO_CLOSE", 42) in calls
+
+    lua.execute("_pendingDeal = false")
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="DIPLO_SESSION:43:2")) + "\nend)()")
+    assert ("DIPLO_RESP", "43:POSITIVE") in calls
+    assert ("DIPLO_CLOSE", 43) in calls

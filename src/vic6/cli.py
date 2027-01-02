@@ -214,9 +214,22 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
             if not s.ended_turn:
                 rem = bridge.probe_blockers()
                 b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in rem.blockers) or "없음"
-                click.echo(f"    [턴 정지 원인] can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}")
+                click.echo(
+                    f"    [턴 정지 원인] turn_ready={rem.turn_ready} can_end_turn={rem.can_end_turn} "
+                    f"| 잔여 블로커: {b_desc}"
+                )
 
-        runner.run_turns(max_turns=max_turns, on_turn=_print_turn)
+        def _on_stall(stalled_turn: int, rem: object) -> None:
+            from vic6.bridge.live_bridge import BlockerProbeResult
+
+            if isinstance(rem, BlockerProbeResult):
+                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in rem.blockers) or "없음"
+                click.echo(
+                    f"    [턴 전환 정지 | T{stalled_turn}] turn_ready={rem.turn_ready} "
+                    f"can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}"
+                )
+
+        runner.run_turns(max_turns=max_turns, on_turn=_print_turn, on_stall=_on_stall)
     except FireTunerError as exc:
         click.echo(f"[실행 실패] {exc}", err=True)
         raise SystemExit(1) from None

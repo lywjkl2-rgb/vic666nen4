@@ -28,6 +28,7 @@ class TurnBlocker:
 class BlockerProbeResult:
     can_end_turn: bool
     blockers: tuple[TurnBlocker, ...]
+    turn_ready: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,12 +54,15 @@ def parse_blocker_probe_wire(raw_output: str) -> BlockerProbeResult:
         raise WireParseError("Missing __VIC6_BLOCKERS_BEGIN__ / __VIC6_BLOCKERS_END__") from exc
 
     can_end = False
+    turn_ready = True
     blockers: list[TurnBlocker] = []
     for line in lines[start + 1 : end]:
         parts = line.split("|", 4)
         tag = parts[0]
         if tag == "CAN_END" and len(parts) >= 2:
             can_end = parts[1] == "1"
+        elif tag == "TURN_READY" and len(parts) >= 2:
+            turn_ready = parts[1] == "1"
         elif tag == "NOTIF" and len(parts) >= 5:
             blockers.append(
                 TurnBlocker(
@@ -80,7 +84,7 @@ def parse_blocker_probe_wire(raw_output: str) -> BlockerProbeResult:
                 )
             )
 
-    return BlockerProbeResult(can_end_turn=can_end, blockers=tuple(blockers))
+    return BlockerProbeResult(can_end_turn=can_end, blockers=tuple(blockers), turn_ready=turn_ready)
 
 
 def parse_gameinfo_sync_wire(raw_output: str) -> LiveGameInfoSnapshot:
