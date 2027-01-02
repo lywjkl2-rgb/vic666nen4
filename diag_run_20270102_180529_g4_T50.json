@@ -1,0 +1,197 @@
+{
+  "run_id": "run_20270102_180529_g4",
+  "timestamp_utc": "2027-01-02T18:08:12.065398+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
+  "live_diag": {
+    "meta": {
+      "turn": 50,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "78",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "167",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "296",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "345",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "374",
+        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
+        "end_turn_blocking": "0",
+        "message": "유닛 진급 가능"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_ISTANBUL",
+        "pop": "5",
+        "bq_size": "1",
+        "bq_hash": "806902947",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "33,17",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "458757",
+        "type": "UNIT_ARCHER",
+        "coord": "33,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "524294",
+        "type": "UNIT_ARCHER",
+        "coord": "32,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "589831",
+        "type": "UNIT_ARCHER",
+        "coord": "30,22",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.0194,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1079.86
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0193,
+      "actions": 13,
+      "blockers": 0,
+      "ended": true,
+      "ms": 761.66
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0192,
+      "actions": 31,
+      "blockers": 14,
+      "ended": true,
+      "ms": 2600.46
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0191,
+      "actions": 14,
+      "blockers": 0,
+      "ended": true,
+      "ms": 892.54
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.019,
+      "actions": 18,
+      "blockers": 4,
+      "ended": true,
+      "ms": 1315.72
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0189,
+      "actions": 13,
+      "blockers": 0,
+      "ended": true,
+      "ms": 889.96
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0188,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1022.14
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0188,
+      "actions": 15,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1093.29
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0187,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1089.79
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0186,
+      "actions": 16,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1185.78
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.9% x6T)"
+  }
+}
