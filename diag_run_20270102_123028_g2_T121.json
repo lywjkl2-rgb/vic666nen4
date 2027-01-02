@@ -1,0 +1,318 @@
+{
+  "run_id": "run_20270102_123028_g2",
+  "timestamp_utc": "2027-01-02T12:45:18.723330+00:00",
+  "reason": "TURN_ADVANCE_STALL",
+  "turn": 121,
+  "live_diag": {
+    "meta": {
+      "turn": 121,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "ENDTURN_BLOCKING_UNITS",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_UNITS"
+    ],
+    "notifications": [
+      {
+        "id": "80",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "105",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "309",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "412",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "1095",
+        "type": "NOTIFICATION_CITY_RANGE_ATTACK",
+        "end_turn_blocking": "0",
+        "message": "도시 원거리 공격"
+      },
+      {
+        "id": "1113",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
+      },
+      {
+        "id": "1114",
+        "type": "NOTIFICATION_PLAYER_MET",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 만남"
+      },
+      {
+        "id": "1115",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "새로운 문명 접촉"
+      },
+      {
+        "id": "1116",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1117",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      },
+      {
+        "id": "1118",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1119",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1120",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      },
+      {
+        "id": "1121",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1122",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1123",
+        "type": "NOTIFICATION_DECLARE_WAR",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1124",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_TOKYO",
+        "pop": "4",
+        "bq_size": "1",
+        "bq_hash": "-798712536",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "851969",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1376258",
+        "type": "UNIT_ARCHER",
+        "coord": "71,28",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "1310723",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1179652",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1703941",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "983046",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "786439",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1048584",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1572873",
+        "type": "UNIT_SETTLER",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "1835019",
+        "type": "UNIT_WARRIOR",
+        "coord": "71,22",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 112,
+      "win_prob": 0.017,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1159.11
+    },
+    {
+      "turn": 113,
+      "win_prob": 0.017,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1223.25
+    },
+    {
+      "turn": 114,
+      "win_prob": 0.017,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1453.4
+    },
+    {
+      "turn": 115,
+      "win_prob": 0.017,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1151.26
+    },
+    {
+      "turn": 116,
+      "win_prob": 0.017,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1120.22
+    },
+    {
+      "turn": 117,
+      "win_prob": 0.017,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1126.09
+    },
+    {
+      "turn": 118,
+      "win_prob": 0.017,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1322.52
+    },
+    {
+      "turn": 119,
+      "win_prob": 0.017,
+      "actions": 16,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1357.01
+    },
+    {
+      "turn": 120,
+      "win_prob": 0.017,
+      "actions": 17,
+      "blockers": 3,
+      "ended": true,
+      "ms": 1546.16
+    },
+    {
+      "turn": 121,
+      "win_prob": 0.017,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1254.12
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "remaining_blockers": "NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_UNITS(FirstEndTurnBlocking)"
+  }
+}
