@@ -93,6 +93,53 @@ def _city_preamble(city_id: int) -> str:
     )
 
 
+_LUA_UNIT_STANDBY_FN = (
+    "local function _standby_unit(u, orderList)\n"
+    "  if UnitManager.FinishMoves ~= nil then UnitManager.FinishMoves(u); return 'finish' end\n"
+    "  if UnitManager.GetActivityType ~= nil and ActivityTypes ~= nil and UnitCommandTypes ~= nil and UnitCommandTypes.WAKE ~= nil then\n"
+    "    local okA, act = pcall(UnitManager.GetActivityType, u)\n"
+    "    if okA and act ~= nil and act ~= ActivityTypes.ACTIVITY_AWAKE and act ~= ActivityTypes.ACTIVITY_OPERATION then\n"
+    "      if UnitManager.CanStartCommand == nil or UnitManager.CanStartCommand(u, UnitCommandTypes.WAKE, false) then\n"
+    "        pcall(UnitManager.RequestCommand, u, UnitCommandTypes.WAKE)\n"
+    "      end\n"
+    "    end\n"
+    "  end\n"
+    "  local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
+    "  local hashMap = {\n"
+    "    SKIP = (uOps and uOps['UNITOPERATION_SKIP_TURN'] and uOps['UNITOPERATION_SKIP_TURN'].Hash) or UnitOperationTypes.SKIP_TURN,\n"
+    "    SLEEP = (uOps and uOps['UNITOPERATION_SLEEP'] and uOps['UNITOPERATION_SLEEP'].Hash) or UnitOperationTypes.SLEEP,\n"
+    "    HEAL = (uOps and uOps['UNITOPERATION_HEAL'] and uOps['UNITOPERATION_HEAL'].Hash) or UnitOperationTypes.HEAL,\n"
+    "    FORTIFY = UnitOperationTypes.FORTIFY or (uOps and uOps['UNITOPERATION_FORTIFY'] and uOps['UNITOPERATION_FORTIFY'].Hash),\n"
+    "    ALERT = UnitOperationTypes.ALERT or (uOps and uOps['UNITOPERATION_ALERT'] and uOps['UNITOPERATION_ALERT'].Hash),\n"
+    "  }\n"
+    "  if UnitManager.CanStartOperation ~= nil then\n"
+    "    for i = 1, #orderList do\n"
+    "      local opH = hashMap[orderList[i]]\n"
+    "      if opH ~= nil then\n"
+    "        local okC, canC = pcall(UnitManager.CanStartOperation, u, opH, nil, false)\n"
+    "        if okC and canC then\n"
+    "          UnitManager.RequestOperation(u, opH)\n"
+    "          return orderList[i]\n"
+    "        end\n"
+    "      end\n"
+    "    end\n"
+    "    if UnitManager.CanStartCommand ~= nil and UnitCommandTypes ~= nil and UnitCommandTypes.PROMOTE ~= nil and UnitCommandResults ~= nil then\n"
+    "      local okP, canP, resP = pcall(UnitManager.CanStartCommand, u, UnitCommandTypes.PROMOTE, false, true)\n"
+    "      if okP and canP and resP ~= nil and resP[UnitCommandResults.PROMOTIONS] ~= nil and #resP[UnitCommandResults.PROMOTIONS] > 0 then\n"
+    "        local pp = {}; pp[UnitCommandTypes.PARAM_PROMOTION_TYPE] = resP[UnitCommandResults.PROMOTIONS][1]\n"
+    "        UnitManager.RequestCommand(u, UnitCommandTypes.PROMOTE, pp)\n"
+    "        return 'PROMOTE'\n"
+    "      end\n"
+    "    end\n"
+    "  else\n"
+    "    local firstH = hashMap[orderList[1]]\n"
+    "    if firstH ~= nil then UnitManager.RequestOperation(u, firstH); return orderList[1] end\n"
+    "  end\n"
+    "  return 'NONE'\n"
+    "end\n"
+)
+
+
 def compile_action_lua(action: Action) -> str:
     """Compile one typed Action into a Lua 5.1 snippet printing `__VIC6_ACT__|<STATUS>|<MSG>`."""
     if isinstance(action, (UnitMoveAction, UnitAttackAction)):
@@ -100,18 +147,26 @@ def compile_action_lua(action: Action) -> str:
         return (
             _unit_preamble(action.unit_id)
             + f"local tx, ty = {action.target.x}, {action.target.y}\n"
+            + "if unit.GetX ~= nil and unit.GetY ~= nil and unit:GetX() == tx and unit:GetY() == ty then\n"
+            + f"  print('__VIC6_ACT__|OK|same_tile:{action.unit_id}') return\n"
+            + "end\n"
             + "if unit.GetMovesRemaining ~= nil and unit:GetMovesRemaining() <= 0 then\n"
             + f"  print('__VIC6_ACT__|OK|no_moves:{action.unit_id}') return\n"
             + "end\n"
             + "-- Guard: never bump a peaceful non-barbarian unit (would pop Confirm Declare War modal!)\n"
+            + "local hasHostile = false\n"
             + "if Map ~= nil and Map.GetUnitsAt ~= nil and Players ~= nil and Players[localID] ~= nil then\n"
             + "  local pDiplo = Players[localID].GetDiplomacy and Players[localID]:GetDiplomacy() or nil\n"
             + "  local tgtUnits = Map.GetUnitsAt(tx, ty)\n"
             + "  if tgtUnits ~= nil and tgtUnits.Units ~= nil and pDiplo ~= nil and pDiplo.IsAtWarWith ~= nil then\n"
             + "    for other in tgtUnits:Units() do\n"
             + "      local oOwner = other:GetOwner()\n"
-            + "      if oOwner ~= localID and oOwner ~= 63 and not pDiplo:IsAtWarWith(oOwner) then\n"
-            + f"        print('__VIC6_ACT__|OK|skip_peaceful_bump:{action.unit_id}') return\n"
+            + "      if oOwner ~= localID then\n"
+            + "        if oOwner == 63 or pDiplo:IsAtWarWith(oOwner) then\n"
+            + "          hasHostile = true\n"
+            + "        else\n"
+            + f"          print('__VIC6_ACT__|OK|skip_peaceful_bump:{action.unit_id}') return\n"
+            + "        end\n"
             + "      end\n"
             + "    end\n"
             + "  end\n"
@@ -128,6 +183,11 @@ def compile_action_lua(action: Action) -> str:
                 if is_attack
                 else ""
             )
+            + "if UnitOperationTypes.PARAM_MODIFIERS ~= nil and UnitOperationMoveModifiers ~= nil then\n"
+            + "  local mods = UnitOperationMoveModifiers.MOVE_IGNORE_UNEXPLORED_DESTINATION or 0\n"
+            + ("  if UnitOperationMoveModifiers.ATTACK ~= nil then mods = mods + UnitOperationMoveModifiers.ATTACK end\n" if is_attack else "  if hasHostile and UnitOperationMoveModifiers.ATTACK ~= nil then mods = mods + UnitOperationMoveModifiers.ATTACK end\n")
+            + "  params[UnitOperationTypes.PARAM_MODIFIERS] = mods\n"
+            + "end\n"
             + "UnitManager.RequestOperation(unit, UnitOperationTypes.MOVE_TO, params)\n"
             + f"print('__VIC6_ACT__|OK|{action.kind}:{action.unit_id}->{action.target.x},{action.target.y}')\n"
         )
@@ -145,43 +205,17 @@ def compile_action_lua(action: Action) -> str:
     if isinstance(action, UnitFortifyAction):
         return (
             _unit_preamble(action.unit_id)
-            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
-            + "local skipHash = (uOps and uOps['UNITOPERATION_SKIP_TURN'] and uOps['UNITOPERATION_SKIP_TURN'].Hash) or UnitOperationTypes.SKIP_TURN\n"
-            + "local sleepHash = (uOps and uOps['UNITOPERATION_SLEEP'] and uOps['UNITOPERATION_SLEEP'].Hash) or UnitOperationTypes.SLEEP\n"
-            + "if UnitManager.CanStartOperation ~= nil then\n"
-            + "  if UnitOperationTypes.FORTIFY ~= nil and UnitManager.CanStartOperation(unit, UnitOperationTypes.FORTIFY, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, UnitOperationTypes.FORTIFY)\n"
-            + "  elseif sleepHash ~= nil and UnitManager.CanStartOperation(unit, sleepHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, sleepHash)\n"
-            + "  elseif skipHash ~= nil and UnitManager.CanStartOperation(unit, skipHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, skipHash)\n"
-            + "  elseif UnitManager.FinishMoves ~= nil then\n"
-            + "    UnitManager.FinishMoves(unit)\n"
-            + "  end\n"
-            + "else\n"
-            + "  UnitManager.RequestOperation(unit, UnitOperationTypes.FORTIFY)\n"
-            + "end\n"
-            + f"print('__VIC6_ACT__|OK|fortify:{action.unit_id}')\n"
+            + _LUA_UNIT_STANDBY_FN
+            + "local how = _standby_unit(unit, {'FORTIFY','HEAL','ALERT','SLEEP','SKIP'})\n"
+            + f"print('__VIC6_ACT__|OK|fortify:{action.unit_id}:' .. tostring(how))\n"
         )
 
     if isinstance(action, UnitHealAction):
         return (
             _unit_preamble(action.unit_id)
-            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
-            + "local healHash = (uOps and uOps['UNITOPERATION_HEAL'] and uOps['UNITOPERATION_HEAL'].Hash) or UnitOperationTypes.HEAL\n"
-            + "local skipHash = (uOps and uOps['UNITOPERATION_SKIP_TURN'] and uOps['UNITOPERATION_SKIP_TURN'].Hash) or UnitOperationTypes.SKIP_TURN\n"
-            + "if UnitManager.CanStartOperation ~= nil then\n"
-            + "  if healHash ~= nil and UnitManager.CanStartOperation(unit, healHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, healHash)\n"
-            + "  elseif UnitOperationTypes.FORTIFY ~= nil and UnitManager.CanStartOperation(unit, UnitOperationTypes.FORTIFY, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, UnitOperationTypes.FORTIFY)\n"
-            + "  elseif skipHash ~= nil and UnitManager.CanStartOperation(unit, skipHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, skipHash)\n"
-            + "  end\n"
-            + "else\n"
-            + "  UnitManager.RequestOperation(unit, healHash or UnitOperationTypes.FORTIFY)\n"
-            + "end\n"
-            + f"print('__VIC6_ACT__|OK|heal:{action.unit_id}')\n"
+            + _LUA_UNIT_STANDBY_FN
+            + "local how = _standby_unit(unit, {'HEAL','FORTIFY','SLEEP','SKIP'})\n"
+            + f"print('__VIC6_ACT__|OK|heal:{action.unit_id}:' .. tostring(how))\n"
         )
 
     if isinstance(action, UnitSkipAction):
@@ -212,26 +246,9 @@ def compile_action_lua(action: Action) -> str:
             + "    end\n"
             + "  end\n"
             + "end\n"
-            + "if UnitManager.FinishMoves ~= nil then\n"
-            + "  UnitManager.FinishMoves(unit)\n"
-            + f"  print('__VIC6_ACT__|OK|skip:{action.unit_id}') return\n"
-            + "end\n"
-            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
-            + "local skipHash = (uOps and uOps['UNITOPERATION_SKIP_TURN'] and uOps['UNITOPERATION_SKIP_TURN'].Hash) or UnitOperationTypes.SKIP_TURN\n"
-            + "local sleepHash = (uOps and uOps['UNITOPERATION_SLEEP'] and uOps['UNITOPERATION_SLEEP'].Hash) or UnitOperationTypes.SLEEP\n"
-            + "local fortHash = UnitOperationTypes.FORTIFY\n"
-            + "if UnitManager.CanStartOperation ~= nil then\n"
-            + "  if skipHash ~= nil and UnitManager.CanStartOperation(unit, skipHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, skipHash)\n"
-            + "  elseif sleepHash ~= nil and UnitManager.CanStartOperation(unit, sleepHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, sleepHash)\n"
-            + "  elseif fortHash ~= nil and UnitManager.CanStartOperation(unit, fortHash, nil, true) then\n"
-            + "    UnitManager.RequestOperation(unit, fortHash)\n"
-            + "  end\n"
-            + "elseif skipHash ~= nil then\n"
-            + "  UnitManager.RequestOperation(unit, skipHash)\n"
-            + "end\n"
-            + f"print('__VIC6_ACT__|OK|skip:{action.unit_id}')\n"
+            + _LUA_UNIT_STANDBY_FN
+            + "local how = _standby_unit(unit, {'SKIP','FORTIFY','SLEEP','ALERT','HEAL'})\n"
+            + f"print('__VIC6_ACT__|OK|skip:{action.unit_id}:' .. tostring(how))\n"
         )
 
     if isinstance(action, UnitFoundCityAction):
@@ -245,9 +262,11 @@ def compile_action_lua(action: Action) -> str:
         imp_q = _lua_str(action.improvement_type)
         return (
             _unit_preamble(action.unit_id)
-            + "if UnitManager.CanStartOperation ~= nil and UnitOperationTypes.REPAIR ~= nil "
-            + "and UnitManager.CanStartOperation(unit, UnitOperationTypes.REPAIR, nil) then\n"
-            + "  UnitManager.RequestOperation(unit, UnitOperationTypes.REPAIR)\n"
+            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
+            + "local repHash = UnitOperationTypes.REPAIR or (uOps and uOps['UNITOPERATION_REPAIR'] and uOps['UNITOPERATION_REPAIR'].Hash)\n"
+            + "if UnitManager.CanStartOperation ~= nil and repHash ~= nil "
+            + "and UnitManager.CanStartOperation(unit, repHash, nil, false) then\n"
+            + "  UnitManager.RequestOperation(unit, repHash)\n"
             + f"  print('__VIC6_ACT__|OK|repair:{action.unit_id}:{action.improvement_type}')\n"
             + "  return\n"
             + "end\n"
@@ -264,9 +283,9 @@ def compile_action_lua(action: Action) -> str:
     if isinstance(action, UnitHarvestAction):
         return (
             _unit_preamble(action.unit_id)
-            + "if UnitManager.CanStartOperation ~= nil and UnitManager.CanStartOperation(unit, UnitOperationTypes.HARVEST_RESOURCE, nil) then\n"
+            + "if UnitManager.CanStartOperation ~= nil and UnitOperationTypes.HARVEST_RESOURCE ~= nil and UnitManager.CanStartOperation(unit, UnitOperationTypes.HARVEST_RESOURCE, nil, false) then\n"
             + "  UnitManager.RequestOperation(unit, UnitOperationTypes.HARVEST_RESOURCE)\n"
-            + "else\n"
+            + "elseif UnitOperationTypes.REMOVE_FEATURE ~= nil then\n"
             + "  UnitManager.RequestOperation(unit, UnitOperationTypes.REMOVE_FEATURE)\n"
             + "end\n"
             + f"print('__VIC6_ACT__|OK|harvest:{action.unit_id}')\n"
@@ -279,7 +298,7 @@ def compile_action_lua(action: Action) -> str:
             + f"local row = GameInfo.UnitPromotions[{promo_q}]\n"
             + "local promoIdx = row and row.Index or nil\n"
             + "if UnitManager.CanStartCommand ~= nil and UnitCommandResults ~= nil then\n"
-            + "  local okP, canP, resP = pcall(UnitManager.CanStartCommand, unit, UnitCommandTypes.PROMOTE, true, true)\n"
+            + "  local okP, canP, resP = pcall(UnitManager.CanStartCommand, unit, UnitCommandTypes.PROMOTE, false, true)\n"
             + "  if okP and canP and resP ~= nil and resP[UnitCommandResults.PROMOTIONS] ~= nil then\n"
             + "    local list = resP[UnitCommandResults.PROMOTIONS]\n"
             + "    local matched = false\n"
@@ -299,21 +318,32 @@ def compile_action_lua(action: Action) -> str:
     if isinstance(action, UnitUpgradeAction):
         return (
             _unit_preamble(action.unit_id)
-            + "UnitManager.RequestCommand(unit, UnitCommandTypes.UPGRADE)\n"
+            + "if UnitManager.CanStartCommand == nil or UnitManager.CanStartCommand(unit, UnitCommandTypes.UPGRADE, false) then\n"
+            + "  UnitManager.RequestCommand(unit, UnitCommandTypes.UPGRADE)\n"
+            + "end\n"
             + f"print('__VIC6_ACT__|OK|upgrade:{action.unit_id}')\n"
         )
 
     if isinstance(action, UnitPillageAction):
         return (
             _unit_preamble(action.unit_id)
-            + "UnitManager.RequestOperation(unit, UnitOperationTypes.PILLAGE)\n"
+            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
+            + "local pRoute = uOps and uOps['UNITOPERATION_PILLAGE_ROUTE'] and uOps['UNITOPERATION_PILLAGE_ROUTE'].Hash or nil\n"
+            + "if UnitManager.CanStartOperation ~= nil and UnitOperationTypes.PILLAGE ~= nil and UnitManager.CanStartOperation(unit, UnitOperationTypes.PILLAGE, nil, false) then\n"
+            + "  UnitManager.RequestOperation(unit, UnitOperationTypes.PILLAGE)\n"
+            + "elseif UnitManager.CanStartOperation ~= nil and pRoute ~= nil and UnitManager.CanStartOperation(unit, pRoute, nil, false) then\n"
+            + "  UnitManager.RequestOperation(unit, pRoute)\n"
+            + "else\n"
+            + "  UnitManager.RequestOperation(unit, UnitOperationTypes.PILLAGE)\n"
+            + "end\n"
             + f"print('__VIC6_ACT__|OK|pillage:{action.unit_id}')\n"
         )
 
     if isinstance(action, UnitRushProjectAction):
         return (
             _unit_preamble(action.unit_id)
-            + "local op = UnitOperationTypes.PROJECT_PRODUCTION\n"
+            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
+            + "local op = UnitOperationTypes.PROJECT_PRODUCTION or (uOps and uOps['UNITOPERATION_PROJECT_PRODUCTION'] and uOps['UNITOPERATION_PROJECT_PRODUCTION'].Hash)\n"
             + "if op == nil then print('__VIC6_ACT__|ERR|PROJECT_PRODUCTION unavailable') return end\n"
             + "UnitManager.RequestOperation(unit, op)\n"
             + f"print('__VIC6_ACT__|OK|rush_project:{action.unit_id}')\n"
@@ -321,9 +351,15 @@ def compile_action_lua(action: Action) -> str:
 
     if isinstance(action, AssignSpyMissionAction):
         mission_q = _lua_str(action.mission_type)
+        full_q = _lua_str(
+            action.mission_type
+            if action.mission_type.startswith("UNITOPERATION_")
+            else f"UNITOPERATION_{action.mission_type}"
+        )
         return (
             _unit_preamble(action.unit_id)
-            + f"local op = UnitOperationTypes[{mission_q}] or UnitOperationTypes.SPY_COUNTERSPY\n"
+            + "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
+            + f"local op = UnitOperationTypes[{mission_q}] or (uOps and uOps[{full_q}] and uOps[{full_q}].Hash) or UnitOperationTypes.SPY_COUNTERSPY\n"
             + "local params = {}\n"
             + f"params[UnitOperationTypes.PARAM_X] = {action.target_coord.x}\n"
             + f"params[UnitOperationTypes.PARAM_Y] = {action.target_coord.y}\n"
@@ -377,7 +413,7 @@ def compile_action_lua(action: Action) -> str:
             + "  local pKey = (kind == 'UNIT' and CityOperationTypes.PARAM_UNIT_TYPE) or (kind == 'BUILDING' and CityOperationTypes.PARAM_BUILDING_TYPE) or (kind == 'DISTRICT' and CityOperationTypes.PARAM_DISTRICT_TYPE) or CityOperationTypes.PARAM_PROJECT_TYPE\n"
             + "  if hasChecks then\n"
             + "    if kind == 'UNIT' and row.UnitType == 'UNIT_TRADER' and trader_capped() then return false end\n"
-            + "    if not bq:CanProduce(row.Hash, true) then return false end\n"
+            + "    if not bq:CanProduce(row.Hash, false) then return false end\n"
             + "    if kind == 'BUILDING' and row.IsWonder and (tx == nil or ty == nil) then return false end\n"
             + "    if kind == 'DISTRICT' and (tx == nil or ty == nil) and city.GetX ~= nil and Map ~= nil then\n"
             + "      local cx, cy = city:GetX(), city:GetY()\n"
@@ -388,7 +424,7 @@ def compile_action_lua(action: Action) -> str:
             + "            if pl ~= nil and pl:GetOwner() == localID then\n"
             + "              local cp = {}\n"
             + "              cp[pKey] = row.Hash; cp[CityOperationTypes.PARAM_X] = cx + dx; cp[CityOperationTypes.PARAM_Y] = cy + dy\n"
-            + "              if CityManager.CanStartOperation(city, CityOperationTypes.BUILD, cp, true) then\n"
+            + "              if CityManager.CanStartOperation(city, CityOperationTypes.BUILD, cp) then\n"
             + "                tx, ty = cx + dx, cy + dy; break\n"
             + "              end\n"
             + "            end\n"
@@ -401,7 +437,7 @@ def compile_action_lua(action: Action) -> str:
             + "    local cp = {}\n"
             + "    cp[pKey] = row.Hash\n"
             + "    if tx ~= nil and ty ~= nil then cp[CityOperationTypes.PARAM_X] = tx; cp[CityOperationTypes.PARAM_Y] = ty end\n"
-            + "    if not CityManager.CanStartOperation(city, CityOperationTypes.BUILD, cp, true) then return false end\n"
+            + "    if not CityManager.CanStartOperation(city, CityOperationTypes.BUILD, cp) then return false end\n"
             + "  end\n"
             + "  local params = {}\n"
             + "  params[pKey] = row.Hash\n"
@@ -454,19 +490,41 @@ def compile_action_lua(action: Action) -> str:
             + f"local row = GameInfo.{tbl_name}[{item_q}]\n"
             + f"local yRow = GameInfo.Yields[{cur_q}]\n"
             + "if row == nil or yRow == nil then print('__VIC6_ACT__|ERR|Unknown purchase item') return end\n"
-            + "local params = {}\n"
-            + f"params[CityCommandTypes.{param_key}] = row.Hash\n"
-            + "params[CityCommandTypes.PARAM_YIELD_TYPE] = yRow.Index\n"
+            + "local function make_p(r)\n"
+            + "  local p = {}\n"
+            + f"  p[CityCommandTypes.{param_key}] = r.Hash\n"
+            + "  p[CityCommandTypes.PARAM_YIELD_TYPE] = yRow.Index\n"
             + (
-                "if CityCommandTypes.PARAM_MILITARY_FORMATION_TYPE ~= nil and MilitaryFormationTypes ~= nil then\n"
-                "  params[CityCommandTypes.PARAM_MILITARY_FORMATION_TYPE] = MilitaryFormationTypes.STANDARD_MILITARY_FORMATION\n"
-                "end\n"
+                "  if CityCommandTypes.PARAM_MILITARY_FORMATION_TYPE ~= nil and MilitaryFormationTypes ~= nil then\n"
+                "    p[CityCommandTypes.PARAM_MILITARY_FORMATION_TYPE] = MilitaryFormationTypes.STANDARD_MILITARY_FORMATION\n"
+                "  end\n"
                 if action.item_kind == "UNIT"
                 else ""
             )
-            + coord_lines
+            + coord_lines.replace("params[", "  p[")
+            + "  return p\n"
+            + "end\n"
+            + "local params = make_p(row)\n"
+            + "if CityManager.CanStartCommand ~= nil then\n"
+            + "  local okC, canC = pcall(CityManager.CanStartCommand, city, CityCommandTypes.PURCHASE, params)\n"
+            + "  if not (okC and canC) then\n"
+            + (
+                f"    if {item_q} == 'UNIT_SLINGER' and GameInfo.Units['UNIT_ARCHER'] ~= nil then\n"
+                "      local aRow = GameInfo.Units['UNIT_ARCHER']\n"
+                "      local ap = make_p(aRow)\n"
+                "      local okA, canA = pcall(CityManager.CanStartCommand, city, CityCommandTypes.PURCHASE, ap)\n"
+                "      if okA and canA then row = aRow; params = ap; okC = true; canC = true end\n"
+                "    end\n"
+                if action.item_kind == "UNIT"
+                else ""
+            )
+            + "    if not (okC and canC) then\n"
+            + f"      print('__VIC6_ACT__|OK|purchase_unavailable:{action.city_id}:{action.item_type}') return\n"
+            + "    end\n"
+            + "  end\n"
+            + "end\n"
             + "CityManager.RequestCommand(city, CityCommandTypes.PURCHASE, params)\n"
-            + f"print('__VIC6_ACT__|OK|purchase:{action.city_id}:{action.item_type}')\n"
+            + f"print('__VIC6_ACT__|OK|purchase:{action.city_id}:' .. tostring(row.UnitType or row.BuildingType or row.DistrictType or {item_q}))\n"
         )
 
     if isinstance(action, CityPurchaseTileAction):
@@ -997,8 +1055,72 @@ def compile_action_lua(action: Action) -> str:
             f"print('__VIC6_ACT__|OK|queued:{action.kind}')\n"
         )
 
-    if isinstance(action, (DeclareWarAction, MakePeaceAction, ProposeDealAction)):
-        # Structured Phase 2/3 diplomacy handlers share the same __VIC6_ACT__ contract.
+    if isinstance(action, DeclareWarAction):
+        raw_wt = action.war_type.upper()
+        req_name = raw_wt if raw_wt.startswith("DECLARE_") else f"DECLARE_{raw_wt}"
+        diplo_key = f"DIPLOACTION_{req_name}"
+        req_q = _lua_str(req_name)
+        key_q = _lua_str(diplo_key)
+        return (
+            "local localID = Game.GetLocalPlayer()\n"
+            f"local target = {action.target_player_id}\n"
+            "if DiplomacyManager ~= nil and DiplomacyManager.RequestSession ~= nil then\n"
+            "  local pPlayer = Players and Players[localID] or nil\n"
+            "  local pDiplo = pPlayer and pPlayer.GetDiplomacy and pPlayer:GetDiplomacy() or nil\n"
+            "  if pDiplo ~= nil and pDiplo.IsDiplomaticActionValid ~= nil then\n"
+            f"    local okV, valid = pcall(pDiplo.IsDiplomaticActionValid, pDiplo, {key_q}, target, true)\n"
+            "    if okV and not valid then\n"
+            f"      print('__VIC6_ACT__|OK|declare_war_invalid:' .. tostring(target)) return\n"
+            "    end\n"
+            "  end\n"
+            "  local staleSid = DiplomacyManager.FindOpenSessionID and DiplomacyManager.FindOpenSessionID(localID, target) or nil\n"
+            "  if staleSid ~= nil and staleSid >= 0 then pcall(DiplomacyManager.CloseSession, staleSid) end\n"
+            f"  pcall(DiplomacyManager.RequestSession, localID, target, {req_q})\n"
+            "  local sid = DiplomacyManager.FindOpenSessionID and DiplomacyManager.FindOpenSessionID(localID, target) or nil\n"
+            "  if sid ~= nil and sid >= 0 then\n"
+            "    pcall(DiplomacyManager.AddResponse, sid, localID, 'POSITIVE')\n"
+            "    pcall(DiplomacyManager.CloseSession, sid)\n"
+            "  end\n"
+            "  if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
+            "    pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
+            "  end\n"
+            f"  print('__VIC6_ACT__|OK|declare_war:{action.target_player_id}:{req_name}')\n"
+            "  return\n"
+            "end\n"
+            f"print('__VIC6_ACT__|OK|queued:{action.kind}')\n"
+        )
+
+    if isinstance(action, MakePeaceAction):
+        return (
+            "local localID = Game.GetLocalPlayer()\n"
+            f"local target = {action.target_player_id}\n"
+            "if DiplomacyManager ~= nil and DiplomacyManager.RequestSession ~= nil then\n"
+            "  local pPlayer = Players and Players[localID] or nil\n"
+            "  local pDiplo = pPlayer and pPlayer.GetDiplomacy and pPlayer:GetDiplomacy() or nil\n"
+            "  if pDiplo ~= nil and pDiplo.IsDiplomaticActionValid ~= nil then\n"
+            "    local okV, valid = pcall(pDiplo.IsDiplomaticActionValid, pDiplo, 'DIPLOACTION_MAKE_PEACE', target, true)\n"
+            "    if okV and not valid then\n"
+            "      print('__VIC6_ACT__|OK|make_peace_invalid:' .. tostring(target)) return\n"
+            "    end\n"
+            "  end\n"
+            "  local staleSid = DiplomacyManager.FindOpenSessionID and DiplomacyManager.FindOpenSessionID(localID, target) or nil\n"
+            "  if staleSid ~= nil and staleSid >= 0 then pcall(DiplomacyManager.CloseSession, staleSid) end\n"
+            "  pcall(DiplomacyManager.RequestSession, localID, target, 'MAKE_PEACE')\n"
+            "  local sid = DiplomacyManager.FindOpenSessionID and DiplomacyManager.FindOpenSessionID(localID, target) or nil\n"
+            "  if sid ~= nil and sid >= 0 then\n"
+            "    pcall(DiplomacyManager.AddResponse, sid, localID, 'POSITIVE')\n"
+            "    pcall(DiplomacyManager.CloseSession, sid)\n"
+            "  end\n"
+            "  if LuaEvents ~= nil and LuaEvents.DiplomacyActionView_ShowIngameUI ~= nil then\n"
+            "    pcall(LuaEvents.DiplomacyActionView_ShowIngameUI)\n"
+            "  end\n"
+            f"  print('__VIC6_ACT__|OK|make_peace:{action.target_player_id}')\n"
+            "  return\n"
+            "end\n"
+            f"print('__VIC6_ACT__|OK|queued:{action.kind}')\n"
+        )
+
+    if isinstance(action, ProposeDealAction):
         return f"print('__VIC6_ACT__|OK|queued:{action.kind}')\n"
 
     if isinstance(action, DismissPopupAction):
@@ -1121,24 +1243,68 @@ def compile_action_lua(action: Action) -> str:
                 "end\n"
                 f"print('__VIC6_ACT__|OK|religion:{action.popup_name}')\n"
             )
+        if action.popup_name == "WORLD_CRISIS":
+            return (
+                "local localID = Game.GetLocalPlayer()\n"
+                "if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then\n"
+                "  local okB, closeBtn = pcall(ContextPtr.LookUpControl, ContextPtr, '/InGame/WorldCrisisPopup/Close')\n"
+                "  if okB and closeBtn ~= nil and closeBtn.DoLeftClick ~= nil then\n"
+                "    pcall(closeBtn.DoLeftClick, closeBtn)\n"
+                "  else\n"
+                "    local okP, panel = pcall(ContextPtr.LookUpControl, ContextPtr, '/InGame/WorldCrisisPopup')\n"
+                "    if okP and panel ~= nil and panel.SetHide ~= nil then pcall(panel.SetHide, panel, true) end\n"
+                "  end\n"
+                "end\n"
+                "if NotificationManager ~= nil and EndTurnBlockingTypes ~= nil and NotificationManager.FindEndTurnBlocking ~= nil then\n"
+                "  local bt = EndTurnBlockingTypes.ENDTURN_BLOCKING_EMERGENCY_NEEDS_ATTENTION\n"
+                "  if bt ~= nil then\n"
+                "    local okN, pNotif = pcall(NotificationManager.FindEndTurnBlocking, bt, localID)\n"
+                "    if okN and pNotif ~= nil and pNotif.GetID ~= nil then\n"
+                "      pcall(NotificationManager.Dismiss, localID, pNotif:GetID())\n"
+                "    end\n"
+                "  end\n"
+                "end\n"
+                "print('__VIC6_ACT__|OK|world_crisis')\n"
+            )
         if action.popup_name == "SKIP_ALL_UNITS":
             return (
                 "local localID = Game.GetLocalPlayer()\n"
                 "local pPlayer = Players and Players[localID] or nil\n"
-                "local uOps = GameInfo and GameInfo.UnitOperations or nil\n"
-                "local skipHash = (uOps and uOps['UNITOPERATION_SKIP_TURN'] and uOps['UNITOPERATION_SKIP_TURN'].Hash) or UnitOperationTypes.SKIP_TURN\n"
-                "local sleepHash = (uOps and uOps['UNITOPERATION_SLEEP'] and uOps['UNITOPERATION_SLEEP'].Hash) or UnitOperationTypes.SLEEP\n"
-                "local fortHash = UnitOperationTypes.FORTIFY\n"
-                "local n = 0\n"
+                + _LUA_UNIT_STANDBY_FN
+                + "local n = 0\n"
                 "if pPlayer ~= nil and pPlayer.GetUnits ~= nil then\n"
                 "  for _, u in pPlayer:GetUnits():Members() do\n"
                 "    local ready = (u.IsReadyToSelect ~= nil and u:IsReadyToSelect()) or (u.GetMovesRemaining ~= nil and u:GetMovesRemaining() > 0)\n"
                 "    if ready then\n"
-                "      if UnitManager.FinishMoves ~= nil then UnitManager.FinishMoves(u); n = n + 1\n"
-                "      elseif UnitManager.CanStartOperation ~= nil then\n"
-                "        if skipHash ~= nil and UnitManager.CanStartOperation(u, skipHash, nil, true) then UnitManager.RequestOperation(u, skipHash); n = n + 1\n"
-                "        elseif sleepHash ~= nil and UnitManager.CanStartOperation(u, sleepHash, nil, true) then UnitManager.RequestOperation(u, sleepHash); n = n + 1\n"
-                "        elseif fortHash ~= nil and UnitManager.CanStartOperation(u, fortHash, nil, true) then UnitManager.RequestOperation(u, fortHash); n = n + 1 end\n"
+                "      local handled = false\n"
+                "      local uInfo = (GameInfo and GameInfo.Units and u.GetType) and GameInfo.Units[u:GetType()] or nil\n"
+                "      if uInfo ~= nil and uInfo.UnitType == 'UNIT_TRADER' and UnitOperationTypes.MAKE_TRADE_ROUTE ~= nil and UnitManager.CanStartOperation ~= nil and Players ~= nil then\n"
+                "        local ux, uy = u:GetX(), u:GetY()\n"
+                "        local pIDs = (PlayerManager and PlayerManager.GetAliveIDs) and PlayerManager.GetAliveIDs() or {localID}\n"
+                "        for _, pid in ipairs(pIDs) do\n"
+                "          local pp = Players[pid]\n"
+                "          local cities = pp and pp.GetCities and pp:GetCities() or nil\n"
+                "          if cities ~= nil and cities.Members ~= nil then\n"
+                "            for _, c in cities:Members() do\n"
+                "              local cx, cy = c:GetX(), c:GetY()\n"
+                "              if not (cx == ux and cy == uy) then\n"
+                "                local tp = {}\n"
+                "                tp[UnitOperationTypes.PARAM_X0] = cx; tp[UnitOperationTypes.PARAM_Y0] = cy\n"
+                "                tp[UnitOperationTypes.PARAM_X1] = ux; tp[UnitOperationTypes.PARAM_Y1] = uy\n"
+                "                local okT, canT = pcall(UnitManager.CanStartOperation, u, UnitOperationTypes.MAKE_TRADE_ROUTE, nil, tp)\n"
+                "                if okT and canT then\n"
+                "                  UnitManager.RequestOperation(u, UnitOperationTypes.MAKE_TRADE_ROUTE, tp)\n"
+                "                  handled = true; n = n + 1; break\n"
+                "                end\n"
+                "              end\n"
+                "            end\n"
+                "          end\n"
+                "          if handled then break end\n"
+                "        end\n"
+                "      end\n"
+                "      if not handled then\n"
+                "        local how = _standby_unit(u, {'SKIP','FORTIFY','SLEEP','ALERT','HEAL'})\n"
+                "        if how ~= 'NONE' then n = n + 1 end\n"
                 "      end\n"
                 "    end\n"
                 "  end\n"
@@ -1180,7 +1346,16 @@ def compile_action_lua(action: Action) -> str:
                 "                local nx, ny = ux + dx, uy + dy\n"
                 "                local nKey = tostring(nx) .. ',' .. tostring(ny) .. ':' .. layer\n"
                 "                local pl = Map.GetPlot(nx, ny)\n"
-                "                if pl ~= nil and not occLayer[nKey] and not (pl.IsMountain and pl:IsMountain()) and not (pl.IsWater and pl:IsWater()) and not (pl.IsImpassable and pl:IsImpassable()) then\n"
+                "                local foreignBlock = false\n"
+                "                if pl ~= nil and Map.GetUnitsAt ~= nil then\n"
+                "                  local tu = Map.GetUnitsAt(nx, ny)\n"
+                "                  if tu ~= nil and tu.Units ~= nil then\n"
+                "                    for ou in tu:Units() do\n"
+                "                      if ou:GetOwner() ~= localID then foreignBlock = true break end\n"
+                "                    end\n"
+                "                  end\n"
+                "                end\n"
+                "                if pl ~= nil and not foreignBlock and not occLayer[nKey] and not (pl.IsMountain and pl:IsMountain()) and not (pl.IsWater and pl:IsWater()) and not (pl.IsImpassable and pl:IsImpassable()) then\n"
                 "                  local mp = {}\n"
                 "                  mp[UnitOperationTypes.PARAM_X] = nx\n"
                 "                  mp[UnitOperationTypes.PARAM_Y] = ny\n"
@@ -1276,11 +1451,34 @@ def compile_action_lua(action: Action) -> str:
             "  print('__VIC6_ACT__|BLOCKED|UI.CanEndTurn() returned false')\n"
             "  return\n"
             "end\n"
-            "if NotificationManager ~= nil and NotificationManager.GetFirstEndTurnBlocking ~= nil and EndTurnBlockingTypes ~= nil then\n"
-            "  local okF, firstBt = pcall(NotificationManager.GetFirstEndTurnBlocking, localID)\n"
-            "  if okF and firstBt ~= nil and firstBt ~= EndTurnBlockingTypes.NO_ENDTURN_BLOCKING then\n"
-            "    print('__VIC6_ACT__|BLOCKED|EndTurnBlocking active:' .. tostring(firstBt))\n"
-            "    return\n"
+            "if NotificationManager ~= nil and EndTurnBlockingTypes ~= nil then\n"
+            "  local noBlk = EndTurnBlockingTypes.NO_ENDTURN_BLOCKING\n"
+            "  local soft1 = EndTurnBlockingTypes.ENDTURN_BLOCKING_UNITS\n"
+            "  local soft2 = EndTurnBlockingTypes.ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS\n"
+            "  local function is_mandatory(bt)\n"
+            "    if bt == nil or bt == noBlk then return false end\n"
+            "    if (soft1 ~= nil and bt == soft1) or (soft2 ~= nil and bt == soft2) then return false end\n"
+            "    return true\n"
+            "  end\n"
+            "  local checkedAll = false\n"
+            "  if NotificationManager.GetAllEndTurnBlocking ~= nil then\n"
+            "    local okA, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)\n"
+            "    if okA and bTypes ~= nil then\n"
+            "      checkedAll = true\n"
+            "      for i = 1, #bTypes do\n"
+            "        if is_mandatory(bTypes[i]) then\n"
+            "          print('__VIC6_ACT__|BLOCKED|EndTurnBlocking active:' .. tostring(bTypes[i]))\n"
+            "          return\n"
+            "        end\n"
+            "      end\n"
+            "    end\n"
+            "  end\n"
+            "  if not checkedAll and NotificationManager.GetFirstEndTurnBlocking ~= nil then\n"
+            "    local okF, firstBt = pcall(NotificationManager.GetFirstEndTurnBlocking, localID)\n"
+            "    if okF and is_mandatory(firstBt) then\n"
+            "      print('__VIC6_ACT__|BLOCKED|EndTurnBlocking active:' .. tostring(firstBt))\n"
+            "      return\n"
+            "    end\n"
             "  end\n"
             "end\n"
             "UI.RequestAction(ActionTypes.ACTION_ENDTURN)\n"

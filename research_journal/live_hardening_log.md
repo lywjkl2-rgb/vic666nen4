@@ -56,8 +56,25 @@
 14. **유닛 겹침(`ENDTURN_BLOCKING_STACKED_UNITS`) 전용 해제기(`UNSTACK_UNITS`) & 1턴 수도 건설 직후 상태 동기화** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`civfish_planner.py`](../src/vic6/engine/civfish_planner.py))
     - 같은 타일에 겹친 동종 유닛은 문명 6 규칙상 스킵/요새화가 불가하므로 인접 빈 타일로 이동시키는 `UNSTACK_UNITS` 구현, 1턴 0도시 상태에서 기술/사회제도 오요청 차단 및 개척자 정착 직후 `cur_state` 즉시 갱신 + `CitySetProductionAction` `city_id=0` 유휴 도시 자동 탐색 추가.
 
-15. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
-    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **53/53 전체 통과**.
+15. **실전 판정 버그 근본 해결: `CanStartOperation(..., false)` / `CanProduce(..., false)` 전환** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+    - **원인**: 실게임에서 `ENDTURN_BLOCKING_UNITS` / `UNIT_NEEDS_ORDERS(40,13)` 정지의 결정적 원인은 `UnitManager.CanStartOperation(u, opHash, nil, true)`의 4번째 인자 `true`가 "지금 당장 실행 가능 여부"가 아니라 "UI에 버튼을 보여줄지 여부(`bTestVisible`)"라는 느슨한 검사였다는 점입니다. `SKIP`이 실제로는 불가능(예: 적 근처에서 경계 해제 직후 `GetFortifyTurns() > 0` 상태)한데도 `true`를 반환해 다음 대기 자세(`FORTIFY`/`SLEEP`/`ALERT`/`HEAL`)로 넘어가지 못했습니다. 같은 문제가 `CityBuildQueue:CanProduce(hash, true)`(예: 인구 1 도시 개척자·철 부족 검사)에도 숨어 있었습니다.
+    - **수정**:
+      - 공통 헬퍼 `_LUA_UNIT_STANDBY_FN`을 도입해 비활성 유닛 선행 `UnitCommandTypes.WAKE` → 실제 실행 검사 `CanStartOperation(u, opH, nil, false)`로 5단계 자세(`SKIP` → `FORTIFY` → `SLEEP` → `ALERT` → `HEAL`) 캐스케이드 → 전부 불가 시 `CanStartCommand(u, PROMOTE, false, true)` 자동 승급까지 완결.
+      - `SKIP_ALL_UNITS`도 `_LUA_UNIT_STANDBY_FN` + 유휴 상인 `MAKE_TRADE_ROUTE` 자동 발송으로 업그레이드.
+      - `REPAIR`, `HARVEST_RESOURCE`, `PILLAGE`(+ `UNITOPERATION_PILLAGE_ROUTE` 폴백), `UPGRADE`(`CanStartCommand(..., false)`), `CitySetProductionAction`(`CanProduce(..., false)` + 3인자 `CityManager.CanStartOperation`), `CityPurchaseAction`(`CanStartCommand` 검증 + 구식 투석병→궁수 폴백)까지 리포지토리 전체를 엄격 실제 검사로 일괄 교정.
+
+16. **소프트 유닛 알림(`ENDTURN_BLOCKING_UNITS`) vs 필수 블로커 분리 및 Shift+Enter 동등 턴 종료** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - **원인**: 소수점 이동력이나 특수 상태 유닛이 남아 `ENDTURN_BLOCKING_UNITS`만 남았을 때, 실제 문명 6 엔진은 `UI.RequestAction(ActionTypes.ACTION_ENDTURN)`을 합법적으로 수락하지만 우리 `EndTurnAction`과 `TurnRunner`가 이를 필수 블로커처럼 스스로 막아 무한 대기에 빠졌습니다.
+    - **수정**: `EndTurnAction`이 `GetAllEndTurnBlocking` 전체 목록을 검사해 필수 블로커(기술·사회제도·생산·서약·정책 슬롯·유닛 겹침·세계 의회·판테온 등)가 1개라도 있으면 엄격 차단하되, 소프트 유닛 알림(`ENDTURN_BLOCKING_UNITS` / `ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS`)만 남았을 때는 `SKIP_ALL_UNITS` 1회 정리 후 합법 턴 종료를 허용 (`TurnRunner.step_turn` 및 `run_turns` 턴 회복 블록 양쪽 모두 적용).
+
+17. **기타 리포지토리 전수 점검 수정 4건** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py))
+    - `UnitMoveAction` / `UnitAttackAction`: 동일 타일 이동 무시 + `UnitOperationMoveModifiers.MOVE_IGNORE_UNEXPLORED_DESTINATION` / `ATTACK` 비트플래그 정규화.
+    - `UNSTACK_UNITS`: 겹침 해제 이동 시 인접 타일에 타 문명 유닛이 있으면 회피(오충돌 선전포고 방지).
+    - `WORLD_CRISIS` (`ENDTURN_BLOCKING_EMERGENCY_NEEDS_ATTENTION`): `/InGame/WorldCrisisPopup/Close` 클릭 + 긴급 사태 알림 자동 해제.
+    - `DeclareWarAction` / `MakePeaceAction`: 스텁 제거, 공식 `DiplomacyManager.RequestSession` (`DECLARE_*` / `MAKE_PEACE`) + 응답/세션 종료 구현.
+
+18. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
+    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **56/56 전체 통과**.
 
 ---
 
@@ -65,6 +82,8 @@
 
 - **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
 - **해시(Hash) vs 인덱스(Index)**: 문명 6 내부 DB에서 항목을 가리키는 두 가지 번호입니다. 인덱스는 0, 1, 2 같은 순서 번호이고, 해시는 항목 이름에서 계산한 고유 식별 숫자입니다. API마다 요구하는 쪽이 달라서 공식 UI 소스대로 정확히 맞춰야 명령이 먹힙니다.
+- **느슨한 UI 검사(`bTestVisible=true`) vs 실제 실행 검사(`false`)**: 게임 UI에서 "버튼을 회색으로라도 화면에 띄울지" 물어보는 검사가 `true`이고, "지금 당장 눌러서 실행되는지" 물어보는 진짜 검사가 `false`입니다. `true`를 쓰면 회색 비활성 버튼을 "실행 가능!"으로 착각해 명령이 씹히게 됩니다.
+- **소프트 블로커 vs 필수 블로커**: 기술·생산·정책·시대 서약처럼 반드시 선택해야 다음 턴으로 넘어가는 게 필수 블로커이고, "아직 이동력이 조금 남은 유닛이 있다"는 단순 안내가 소프트 블로커입니다. 문명 6에서는 필수 블로커만 0개면 소프트 유닛 알림이 남아도 턴 종료가 합법적으로 통과됩니다.
 - **시네마틱 팝업 이벤트 락(ExclusivePopupManager Lock)**: 불가사의 완성·자연 경관 발견·자연재해 연출 창이 뜨면 문명 6 엔진이 '닫기' 버튼을 누를 때까지 뒤쪽의 모든 유닛 이동과 AI 턴 진행을 일시정지시켜 버리는 구조입니다.
 - **고유 센티넬(Unique Sentinel)**: TCP 통신에서 "방금 보낸 Lua 명령 출력이 여기서 끝났다"고 알려주는 일회용 끝맺음 표식입니다. 매번 번호를 다르게 붙여 이전 명령의 남은 출력과 섞이지 않게 합니다.
 
@@ -72,6 +91,7 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 작업은 **자율주행차의 도로 주행 테스트 전에 전국의 모든 특수 교차로·톨게이트·돌발 장애물 규칙을 미리 전부 입력해 둔 종합 안전점검**입니다.  
-예전에는 차가 '단종된 메뉴(투석병)'를 주문하다 키오스크 앞에서 멈추거나, '휴식 버튼(Skip)' 이름을 잘못 눌러 제자리에서 기다리거나, 갑자기 끼어든 '경치 감상 팝업(불가사의/자연재해)'이나 '국회 투표 창(세계 의회)' 앞에서 꼼짝 못 할 위험이 있었습니다.  
-이제는 **주문 전에 메뉴판(생산 가능 여부)을 먼저 확인해 가능한 메뉴로 자동 대체**하고, **모든 특수 팝업·외교·세계 의회·도시 점령·상인 교역로·스파이 탈출을 공식 버튼 규격대로 자동 통과**하며, 도로 옆 전광판 오류(게임 자체 UI 경고)가 떠도 당황하지 않고 끝까지 주행하도록 완벽히 보강했습니다.
+비유하자면 이번 작업은 **자율주행차의 도로 주행 테스트 전에 전국의 모든 특수 교차로·톨게이트·돌발 장애물 규칙을 전수 점검해 '헛클릭' 자체를 없앤 종합 안전점검**입니다.  
+예전에는 차가 키오스크에 "회색으로 비활성화된 버튼(느슨한 `true` 검사)"이 화면에 보인다는 이유만으로 계속 누르다 제자리에 서 있거나, 조수석의 "아직 잔여 연료가 조금 남은 소형 드론이 있습니다(소프트 유닛 알림)" 안내 문구 하나 때문에 고속도로 출발(턴 종료) 자체를 스스로 포기해 버렸습니다.  
+이제는 **정말 눌리는 버튼(`false` 실제 검사)만 골라 누르고, 안 눌리면 깨우기(`WAKE`)→요새화→수면→경계→회복→승급 순서로 끝까지 대안을 찾으며, 필수 선택(연구·생산·정책·외교·세계 의회·긴급사태)이 모두 끝났다면 잔여 유닛 안내 때문에 멈추지 않고 깔끔하게 다음 턴으로 출발**하도록 코드베이스 전체를 일괄 보강했습니다.
+

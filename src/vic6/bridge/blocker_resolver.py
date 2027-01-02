@@ -275,7 +275,11 @@ def resolve_single_blocker(
             return ChangeGovernmentAction(government_type="GOVERNMENT_CLASSICAL_REPUBLIC")
         return DismissPopupAction(popup_name=btype)
 
-    # 14-26. Blocking Notifications / Emergency / Generic Popups
+    # 13B. World Crisis / Emergency Needs Attention
+    if "EMERGENCY" in btype or "CRISIS" in btype:
+        return DismissPopupAction(popup_name="WORLD_CRISIS")
+
+    # 14-26. Blocking Notifications / Generic Popups
     if blocker.source == "NOTIF" and blocker.entity_id >= 0:
         return DismissPopupAction(popup_name=str(blocker.entity_id))
 

@@ -310,7 +310,7 @@ class MutableFakeGameSession:
             u.moves_remaining = 0.0
             self.executed_ops.append(f"UNIT_SKIP:{uid}")
 
-        def can_start_op(u_proxy: Any, op_type: int, _p: Any = None) -> bool:
+        def can_start_op(u_proxy: Any, op_type: int, *_extra: Any) -> bool:
             if int(op_type) == 11:  # REPAIR -> only legal if tile under unit is pillaged!
                 uid = int(u_proxy["_id"])
                 u = next((x for x in world.units if x.unit_id == uid), None)

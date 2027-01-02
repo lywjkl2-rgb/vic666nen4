@@ -289,8 +289,17 @@ class TurnRunner:
             # Clear any remaining end-turn blockers before sending ACTION_ENDTURN.
             from vic6.domain.actions import DismissPopupAction
 
+            soft_unit_blockers = frozenset(
+                {
+                    "UNIT_NEEDS_ORDERS",
+                    "ENDTURN_BLOCKING_UNITS",
+                    "ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS",
+                    "NOTIFICATION_COMMAND_UNITS",
+                }
+            )
             prev_sig: tuple[tuple[str, int], ...] = ()
             repeat_count = 0
+            unit_sweep_done = False
             for pass_idx in range(self.max_blocker_passes):
                 if pass_idx > 0:
                     if self.blocker_settle_s > 0:
@@ -306,7 +315,18 @@ class TurnRunner:
                     for b in probe.blockers
                     if b.is_end_turn_blocking and b.blocker_type != "UNIT_NEEDS_ORDERS"
                 ]
-                if probe.can_end_turn and not hard_blockers:
+                mandatory_blockers = [
+                    b
+                    for b in hard_blockers
+                    if b.blocker_type.upper() not in soft_unit_blockers
+                ]
+                only_soft_units = bool(hard_blockers) and not mandatory_blockers
+
+                # If ONLY soft unit-order reminders remain after we already swept ready units,
+                # Civ 6 legally accepts ACTION_ENDTURN (just like Shift+Enter for fractional moves!).
+                if (probe.can_end_turn and not hard_blockers) or (
+                    only_soft_units and unit_sweep_done
+                ):
                     end_res = self.bridge.execute(EndTurnAction())
                     results.append(end_res)
                     ended_turn = end_res.ok
@@ -315,18 +335,17 @@ class TurnRunner:
                     # EndTurnAction reported BLOCKED — continue resolving on next pass.
                     continue
 
+                if only_soft_units and not unit_sweep_done:
+                    unit_sweep_done = True
+                    sweep = self.bridge.execute(DismissPopupAction(popup_name="SKIP_ALL_UNITS"))
+                    results.append(sweep)
+                    if sweep.ok:
+                        blockers_resolved.append("skip_all_units")
+                    continue
+
                 cur_sig = tuple(sorted((b.blocker_type, b.entity_id) for b in hard_blockers))
                 if cur_sig and cur_sig == prev_sig:
                     repeat_count += 1
-                    # Escalate stubborn unit blockers by sweeping all ready units at once.
-                    if repeat_count == 1 and any(
-                        "UNIT" in bt for bt, _ in cur_sig
-                    ):
-                        sweep = self.bridge.execute(DismissPopupAction(popup_name="SKIP_ALL_UNITS"))
-                        results.append(sweep)
-                        if sweep.ok:
-                            blockers_resolved.append("skip_all_units")
-                        continue
                     if repeat_count >= 3:
                         break
                 else:
@@ -421,8 +440,18 @@ class TurnRunner:
                         if same_turn_ready_since is None:
                             same_turn_ready_since = now
                         elif now - same_turn_ready_since >= 2.0 and recovery_attempts < 3:
+                            from vic6.domain.actions import DismissPopupAction
+
                             recovery_attempts += 1
                             same_turn_ready_since = None
+                            soft_units = frozenset(
+                                {
+                                    "UNIT_NEEDS_ORDERS",
+                                    "ENDTURN_BLOCKING_UNITS",
+                                    "ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS",
+                                    "NOTIFICATION_COMMAND_UNITS",
+                                }
+                            )
                             for act in plan_blocker_resolutions(wait_probe, next_state, profile):
                                 self.bridge.execute(act)
                             if self.blocker_settle_s > 0:
@@ -433,7 +462,14 @@ class TurnRunner:
                                 for b in recheck.blockers
                                 if b.is_end_turn_blocking and b.blocker_type != "UNIT_NEEDS_ORDERS"
                             ]
-                            if recheck.can_end_turn and recheck.turn_ready and not hard_rem:
+                            mandatory_rem = [
+                                b for b in hard_rem if b.blocker_type.upper() not in soft_units
+                            ]
+                            if hard_rem and not mandatory_rem:
+                                self.bridge.execute(
+                                    DismissPopupAction(popup_name="SKIP_ALL_UNITS")
+                                )
+                            if recheck.turn_ready and not mandatory_rem:
                                 self.bridge.execute(EndTurnAction())
                     else:
                         same_turn_ready_since = None

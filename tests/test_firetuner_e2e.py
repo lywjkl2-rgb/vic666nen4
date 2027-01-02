@@ -687,3 +687,315 @@ def test_no_false_positive_blockers_turn1_zero_policies_zero_cities_and_post_wc(
     lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="UNSTACK_UNITS")) + "\nend)()")
     assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
     assert any(k == "UNSTACK" for k, _ in calls)
+
+
+def test_unit_standby_real_check_false_wake_promote_and_skip_all() -> None:
+    """Verify _standby_unit uses real CanStartOperation(..., false), WAKEs, auto-promotes, and routes Traders."""
+    import lupa.lua51 as lupa
+
+    from vic6.domain.actions import DismissPopupAction, UnitSkipAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        PlayerManager = { GetAliveIDs = function() return {0} end }
+        ActivityTypes = { ACTIVITY_AWAKE = 0, ACTIVITY_HOLD = 1, ACTIVITY_OPERATION = 2 }
+        UnitCommandTypes = { WAKE = 10, PROMOTE = 11, PARAM_PROMOTION_TYPE = "PROMO" }
+        UnitCommandResults = { PROMOTIONS = "PROMOS" }
+        UnitOperationTypes = {
+            FORTIFY = 200, ALERT = 201, MAKE_TRADE_ROUTE = 205,
+            PARAM_X0 = "X0", PARAM_Y0 = "Y0", PARAM_X1 = "X1", PARAM_Y1 = "Y1",
+        }
+        GameInfo = {
+            UnitOperations = {
+                UNITOPERATION_SKIP_TURN = { Hash = 101 },
+                UNITOPERATION_SLEEP = { Hash = 102 },
+                UNITOPERATION_HEAL = { Hash = 103 },
+                UNITOPERATION_FORTIFY = { Hash = 200 },
+                UNITOPERATION_ALERT = { Hash = 201 },
+            },
+            Units = {
+                [0] = { Index = 0, UnitType = "UNIT_WARRIOR" },
+                [1] = { Index = 1, UnitType = "UNIT_TRADER" },
+            },
+        }
+        local u10 = { _id = 10, _act = 1, GetID = function() return 10 end, GetType = function() return 0 end, GetX = function() return 2 end, GetY = function() return 2 end, IsReadyToSelect = function() return true end, GetMovesRemaining = function() return 2 end }
+        local u11 = { _id = 11, _act = 0, GetID = function() return 11 end, GetType = function() return 0 end, GetX = function() return 3 end, GetY = function() return 2 end, IsReadyToSelect = function() return true end, GetMovesRemaining = function() return 2 end }
+        local u12 = { _id = 12, _act = 0, GetID = function() return 12 end, GetType = function() return 1 end, GetX = function() return 2 end, GetY = function() return 2 end, IsReadyToSelect = function() return true end, GetMovesRemaining = function() return 2 end }
+        local byId = { [10] = u10, [11] = u11, [12] = u12 }
+        UnitManager = {
+            GetUnit = function(_, id) return byId[id] end,
+            GetActivityType = function(u) return u._act end,
+            CanStartCommand = function(u, cmd, _, bRes)
+                if cmd == 10 then return true end
+                if cmd == 11 and u._id == 11 and bRes == true then
+                    return true, { PROMOS = { 42 } }
+                end
+                return false
+            end,
+            RequestCommand = function(u, cmd, p)
+                if cmd == 10 then u._act = 0; _rec("WAKE", u._id) end
+                if cmd == 11 then _rec("PROMOTE", tostring(u._id) .. ":" .. tostring(p.PROMO)) end
+            end,
+            CanStartOperation = function(u, op, _, arg4)
+                -- Simulate real Civ 6 trap: loose check (arg4 == true) lies and returns true for SKIP!
+                if arg4 == true then return true end
+                if u._id == 10 then
+                    -- Real check (arg4 == false): SKIP(101) fails, FORTIFY(200) succeeds!
+                    return op == 200
+                end
+                if u._id == 11 then
+                    -- All stances fail -> must auto-promote!
+                    return false
+                end
+                if u._id == 12 and op == 205 and type(arg4) == "table" and arg4.X0 == 10 and arg4.Y0 == 10 then
+                    return true
+                end
+                return false
+            end,
+            RequestOperation = function(u, op, p)
+                if op == 205 then _rec("TRADE", tostring(u._id) .. "->" .. tostring(p.X0) .. "," .. tostring(p.Y0))
+                else _rec("OP", tostring(u._id) .. ":" .. tostring(op)) end
+            end,
+        }
+        local c1 = { GetX = function() return 2 end, GetY = function() return 2 end }
+        local c2 = { GetX = function() return 10 end, GetY = function() return 10 end }
+        Players = {
+            [0] = {
+                GetUnits = function()
+                    local list = { u10, u11, u12 }
+                    return { Members = function() local i = 0 return function() i = i + 1 if list[i] then return i, list[i] end end end }
+                end,
+                GetCities = function()
+                    local list = { c1, c2 }
+                    return { Members = function() local i = 0 return function() i = i + 1 if list[i] then return i, list[i] end end end }
+                end,
+            },
+        }
+        """
+    )
+
+    # 1. Unit 10: must WAKE and cascade past SKIP(101) to FORTIFY(200) because real check is false!
+    lua.execute("(function()\n" + compile_action_lua(UnitSkipAction(unit_id=10)) + "\nend)()")
+    assert parse_action_output("unit_skip", "\n".join(printed)).ok
+    assert ("WAKE", "10") in calls
+    assert ("OP", "10:200") in calls
+    assert ("OP", "10:101") not in calls
+
+    # 2. SKIP_ALL_UNITS: handles unit 10 (FORTIFY), unit 11 (auto-PROMOTE 42), and unit 12 (MAKE_TRADE_ROUTE->10,10)!
+    printed.clear()
+    calls.clear()
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="SKIP_ALL_UNITS")) + "\nend)()")
+    res = parse_action_output("dismiss_popup", "\n".join(printed))
+    assert res.ok and res.message == "skip_all_units:3"
+    assert ("OP", "10:200") in calls
+    assert ("PROMOTE", "11:42") in calls
+    assert ("TRADE", "12->10,10") in calls
+
+
+def test_end_turn_soft_units_world_crisis_diplo_and_purchase_fallback() -> None:
+    """Verify EndTurnAction permits soft unit reminders, blocks mandatory ones, and fixes WORLD_CRISIS/war/purchase."""
+    import lupa.lua51 as lupa
+
+    from vic6.domain.actions import (
+        CityPurchaseAction,
+        DeclareWarAction,
+        DismissPopupAction,
+        EndTurnAction,
+        MakePeaceAction,
+    )
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        ActionTypes = { ACTION_ENDTURN = 999 }
+        UI = {
+            CanEndTurn = function() return true end,
+            RequestAction = function(a) _rec("ACTION", a) end,
+        }
+        EndTurnBlockingTypes = {
+            NO_ENDTURN_BLOCKING = 0,
+            ENDTURN_BLOCKING_UNITS = 1,
+            ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS = 2,
+            ENDTURN_BLOCKING_PRODUCTION = 3,
+            ENDTURN_BLOCKING_EMERGENCY_NEEDS_ATTENTION = 4,
+        }
+        _blockers = { 1 }
+        NotificationManager = {
+            GetAllEndTurnBlocking = function() return _blockers end,
+            GetFirstEndTurnBlocking = function() return _blockers[1] or 0 end,
+            FindEndTurnBlocking = function(bt, _)
+                if bt == 4 then return { GetID = function() return 777 end } end
+                return nil
+            end,
+            Dismiss = function(_, nid) _rec("DISMISS", nid) end,
+        }
+        ContextPtr = {
+            LookUpControl = function(_, path)
+                if path == "/InGame/WorldCrisisPopup/Close" then
+                    return { DoLeftClick = function() _rec("CLICK", path) end }
+                end
+                return nil
+            end,
+        }
+        local openSid = -1
+        DiplomacyManager = {
+            FindOpenSessionID = function() return openSid end,
+            RequestSession = function(_, target, req) openSid = 55; _rec("DIPLO_REQ", tostring(target) .. ":" .. req) end,
+            AddResponse = function(sid, _, resp) _rec("DIPLO_RESP", tostring(sid) .. ":" .. resp) end,
+            CloseSession = function(sid) openSid = -1; _rec("DIPLO_CLOSE", sid) end,
+        }
+        GameInfo = {
+            Units = {
+                UNIT_SLINGER = { Hash = 300, UnitType = "UNIT_SLINGER" },
+                UNIT_ARCHER = { Hash = 301, UnitType = "UNIT_ARCHER" },
+            },
+            Yields = { YIELD_GOLD = { Index = 0 } },
+        }
+        CityCommandTypes = { PURCHASE = 1, PARAM_UNIT_TYPE = "U", PARAM_YIELD_TYPE = "Y" }
+        CityManager = {
+            GetCity = function() return { _id = 1 } end,
+            CanStartCommand = function(_, _, p) return p.U == 301 end, -- Slinger obsolete, Archer legal!
+            RequestCommand = function(_, _, p) _rec("PURCHASE", p.U) end,
+        }
+        Players = {
+            [0] = {
+                GetDiplomacy = function()
+                    return { IsDiplomaticActionValid = function() return true end }
+                end,
+            },
+        }
+        """
+    )
+
+    # 1. EndTurnAction with ONLY ENDTURN_BLOCKING_UNITS -> succeeds!
+    lua.execute("(function()\n" + compile_action_lua(EndTurnAction()) + "\nend)()")
+    assert parse_action_output("end_turn", "\n".join(printed)).ok
+    assert ("ACTION", "999") in calls
+
+    # 2. EndTurnAction with ENDTURN_BLOCKING_UNITS + ENDTURN_BLOCKING_PRODUCTION -> MUST BLOCK!
+    printed.clear()
+    calls.clear()
+    lua.execute("_blockers = { 1, 3 }")
+    lua.execute("(function()\n" + compile_action_lua(EndTurnAction()) + "\nend)()")
+    blocked_res = parse_action_output("end_turn", "\n".join(printed))
+    assert not blocked_res.ok and "BLOCKED" in blocked_res.message
+    assert ("ACTION", "999") not in calls
+
+    # 3. WORLD_CRISIS closes popup AND dismisses emergency notification!
+    printed.clear()
+    calls.clear()
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="WORLD_CRISIS")) + "\nend)()")
+    assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
+    assert ("CLICK", "/InGame/WorldCrisisPopup/Close") in calls
+    assert ("DISMISS", "777") in calls
+
+    # 4. DeclareWarAction & MakePeaceAction run real DiplomacyManager sessions!
+    printed.clear()
+    calls.clear()
+    lua.execute("(function()\n" + compile_action_lua(DeclareWarAction(target_player_id=2, war_type="SURPRISE_WAR")) + "\nend)()")
+    lua.execute("(function()\n" + compile_action_lua(MakePeaceAction(target_player_id=2)) + "\nend)()")
+    assert ("DIPLO_REQ", "2:DECLARE_SURPRISE_WAR") in calls
+    assert ("DIPLO_REQ", "2:MAKE_PEACE") in calls
+    assert ("DIPLO_CLOSE", "55") in calls
+
+    # 5. CityPurchaseAction falls back from obsolete UNIT_SLINGER to UNIT_ARCHER!
+    printed.clear()
+    calls.clear()
+    lua.execute(
+        "(function()\n"
+        + compile_action_lua(CityPurchaseAction(city_id=1, currency="YIELD_GOLD", item_kind="UNIT", item_type="UNIT_SLINGER"))
+        + "\nend)()"
+    )
+    pur = parse_action_output("city_purchase", "\n".join(printed))
+    assert pur.ok and "UNIT_ARCHER" in pur.message
+    assert ("PURCHASE", "301") in calls
+
+
+def test_turn_runner_ends_turn_after_skip_all_on_stubborn_unit_reminder() -> None:
+    """TurnRunner must sweep SKIP_ALL_UNITS once and legally end turn when only soft unit reminders persist."""
+    from vic6.bridge.live_bridge import BlockerProbeResult, TurnBlocker
+    from vic6.domain.actions import ActionResult
+    from vic6.domain.state import (
+        EmpirePrivateState,
+        GameModesConfig,
+        GameState,
+        PlayerPublicState,
+    )
+
+    class _StubbornUnitBridge:
+        def __init__(self) -> None:
+            self.executed: list[str] = []
+
+        def capture_state(self) -> GameState:
+            return GameState(
+                turn=30,
+                map_width=10,
+                map_height=10,
+                modes=GameModesConfig(),
+                empire=EmpirePrivateState(
+                    player_id=0,
+                    civ_type="CIVILIZATION_ROME",
+                    leader_type="LEADER_TRAJAN",
+                ),
+                players=(
+                    PlayerPublicState(
+                        player_id=0,
+                        civ_type="CIVILIZATION_ROME",
+                        leader_type="LEADER_TRAJAN",
+                        is_major=True,
+                        is_alive=True,
+                        is_met=True,
+                    ),
+                ),
+            )
+
+        def probe_blockers(self) -> BlockerProbeResult:
+            return BlockerProbeResult(
+                can_end_turn=False,
+                turn_ready=True,
+                blockers=(
+                    TurnBlocker(
+                        source="STATE_BLOCKER",
+                        blocker_type="ENDTURN_BLOCKING_UNITS",
+                        entity_id=0,
+                        is_end_turn_blocking=True,
+                        message="FirstEndTurnBlocking",
+                    ),
+                    TurnBlocker(
+                        source="STATE_BLOCKER",
+                        blocker_type="UNIT_NEEDS_ORDERS",
+                        entity_id=10,
+                        is_end_turn_blocking=False,
+                        message="40,13",
+                    ),
+                ),
+            )
+
+        def execute(self, action: object) -> ActionResult:
+            kind = getattr(action, "kind", "")
+            popup = getattr(action, "popup_name", "")
+            self.executed.append(f"{kind}:{popup}" if popup else kind)
+            return ActionResult(ok=True, action_kind=kind, message="ok", state_changed=True)
+
+    class _EmptyPlanner:
+        def plan_turn(self, state: GameState, profile: object) -> list[object]:
+            return []
+
+    bridge = _StubbornUnitBridge()
+    runner = TurnRunner(bridge, planner=_EmptyPlanner(), blocker_settle_s=0.0)  # type: ignore[arg-type]
+    summary = runner.step_turn()
+    assert summary.ended_turn is True
+    assert "dismiss_popup:SKIP_ALL_UNITS" in bridge.executed
+    assert bridge.executed[-1] == "end_turn"
+
