@@ -1,0 +1,116 @@
+{
+  "run_id": "run_20270102_113837_g3",
+  "timestamp_utc": "2027-01-02T11:40:34.359605+00:00",
+  "reason": "TURN_ADVANCE_STALL",
+  "turn": 6,
+  "live_diag": {
+    "meta": {
+      "turn": 6,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "CINEMATIC"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "14",
+        "type": "NOTIFICATION_RIVER_FLOODS_SEV0",
+        "end_turn_blocking": "0",
+        "message": "강 범람"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_PELLA",
+        "pop": "1",
+        "bq_size": "1",
+        "bq_hash": "1872107673",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "32,15",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 1,
+      "win_prob": 0.0183,
+      "actions": 4,
+      "blockers": 1,
+      "ended": true,
+      "ms": 892.23
+    },
+    {
+      "turn": 2,
+      "win_prob": 0.0178,
+      "actions": 3,
+      "blockers": 0,
+      "ended": true,
+      "ms": 626.96
+    },
+    {
+      "turn": 3,
+      "win_prob": 0.0175,
+      "actions": 3,
+      "blockers": 0,
+      "ended": true,
+      "ms": 627.35
+    },
+    {
+      "turn": 4,
+      "win_prob": 0.0172,
+      "actions": 6,
+      "blockers": 3,
+      "ended": true,
+      "ms": 1018.31
+    },
+    {
+      "turn": 5,
+      "win_prob": 0.2349,
+      "actions": 2,
+      "blockers": 0,
+      "ended": true,
+      "ms": 624.76
+    },
+    {
+      "turn": 6,
+      "win_prob": 0.184,
+      "actions": 2,
+      "blockers": 0,
+      "ended": true,
+      "ms": 621.8
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "remaining_blockers": "없음"
+  }
+}
