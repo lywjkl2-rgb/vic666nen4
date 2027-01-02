@@ -427,7 +427,7 @@ class LiveFireTunerBridge:
 
     @staticmethod
     def _needs_leader_cleanup(action: Action) -> bool:
-        if action.kind in ("send_delegation", "declare_war", "make_peace"):
+        if action.kind in ("send_delegation", "propose_deal", "declare_war", "make_peace"):
             return True
         if action.kind == "dismiss_popup":
             pname = str(getattr(action, "popup_name", ""))
@@ -437,28 +437,17 @@ class LiveFireTunerBridge:
         return False
 
     def clear_stuck_leader_scene(self) -> None:
-        """Cleanly close DiplomacyActionView & LeaderScene via their own Lua states + Events.HideLeaderScreen()."""
-        import contextlib
+        """Cleanly close open diplomacy sessions FIRST, then call DiplomacyActionView.Close().
 
-        states = set(self.client.lua_states.values())
-        if "DiplomacyActionView" in states:
-            with contextlib.suppress(Exception):
-                self.client.eval_lua(
-                    "if ms_bIsViewInitialized and Close ~= nil then pcall(Close) end\n"
-                    "if Events ~= nil and Events.HideLeaderScreen ~= nil then pcall(Events.HideLeaderScreen) end\n"
-                    "print('__VIC6_LEADER_CLEAN__|DAV')\n",
-                    state_name="DiplomacyActionView",
-                    timeout=3.0,
-                )
-        if "LeaderScene" in states:
-            with contextlib.suppress(Exception):
-                self.client.eval_lua(
-                    "if UninitializeView ~= nil then pcall(UninitializeView) end\n"
-                    "if UIManager ~= nil and UIManager.DisablePopupQueue ~= nil then pcall(UIManager.DisablePopupQueue, UIManager, false) end\n"
-                    "print('__VIC6_LEADER_CLEAN__|LS')\n",
-                    state_name="LeaderScene",
-                    timeout=3.0,
-                )
+        Ordering `CloseSession` before `DiplomacyActionView.Close()` prevents Firaxis's
+        `OnDiplomacySessionClosed` handler from re-opening `OVERVIEW_MODE` on the left panel,
+        and never invokes `LeaderScene`'s internal `UninitializeView()` out of order (which
+        triggers a DX12 0x0 access violation).
+        """
+        import contextlib
+        import time
+
+        # 1. Close open DiplomacyManager sessions first
         with contextlib.suppress(Exception):
             self.client.eval_lua(
                 "local localID = Game.GetLocalPlayer()\n"
@@ -478,6 +467,26 @@ class LiveFireTunerBridge:
                 "    end\n"
                 "  end\n"
                 "end\n"
+                "print('__VIC6_LEADER_CLEAN__|SESS')\n",
+                state_name="InGame",
+                timeout=3.0,
+            )
+        time.sleep(0.05)
+
+        # 2. Close DiplomacyActionView via Firaxis's official Close()
+        states = set(self.client.lua_states.values())
+        if "DiplomacyActionView" in states:
+            with contextlib.suppress(Exception):
+                self.client.eval_lua(
+                    "if ms_bIsViewInitialized and Close ~= nil then pcall(Close) end\n"
+                    "print('__VIC6_LEADER_CLEAN__|DAV')\n",
+                    state_name="DiplomacyActionView",
+                    timeout=3.0,
+                )
+
+        # 3. Restore InGame UI & popup queue safely (no raw DequeuePopup on LeaderScene!)
+        with contextlib.suppress(Exception):
+            self.client.eval_lua(
                 "if Events ~= nil and Events.HideLeaderScreen ~= nil then pcall(Events.HideLeaderScreen) end\n"
                 "if Events ~= nil and Events.StopAllCameraAnimations ~= nil then pcall(Events.StopAllCameraAnimations) end\n"
                 "if LuaEvents ~= nil and LuaEvents.DiploScene_SceneClosed ~= nil then pcall(LuaEvents.DiploScene_SceneClosed) end\n"
@@ -505,7 +514,7 @@ class LiveFireTunerBridge:
         if self._needs_leader_cleanup(action):
             import time
 
-            time.sleep(0.15)
+            time.sleep(0.25)
             self.clear_stuck_leader_scene()
         return res
 
@@ -556,7 +565,7 @@ class LiveFireTunerBridge:
         if needs_cleanup:
             import time
 
-            time.sleep(0.15)
+            time.sleep(0.25)
             self.clear_stuck_leader_scene()
         return results
 

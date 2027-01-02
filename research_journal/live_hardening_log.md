@@ -210,6 +210,15 @@
       - **`SKIP_ALL_UNITS` / `UNSTACK_UNITS` 전수 분산 + `EndTurn` 에스컬레이션**: 겹친 유닛 전수(`#list - 1`기, 반경 1~2타일)를 닫힌 국경을 피해 분산시키고, `SKIP` 거절 유닛은 1칸 안전 이동. `EndTurnAction`이 `only_soft_units`에서 거절되면 즉시 `UNSTACK_UNITS` + `SKIP_ALL_UNITS`로 에스컬레이션.
     - **전체 검증**: `ruff check` 0오류, `mypy` 57개 파일 0오류, `pytest` **78/78 전체 통과**.
 
+42. **문명 6 DX12 `EXCEPTION_ACCESS_VIOLATION (0x0)` 크래시 근본 해결 (`DealManager` & `LeaderScene` 해제 순서 교정)** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py))
+    - **원인 (스크린샷 + Firaxis `DiplomacyDealView.lua` / `DiplomacyActionView.lua` 대조)**:
+      1. `ProposeDealAction`이 같은 Lua 틱 안에서 `SendWorkingDeal(PROPOSED)` 직후 `SendWorkingDeal(ACCEPTED)`(수신 거래 포인터 `INCOMING == nullptr`)와 `ClearWorkingDeal`을 연속 호출해 C++ NULL 포인터(`0x0`) 역참조를 유발.
+      2. `_LUA_CLOSE_LEADER_SCREEN`이 팝업 큐 대상이 아닌 `DiplomacyActionView` / `LeaderScene`에 `UIManager:DequeuePopup`을 호출하고, `clear_stuck_leader_scene()`이 `LeaderScene.UninitializeView()`를 순서 밖에서 직접 호출하면서 DX12 지도자 렌더 타깃이 해제된 직후 `DiplomacyActionView`가 다시 그려지며 `0x0` 충돌.
+      3. 매 턴 동일 지도자에게 국경 개방 거래를 반복 시도해 외교 씬이 매 턴 열렸다 닫히는 과부하 발생.
+    - **수정**:
+      - `ProposeDealAction`: 동일 틱 `ACCEPTED`·사후 `ClearWorkingDeal`·즉시 `_LUA_CLOSE_LEADER_SCREEN` 제거, `pDeal:Validate()` + 대기 거래/열린 세션 가드 + **지도자당 8턴 쿨다운(`__VIC6_DEAL_COOLDOWN`)** 추가.
+      - `_LUA_CLOSE_LEADER_SCREEN` & `clear_stuck_leader_scene()`: `DequeuePopup`과 직접 `LeaderScene.UninitializeView()` 호출 제거, `propose_deal`을 정리 대상에 포함하고 **① `DiplomacyManager.CloseSession` → ② 50ms 대기 → ③ `DiplomacyActionView.Close()` → ④ `InGame` UI 복구**의 Firaxis 공식 순서로 정렬.
+
 ---
 
 ## 2. 💡 용어 쉬운 풀이

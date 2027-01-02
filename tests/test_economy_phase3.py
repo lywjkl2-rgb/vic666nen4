@@ -880,7 +880,12 @@ def test_gold_spending_bfs_scouting_barb_flee_open_borders_and_early_resign() ->
     )
     lua.execute("(function()\n" + compile_action_lua(deal) + "\nend)()")
     assert parse_action_output("propose_deal", "\n".join(printed)).ok
-    assert sent_actions == [1, 2]
+    assert sent_actions == [1]
+    # Immediate repeat on same turn must hit 8-turn cooldown (no LeaderScene spam)
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(deal) + "\nend)()")
+    assert "deal_cooldown" in "\n".join(printed)
+    assert sent_actions == [1]
 
     # 5. Early Resign guardrail stops hopeless match after streak
     from vic6.bridge.live_bridge import BlockerProbeResult
