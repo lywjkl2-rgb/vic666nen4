@@ -65,7 +65,13 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
     trade_routes_used = 0
     trade_routes_cap = 0
     governor_titles_unspent = 0
+    envoys_unspent = 0
     can_change_policies_free = False
+    current_era = "ERA_ANCIENT"
+    era_score = 0
+    era_dark_threshold = 12
+    era_golden_threshold = 24
+    turns_until_era_end: int | None = None
     current_tech: str | None = None
     current_civic: str | None = None
     current_government = "GOVERNMENT_CHIEFDOM"
@@ -117,6 +123,17 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
             can_change_policies_free = parts[11] == "1"
             current_tech = parts[12] or None
             current_civic = parts[13] or None
+            if len(parts) > 14 and parts[14]:
+                envoys_unspent = int(float(parts[14]))
+
+        elif tag == "ERA" and len(parts) >= 5:
+            current_era = parts[1] or "ERA_ANCIENT"
+            era_score = int(float(parts[2]))
+            era_dark_threshold = int(float(parts[3]))
+            era_golden_threshold = int(float(parts[4]))
+            if len(parts) > 5 and parts[5]:
+                cd = int(float(parts[5]))
+                turns_until_era_end = cd if cd >= 0 else None
 
         elif tag == "GOV" and len(parts) > 1 and parts[1]:
             current_government = parts[1]
@@ -173,12 +190,15 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
             )
 
         elif tag == "PLAYER":
+            is_major_flag = (parts[14] == "1") if len(parts) > 14 and parts[14] else True
+            is_cs_flag = (parts[15] == "1") if len(parts) > 15 and parts[15] else False
             players.append(
                 PlayerPublicState(
                     player_id=int(parts[1]),
                     civ_type=parts[2],
                     leader_type=parts[3],
-                    is_major=True,
+                    is_major=is_major_flag,
+                    is_city_state=is_cs_flag,
                     is_met=parts[4] == "1",
                     military_strength=int(float(parts[5])),
                     science_per_turn=float(parts[6]),
@@ -218,6 +238,16 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
         elif tag == "CITY":
             cid = int(parts[1])
             owner = int(parts[2])
+            c_districts = (
+                tuple(d.strip() for d in parts[15].split(",") if d.strip())
+                if len(parts) > 15 and parts[15]
+                else ()
+            )
+            c_buildings = (
+                tuple(b.strip() for b in parts[16].split(",") if b.strip())
+                if len(parts) > 16 and parts[16]
+                else ()
+            )
             city = CityState(
                 city_id=cid,
                 owner_id=owner,
@@ -232,6 +262,8 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
                 amenities_needed=int(float(parts[12])),
                 loyalty=float(parts[13]),
                 loyalty_per_turn=float(parts[14]),
+                districts=c_districts,
+                buildings=c_buildings,
             )
             if owner == local_id:
                 my_cities.append(city)
@@ -276,7 +308,12 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
         trade_routes_used=trade_routes_used,
         trade_routes_cap=trade_routes_cap,
         governor_titles_unspent=governor_titles_unspent,
+        envoys_unspent=envoys_unspent,
         can_change_policies_free=can_change_policies_free,
+        era_score=era_score,
+        era_dark_threshold=era_dark_threshold,
+        era_golden_threshold=era_golden_threshold,
+        turns_until_era_end=turns_until_era_end,
         current_government=current_government,
         active_policies=tuple(active_policies),
         unlocked_policies=tuple(unlocked_policies),
@@ -298,6 +335,7 @@ def parse_snapshot_wire(raw_output: str) -> GameState:
 
     state = GameState(
         turn=turn,
+        current_era=current_era,
         map_width=map_width,
         map_height=map_height,
         wrap_x=wrap_x,

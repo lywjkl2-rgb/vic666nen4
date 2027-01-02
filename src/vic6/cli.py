@@ -213,17 +213,23 @@ def play(port: int, max_turns: int, log_dir: Path) -> None:
             )
             if not s.ended_turn:
                 rem = bridge.probe_blockers()
-                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in rem.blockers) or "없음"
+                blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
+                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
                 click.echo(
                     f"    [턴 정지 원인] turn_ready={rem.turn_ready} can_end_turn={rem.can_end_turn} "
                     f"| 잔여 블로커: {b_desc}"
                 )
+                failed = [r for r in s.action_results if not r.ok]
+                if failed:
+                    f_desc = "; ".join(f"{r.action_kind}:{r.message}" for r in failed[:5])
+                    click.echo(f"    [실패 액션] {f_desc}")
 
         def _on_stall(stalled_turn: int, rem: object) -> None:
             from vic6.bridge.live_bridge import BlockerProbeResult
 
             if isinstance(rem, BlockerProbeResult):
-                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in rem.blockers) or "없음"
+                blocking = [b for b in rem.blockers if b.is_end_turn_blocking]
+                b_desc = ", ".join(f"{b.blocker_type}({b.message})" for b in blocking) or "없음"
                 click.echo(
                     f"    [턴 전환 정지 | T{stalled_turn}] turn_ready={rem.turn_ready} "
                     f"can_end_turn={rem.can_end_turn} | 잔여 블로커: {b_desc}"

@@ -141,6 +141,8 @@ else
 end
 
 local govPoints = safe_call(pGov, "GetGovernorPoints", 0) - safe_call(pGov, "GetGovernorPointsSpent", 0)
+local pInfluence = safe_call(pPlayer, "GetInfluence", nil)
+local envoysUnspent = safe_call(pInfluence, "GetTokensToGive", 0)
 local policyCost = safe_call_any(pCulture, {"GetCostToUnlockPolicies", "CostToUnlockPolicies"}, 1)
 local openPolicySlots = safe_call(pCulture, "GetNumPolicySlotsOpen", 0)
 local canChangePolicies = bool_int(policyCost == 0 or openPolicySlots > 0)
@@ -171,8 +173,26 @@ emit(
     govPoints,
     canChangePolicies,
     curTech,
-    curCivic
+    curCivic,
+    envoysUnspent
 )
+
+-- 2A. ERA & ERA SCORE
+if Game ~= nil and Game.GetEras ~= nil then
+    local okEras, gameEras = pcall(Game.GetEras)
+    if okEras and gameEras ~= nil then
+        local eraIdx = safe_call(gameEras, "GetCurrentEra", 0)
+        local eraType = "ERA_ANCIENT"
+        if GameInfo ~= nil and GameInfo.Eras ~= nil and GameInfo.Eras[eraIdx] ~= nil then
+            eraType = GameInfo.Eras[eraIdx].EraType or "ERA_ANCIENT"
+        end
+        local eScore = safe_call(gameEras, "GetPlayerCurrentScore", 0, localID)
+        local eDark = safe_call(gameEras, "GetPlayerDarkAgeThreshold", 12, localID)
+        local eGold = safe_call(gameEras, "GetPlayerGoldenAgeThreshold", 24, localID)
+        local eCountdown = safe_call(gameEras, "GetNextEraCountdown", -1)
+        emit("ERA", eraType, eScore, eDark, eGold, eCountdown)
+    end
+end
 
 -- 2B. GOVERNMENT & POLICIES (exact GovernmentScreen.lua InGame UI APIs)
 if pCulture ~= nil then
@@ -285,15 +305,17 @@ if mcEnabled == 1 and pPlayer.GetLuxuryMonopolies ~= nil then
     end
 end
 
--- 5. MET PLAYERS (STRICT: unmet major players never emit stats!)
+-- 5. MET PLAYERS & MET CITY-STATES (STRICT: unmet players never emit stats!)
 local allPlayerIDs = PlayerManager.GetAliveIDs()
 for i = 1, #allPlayerIDs do
     local pid = allPlayerIDs[i]
     local pp = Players[pid]
     local pc = PlayerConfigurations[pid]
     local isMajor = safe_call(pp, "IsMajor", false)
+    local civLevel = safe_call(pc, "GetCivilizationLevelTypeName", "")
+    local isCityState = (not isMajor) and (civLevel == "CIVILIZATION_LEVEL_CITY_STATE")
     local isMet = (pid == localID) or safe_call(pDiplo, "HasMet", false, pid)
-    if isMajor and isMet then
+    if (isMajor or isCityState) and isMet then
         local pStats = safe_call(pp, "GetStats", nil)
         local mil = safe_call(pStats, "GetMilitaryStrength", 0)
         local pspt = safe_call(safe_call(pp, "GetTechs", nil), "GetScienceYield", 0)
@@ -304,7 +326,7 @@ for i = 1, #allPlayerIDs do
         local isFriend = bool_int(pid ~= localID and safe_call(pDiplo, "HasDeclaredFriendship", false, pid))
         local delegSent = bool_int(pid ~= localID and safe_call(pDiplo, "HasDelegationAt", false, pid))
         local soc = ""
-        if ssEnabled == 1 then
+        if isMajor and ssEnabled == 1 then
             soc = resolve_society_name(safe_call(safe_call(pp, "GetGovernors", nil), "GetSecretSociety", nil))
         end
         emit(
@@ -321,7 +343,9 @@ for i = 1, #allPlayerIDs do
             atWar,
             isFriend,
             delegSent,
-            soc
+            soc,
+            bool_int(isMajor),
+            bool_int(isCityState)
         )
     end
 end
@@ -408,6 +432,25 @@ if mcEnabled == 1 and not emittedLux then
     end
 end
 
+-- Build production Hash -> canonical TypeName lookup table for real Civ 6 GetCurrentProductionTypeHash()
+local prodHashMap = {}
+if GameInfo ~= nil then
+    local function fill_hash(tbl, field)
+        if tbl == nil then return end
+        local okI, _ = pcall(function()
+            for r in tbl() do
+                if r.Hash ~= nil and r[field] ~= nil then
+                    prodHashMap[r.Hash] = r[field]
+                end
+            end
+        end)
+    end
+    fill_hash(GameInfo.Units, "UnitType")
+    fill_hash(GameInfo.Buildings, "BuildingType")
+    fill_hash(GameInfo.Districts, "DistrictType")
+    fill_hash(GameInfo.Projects, "ProjectType")
+end
+
 -- 7. MY CITIES + REVEALED FOREIGN CITIES
 for i = 1, #allPlayerIDs do
     local pid = allPlayerIDs[i]
@@ -428,12 +471,25 @@ for i = 1, #allPlayerIDs do
                 local amenitiesNeeded = 0
                 local loyalty = 100
                 local loyaltyPT = 20
+                local builtDistricts = ""
+                local builtBuildings = ""
                 if pid == localID then
                     local bq = safe_call(city, "GetBuildQueue", nil)
                     if bq ~= nil then
-                        local rawProd = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
-                        if rawProd == "NONE" then rawProd = "" end
-                        curProd = rawProd
+                        if bq.GetSize ~= nil and bq.GetCurrentProductionTypeHash ~= nil then
+                            if safe_call(bq, "GetSize", 0) > 0 then
+                                local h = safe_call(bq, "GetCurrentProductionTypeHash", 0)
+                                if h == 0 then
+                                    pcall(function() if bq.RemoveAt ~= nil then bq:RemoveAt(0) end end)
+                                    curProd = ""
+                                else
+                                    curProd = prodHashMap[h] or safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
+                                end
+                            end
+                        else
+                            curProd = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
+                        end
+                        if curProd == "NONE" then curProd = "" end
                         prodProg = safe_call(bq, "GetProductionProgress", 0)
                         prodCost = safe_call(bq, "GetProductionCost", 0)
                     end
@@ -444,6 +500,31 @@ for i = 1, #allPlayerIDs do
                     if cult ~= nil then
                         loyalty = safe_call(cult, "GetLoyalty", 100)
                         loyaltyPT = safe_call(cult, "GetLoyaltyPerTurn", 20)
+                    end
+                    local cDists = safe_call(city, "GetDistricts", nil)
+                    if cDists ~= nil and cDists.Members ~= nil and GameInfo ~= nil and GameInfo.Districts ~= nil then
+                        local dList = {}
+                        pcall(function()
+                            for _, d in cDists:Members() do
+                                local dInfo = GameInfo.Districts[d:GetType()]
+                                if dInfo ~= nil and dInfo.DistrictType ~= "DISTRICT_CITY_CENTER" then
+                                    dList[#dList + 1] = dInfo.DistrictType
+                                end
+                            end
+                        end)
+                        builtDistricts = table.concat(dList, ",")
+                    end
+                    local cBldgs = safe_call(city, "GetBuildings", nil)
+                    if cBldgs ~= nil and cBldgs.HasBuilding ~= nil and GameInfo ~= nil and GameInfo.Buildings ~= nil then
+                        local bList = {}
+                        pcall(function()
+                            for bRow in GameInfo.Buildings() do
+                                if cBldgs:HasBuilding(bRow.Index) then
+                                    bList[#bList + 1] = bRow.BuildingType
+                                end
+                            end
+                        end)
+                        builtBuildings = table.concat(bList, ",")
                     end
                 end
                 emit(
@@ -461,7 +542,9 @@ for i = 1, #allPlayerIDs do
                     amenities,
                     amenitiesNeeded,
                     loyalty,
-                    loyaltyPT
+                    loyaltyPT,
+                    builtDistricts,
+                    builtBuildings
                 )
             end
         end

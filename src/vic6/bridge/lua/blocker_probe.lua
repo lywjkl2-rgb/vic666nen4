@@ -77,7 +77,13 @@ if NotificationManager ~= nil and NotificationManager.GetList ~= nil then
             if okFind and pNotif ~= nil and not safe_call(pNotif, "IsDismissed", false) then
                 local nTypeName = safe_call(pNotif, "GetTypeName", "")
                 local msg = safe_call(pNotif, "GetMessage", "")
-                local isBlocking = safe_call(pNotif, "IsEndTurnBlocking", false) and 1 or 0
+                local isBlocking = 0
+                if pNotif.GetEndTurnBlocking ~= nil then
+                    local btVal = safe_call(pNotif, "GetEndTurnBlocking", 0)
+                    if btVal ~= nil and btVal ~= 0 then isBlocking = 1 end
+                elseif safe_call(pNotif, "IsEndTurnBlocking", false) then
+                    isBlocking = 1
+                end
                 table.insert(
                     outLines,
                     "NOTIF|"
@@ -137,7 +143,36 @@ if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and Pla
     end
 end
 
--- 1D. Era Commemoration / Dedication check (Gathering Storm / Rise & Fall)
+-- 1D. Locking Cinematic Popups (WonderBuilt/NaturalWonder/NaturalDisaster/ProjectBuilt/RockBandMovie)
+if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
+    local lockPopups = {
+        "WonderBuiltPopup",
+        "NaturalWonderPopup",
+        "NaturalDisasterPopup",
+        "ProjectBuiltPopup",
+        "RockBandMoviePopup",
+    }
+    for i = 1, #lockPopups do
+        local pName = lockPopups[i]
+        local okC, ctrl = pcall(ContextPtr.LookUpControl, ContextPtr, "/InGame/" .. pName)
+        if okC and ctrl ~= nil and ctrl.IsHidden ~= nil then
+            local okH, hidden = pcall(ctrl.IsHidden, ctrl)
+            if okH and hidden == false then
+                add_state_blocker("CINEMATIC_POPUP", i, pName, true)
+            end
+        end
+    end
+end
+
+-- 1E. World Congress active session check (Gathering Storm)
+if Game ~= nil and Game.GetWorldCongress ~= nil then
+    local okWC, wc = pcall(Game.GetWorldCongress)
+    if okWC and wc ~= nil and safe_call(wc, "IsInSession", false) then
+        add_state_blocker("ENDTURN_BLOCKING_WORLD_CONGRESS_SESSION", 0, "WorldCongress in session", true)
+    end
+end
+
+-- 1F. Era Commemoration / Dedication check (Gathering Storm / Rise & Fall)
 if Game ~= nil and Game.GetEras ~= nil then
     local okEras, gameEras = pcall(Game.GetEras)
     if okEras and gameEras ~= nil then
@@ -180,8 +215,22 @@ if pPlayer ~= nil then
     if cities ~= nil and cities.Members ~= nil then
         for _, city in cities:Members() do
             local bq = safe_call(city, "GetBuildQueue", nil)
-            local cur = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
-            if cur == nil or cur == "" or cur == "NONE" then
+            local isIdle = false
+            if bq ~= nil and bq.GetSize ~= nil and bq.GetCurrentProductionTypeHash ~= nil then
+                if safe_call(bq, "GetSize", 0) == 0 then
+                    isIdle = true
+                else
+                    local h = safe_call(bq, "GetCurrentProductionTypeHash", 0)
+                    if h == 0 then
+                        pcall(function() if bq.RemoveAt ~= nil then bq:RemoveAt(0) end end)
+                        isIdle = true
+                    end
+                end
+            else
+                local cur = safe_call_any(bq, {"CurrentProductionType", "CurrentlyBuilding"}, "")
+                isIdle = (cur == nil or cur == "" or cur == "NONE")
+            end
+            if isIdle then
                 add_state_blocker("CHOOSE_PRODUCTION", city:GetID(), safe_call(city, "GetName", "City"), true)
             end
         end

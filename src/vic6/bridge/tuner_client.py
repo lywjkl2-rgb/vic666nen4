@@ -129,7 +129,7 @@ class FireTunerClient:
         host: str = DEFAULT_HOST,
         port: int = DEFAULT_PORT,
         connect_timeout: float = 5.0,
-        command_timeout: float = 15.0,
+        command_timeout: float = 30.0,
     ) -> None:
         if host not in LOCAL_HOSTS:
             raise ValueError(f"FireTuner host must be localhost, got {host!r}")
@@ -140,6 +140,7 @@ class FireTunerClient:
 
         self._lock = threading.RLock()
         self._sock: socket.socket | None = None
+        self._cmd_seq: int = 0
         self.app_identity: str = ""
         self.lua_states: dict[int, str] = {}
 
@@ -234,15 +235,19 @@ class FireTunerClient:
     ) -> str:
         """Execute Lua code in the named Civ 6 state and return all captured `print()` output.
 
-        Appends `print("<sentinel>")` so the client deterministically detects completion
-        without relying on arbitrary sleep timers.
+        Appends a unique completion sentinel so stale frames or unrelated background UI Lua errors
+        (e.g. Civ 6's ActionPanel.lua overflow error) cannot desynchronize or crash the bridge.
         """
         with self._lock:
             if self._sock is None:
                 self.connect()
 
             state_idx = self._resolve_state_index(state_name)
-            wrapped = f"(function()\n{lua_code}\nend)()\nprint({sentinel!r})"
+            self._cmd_seq += 1
+            eff_sentinel = (
+                f"{sentinel}_{self._cmd_seq}" if sentinel == DEFAULT_SENTINEL else sentinel
+            )
+            wrapped = f"(function()\n{lua_code}\nend)()\nprint({eff_sentinel!r})"
             cmd = f"CMD:{state_idx}:{wrapped}"
 
             self._send_raw(TAG_COMMAND, cmd)
@@ -255,7 +260,7 @@ class FireTunerClient:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise FireTunerConnectionError(
-                        f"Timed out after {effective_timeout:.1f}s waiting for Lua sentinel {sentinel!r}"
+                        f"Timed out after {effective_timeout:.1f}s waiting for Lua sentinel {eff_sentinel!r}"
                     )
 
                 frame = self._recv_frame(timeout=min(remaining, 1.0))
@@ -264,13 +269,24 @@ class FireTunerClient:
 
                 err = extract_error_text(frame.payload)
                 if err is not None:
+                    # Ignore unrelated background Civ 6 UI errors (e.g. ActionPanel.lua:233)
+                    # while waiting for our own chunk sentinel!
+                    is_background_ui_err = (
+                        ".lua:" in err
+                        and "[string " not in err
+                        and "syntax error" not in err.lower()
+                    )
+                    if is_background_ui_err:
+                        log.warning("Ignored background Civ 6 UI Lua error: %s", err)
+                        continue
                     raise FireTunerLuaError(err)
 
                 text = extract_print_text(frame.payload)
                 if text is None:
                     continue
 
-                if text == sentinel:
+                stripped = text.strip()
+                if stripped == eff_sentinel:
                     break
                 lines.append(text)
 

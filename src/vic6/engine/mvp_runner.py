@@ -220,25 +220,29 @@ class TurnRunner:
         self.blocker_settle_s = blocker_settle_s
         self.dry_run = dry_run
 
-    def _clear_open_diplomacy_sessions(
+    def _clear_async_holds(
         self,
         probe: BlockerProbeResult,
         state: GameState,
         profile: CivProfile,
     ) -> list[ActionResult]:
-        """Respond to and close any open AI diplomacy session (safe even mid-AI-turn)."""
-        diplo_blockers = tuple(
+        """Clear locking cinematic popups, open AI diplomacy sessions, and World Congress mid-turn."""
+        hold_blockers = tuple(
             b
             for b in probe.blockers
-            if b.source == "STATE_BLOCKER" and b.blocker_type.upper() == "DIPLOMACY_SESSION"
+            if (
+                b.source == "STATE_BLOCKER"
+                and b.blocker_type.upper() in ("CINEMATIC_POPUP", "DIPLOMACY_SESSION")
+            )
+            or "WORLD_CONGRESS" in b.blocker_type.upper()
         )
-        if not diplo_blockers:
+        if not hold_blockers:
             return []
-        diplo_probe = BlockerProbeResult(
-            can_end_turn=False, blockers=diplo_blockers, turn_ready=probe.turn_ready
+        hold_probe = BlockerProbeResult(
+            can_end_turn=False, blockers=hold_blockers, turn_ready=probe.turn_ready
         )
         out: list[ActionResult] = []
-        for act in plan_blocker_resolutions(diplo_probe, state, profile):
+        for act in plan_blocker_resolutions(hold_probe, state, profile):
             out.append(self.bridge.execute(act))
         return out
 
@@ -262,12 +266,12 @@ class TurnRunner:
         evaluation = self.evaluator.evaluate(state, profile)
 
         if not self.dry_run:
-            # Close any open AI diplomacy session before issuing turn orders.
+            # Close any locking cinematic popup / AI diplomacy session / World Congress before turn orders.
             pre_probe = self.bridge.probe_blockers()
-            pre_diplo = self._clear_open_diplomacy_sessions(pre_probe, state, profile)
-            if pre_diplo:
-                results.extend(pre_diplo)
-                blockers_resolved.extend(r.action_kind for r in pre_diplo if r.ok)
+            pre_holds = self._clear_async_holds(pre_probe, state, profile)
+            if pre_holds:
+                results.extend(pre_holds)
+                blockers_resolved.extend(r.action_kind for r in pre_holds if r.ok)
                 if self.blocker_settle_s > 0:
                     time.sleep(self.blocker_settle_s)
                 state = self.bridge.capture_state()
@@ -279,7 +283,11 @@ class TurnRunner:
                 time.sleep(min(0.15, self.blocker_settle_s))
 
             # Clear any remaining end-turn blockers before sending ACTION_ENDTURN.
+            from vic6.domain.actions import DismissPopupAction
+
             cur_state = state
+            prev_sig: tuple[tuple[str, int], ...] = ()
+            repeat_count = 0
             for pass_idx in range(self.max_blocker_passes):
                 if pass_idx > 0:
                     if self.blocker_settle_s > 0:
@@ -303,6 +311,24 @@ class TurnRunner:
                         break
                     # EndTurnAction reported BLOCKED — continue resolving on next pass.
                     continue
+
+                cur_sig = tuple(sorted((b.blocker_type, b.entity_id) for b in hard_blockers))
+                if cur_sig and cur_sig == prev_sig:
+                    repeat_count += 1
+                    # Escalate stubborn unit blockers by sweeping all ready units at once.
+                    if repeat_count == 1 and any(
+                        "UNIT" in bt for bt, _ in cur_sig
+                    ):
+                        sweep = self.bridge.execute(DismissPopupAction(popup_name="SKIP_ALL_UNITS"))
+                        results.append(sweep)
+                        if sweep.ok:
+                            blockers_resolved.append("skip_all_units")
+                        continue
+                    if repeat_count >= 3:
+                        break
+                else:
+                    prev_sig = cur_sig
+                    repeat_count = 0
 
                 resolutions = plan_blocker_resolutions(probe, cur_state, profile)
                 if not resolutions:
@@ -341,7 +367,7 @@ class TurnRunner:
         on_turn: Callable[[TurnStepSummary], None] | None = None,
         on_stall: Callable[[int, BlockerProbeResult], None] | None = None,
     ) -> list[TurnStepSummary]:
-        """Run up to `max_turns` consecutive turns, auto-clearing AI diplomacy holds & popups."""
+        """Run up to `max_turns` consecutive turns, auto-clearing AI diplomacy, popups, and World Congress."""
         summaries: list[TurnStepSummary] = []
         for idx in range(max_turns):
             summary = self.step_turn()
@@ -382,8 +408,8 @@ class TurnRunner:
                     profile = resolve_civ_profile(
                         next_state.empire.civ_type, next_state.empire.leader_type
                     )
-                    # 1. AI diplomacy/deal popup mid-AI-turn pauses AI turns even when turn_ready=False!
-                    if self._clear_open_diplomacy_sessions(wait_probe, next_state, profile):
+                    # 1. Clear mid-AI-turn locking popups, diplomacy sessions, or World Congress!
+                    if self._clear_async_holds(wait_probe, next_state, profile):
                         same_turn_ready_since = None
                         continue
                     # 2. If engine returned control to prev_turn (e.g. popup closed or unit stopped short),

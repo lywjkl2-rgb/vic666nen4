@@ -397,3 +397,170 @@ def test_dedication_uses_row_index_and_heroic_age_3_picks_plus_pantheon_and_dipl
     lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="DIPLO_SESSION:43:2")) + "\nend)()")
     assert ("DIPLO_RESP", "43:POSITIVE") in calls
     assert ("DIPLO_CLOSE", 43) in calls
+
+
+def test_live_bottleneck_fixes_production_skip_capture_and_popups() -> None:
+    """Verify obsolete production auto-fallback, InGame UNITOPERATION_SKIP_TURN hash,
+    Trader auto-route, RazeCity CityDestroyDirectives, Cinematic popup close, and World Congress."""
+    import lupa.lua51 as lupa
+
+    from vic6.domain.actions import CityCaptureDecisionAction, DismissPopupAction, UnitSkipAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, object]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), val))
+    lua.execute(
+        """
+        Game = {
+            GetLocalPlayer = function() return 0 end,
+            GetWorldCongress = function()
+                return {
+                    IsInSession = function() return true end,
+                    GetResolutions = function() return {{ Type = 777 }} end,
+                }
+            end,
+        }
+        GameInfo = {
+            Units = {
+                [0] = { Index = 0, Hash = 100, UnitType = "UNIT_SLINGER" },
+                [1] = { Index = 1, Hash = 101, UnitType = "UNIT_ARCHER" },
+                [2] = { Index = 2, Hash = 102, UnitType = "UNIT_SETTLER" },
+                [3] = { Index = 3, Hash = 103, UnitType = "UNIT_TRADER" },
+                UNIT_SLINGER = { Index = 0, Hash = 100, UnitType = "UNIT_SLINGER" },
+                UNIT_ARCHER = { Index = 1, Hash = 101, UnitType = "UNIT_ARCHER" },
+                UNIT_SETTLER = { Index = 2, Hash = 102, UnitType = "UNIT_SETTLER" },
+                UNIT_TRADER = { Index = 3, Hash = 103, UnitType = "UNIT_TRADER" },
+            },
+            Buildings = {},
+            Districts = {
+                DISTRICT_CITY_CENTER = { Index = 0, Hash = 300, DistrictType = "DISTRICT_CITY_CENTER" },
+            },
+            Projects = {},
+            UnitOperations = {
+                UNITOPERATION_SKIP_TURN = { Hash = 55501 },
+                UNITOPERATION_SLEEP = { Hash = 55502 },
+                UNITOPERATION_HEAL = { Hash = 55503 },
+            },
+        }
+        setmetatable(GameInfo.Units, { __call = function() return function() return nil end end })
+        setmetatable(GameInfo.Buildings, { __call = function() return function() return nil end end })
+        setmetatable(GameInfo.Projects, { __call = function() return function() return nil end end })
+        UnitOperationTypes = {
+            PARAM_X = "X", PARAM_Y = "Y", PARAM_FLAGS = "FLAGS",
+            PARAM_X0 = "X0", PARAM_Y0 = "Y0", PARAM_X1 = "X1", PARAM_Y1 = "Y1",
+            FORTIFY = 55504,
+            MAKE_TRADE_ROUTE = 55509,
+        }
+        CityOperationTypes = {
+            BUILD = 1, PARAM_UNIT_TYPE = "U", PARAM_BUILDING_TYPE = "B",
+            PARAM_DISTRICT_TYPE = "D", PARAM_PROJECT_TYPE = "P",
+            PARAM_INSERT_MODE = "M", VALUE_EXCLUSIVE = 9,
+            PARAM_X = "X", PARAM_Y = "Y",
+        }
+        CityCommandTypes = { DESTROY = 77 }
+        CityDestroyDirectives = { KEEP = 10, RAZE = 11, REJECT = 12 }
+        PlayerOperations = {
+            WORLD_CONGRESS_RESOLUTION_VOTE = 61,
+            WORLD_CONGRESS_SUBMIT_TURN = 62,
+            SET_ESCAPE_ROUTE = 63,
+            PARAM_RESOLUTION_TYPE = "RT",
+            PARAM_WORLD_CONGRESS_VOTES = "WV",
+            PARAM_RESOLUTION_OPTION = "RO",
+            PARAM_RESOLUTION_SELECTION = "RS",
+            PARAM_DISTRICT_TYPE = "DT",
+        }
+        InterfaceModeTypes = { SELECTION = 0, CINEMATIC = 1 }
+        UI = {
+            RequestPlayerOperation = function(_, op, p)
+                if op == 61 then _rec("WC_VOTE", p.RT) end
+                if op == 62 then _rec("WC_SUBMIT", 1) end
+                if op == 63 then _rec("SPY_ESC", p.DT) end
+            end,
+            SetInterfaceMode = function(m) _rec("IFMODE", m) end,
+        }
+        Events = { StopAllCameraAnimations = function() _rec("STOP_CAM", 1) end }
+        ContextPtr = {
+            LookUpControl = function(_, path)
+                if path == "/InGame/WonderBuiltPopup/Close" then
+                    return { DoLeftClick = function() _rec("CLICK", path) end }
+                end
+                return nil
+            end,
+        }
+        local fakeBQ = {
+            CanProduce = function(_, hash, _) return hash == 101 end, -- Slinger(100) obsolete, Archer(101) legal!
+        }
+        local fakeCity = {
+            GetID = function() return 65536 end,
+            GetX = function() return 10 end,
+            GetY = function() return 10 end,
+            GetBuildQueue = function() return fakeBQ end,
+        }
+        local destCity = { GetID = function() return 65537 end, GetX = function() return 14 end, GetY = function() return 10 end }
+        CityManager = {
+            GetCity = function(_, cid) if cid == 65536 then return fakeCity end return nil end,
+            CanStartOperation = function(_, _, params, _) return params.U == 101 end,
+            RequestOperation = function(_, _, params) _rec("BUILD", params.U) end,
+            CanStartCommand = function(_, cmd, _) return cmd == 77 end,
+            RequestCommand = function(_, cmd, params) _rec("CAPTURE", tostring(cmd) .. ":" .. tostring(params.FLAGS)) end,
+        }
+        local settlerUnit = { GetID = function() return 1 end, GetType = function() return 2 end, GetX = function() return 10 end, GetY = function() return 10 end }
+        local traderUnit = { GetID = function() return 2 end, GetType = function() return 3 end, GetX = function() return 10 end, GetY = function() return 10 end }
+        UnitManager = {
+            GetUnit = function(_, uid) if uid == 1 then return settlerUnit elseif uid == 2 then return traderUnit end return nil end,
+            CanStartOperation = function(u, op, _, _)
+                if u == traderUnit and op == 55509 then return true end
+                return op == 55501
+            end,
+            RequestOperation = function(u, op, _) _rec("UNIT_OP", tostring(u:GetID()) .. ":" .. tostring(op)) end,
+        }
+        PlayerManager = { GetAliveIDs = function() return {0} end }
+        Players = {
+            [0] = {
+                GetCities = function()
+                    local list = { fakeCity, destCity }
+                    return { Members = function() local i = 0 return function() i = i + 1 if list[i] then return i, list[i] end end end }
+                end,
+                GetUnits = function()
+                    return { Members = function() return function() return nil end end }
+                end,
+                GetTrade = function() return { GetOutgoingRouteCapacity = function() return 2 end } end,
+            },
+        }
+        """
+    )
+
+    # 1. Obsolete UNIT_SLINGER -> auto-falls back to legal UNIT_ARCHER (Hash 101)
+    lua.execute("(function()\n" + compile_action_lua(CitySetProductionAction(city_id=65536, item_kind="UNIT", item_type="UNIT_SLINGER")) + "\nend)()")
+    assert parse_action_output("city_set_production", "\n".join(printed)).ok
+    assert ("BUILD", 101) in calls
+
+    # 2. Settler UnitSkipAction in InGame (no FinishMoves, no UnitOperationTypes.SKIP_TURN) -> uses Hash 55501
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(UnitSkipAction(unit_id=1)) + "\nend)()")
+    assert parse_action_output("unit_skip", "\n".join(printed)).ok
+    assert ("UNIT_OP", "1:55501") in calls
+
+    # 3. Trader UnitSkipAction -> auto-launches MAKE_TRADE_ROUTE (55509) first!
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(UnitSkipAction(unit_id=2)) + "\nend)()")
+    assert parse_action_output("unit_skip", "\n".join(printed)).ok
+    assert ("UNIT_OP", "2:55509") in calls
+
+    # 4. CityCaptureDecisionAction with city_id=0 auto-discovers city & uses CityDestroyDirectives.KEEP (10)
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(CityCaptureDecisionAction(city_id=0, decision="KEEP")) + "\nend)()")
+    assert parse_action_output("city_capture_decision", "\n".join(printed)).ok
+    assert ("CAPTURE", "77:10") in calls
+
+    # 5. Cinematic popup close + World Congress vote/submit + Spy Escape
+    for pname in ("CINEMATIC_POPUP:WonderBuiltPopup", "WORLD_CONGRESS_SESSION", "SPY_ESCAPE"):
+        printed.clear()
+        lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name=pname)) + "\nend)()")
+        assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
+    assert ("CLICK", "/InGame/WonderBuiltPopup/Close") in calls
+    assert ("WC_VOTE", 777) in calls
+    assert ("WC_SUBMIT", 1) in calls
+    assert ("SPY_ESC", 0) in calls

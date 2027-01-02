@@ -1,0 +1,67 @@
+# 실게임 자동화 병목 전수 점검 & 하드닝 기록 (Live Automation Hardening)
+
+> **목적**: Windows 11 Steam 문명 6 풀 DLC(비밀 결사 ON + 독점 기업 ON) 실게임 자율 주행(`vic6 play`) 중 1턴~승리까지 발생할 수 있는 모든 Firaxis `InGame` Lua API 불일치·블로커·시네마틱 팝업·외교 세션·TCP 스트림 병목 12종을 사전에 전수 검증하고 근본 수정했습니다.
+
+---
+
+## 1. 무엇을, 어떻게 점검하고 고쳤는가? (가감 없는 실제 작업 내역)
+
+실제 30턴 정지 로그(`CHOOSE_PRODUCTION(LOC_CITY_NAME_AACHEN)`, `ENDTURN_BLOCKING_UNITS`, `UNIT_NEEDS_ORDERS(44,37)`)와 Firaxis 공식 UI Lua 소스(`ProductionPanel.lua`, `UnitPanel.lua`, `ActionPanel.lua`, `RazeCity.lua`, `DisloyalCityChooser.lua`, `WorldCongressPopup.lua`, `ChooseArtifact.lua`, `EspionageEscape.lua`, `TradeRouteChooser.lua`, `WonderBuiltPopup.lua`)를 1:1 대조해 아래 **12개 실게임 자동화 병목**을 전부 수정했습니다.
+
+1. **`UnitSkipAction` / `UnitHealAction` / `UnitFortifyAction` 공식 해시 교정** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+   - **원인**: `UnitManager.FinishMoves`는 `GameCore` 전용이라 `InGame` UI에서 `nil`이고, `UnitOperationTypes.SKIP_TURN` / `HEAL` / `SLEEP`도 실제 문명 6에서 `nil`입니다. 이 때문에 30턴의 민간 유닛(`44,37`)이 턴 넘기기에 실패해 `ENDTURN_BLOCKING_UNITS`가 풀리지 않았습니다.
+   - **수정**: 공식 `GameInfo.UnitOperations["UNITOPERATION_SKIP_TURN" / "UNITOPERATION_SLEEP" / "UNITOPERATION_HEAL"].Hash`와 `UnitManager.CanStartOperation(..., nil, true)` 캐스케이드로 교정.
+   - **상인(`UNIT_TRADER`) 자동 교역로 개시**: 유휴 상인이 스킵되기 전에 `UnitOperationTypes.MAKE_TRADE_ROUTE`(`PARAM_X0/Y0`, `PARAM_X1/Y1`)로 가능한 교역로를 자동 개시하도록 통합.
+
+2. **`CitySetProductionAction` 생산 가능성 검증 + 구획 자동 배치 + 합법 폴백** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+   - **원인**: 30턴에 궁술(`TECH_ARCHERY`) 완료로 `UNIT_SLINGER`가 구식(obsolete)이 되었는데도 `CityManager.RequestOperation`을 검증 없이 호출해 문명 6가 명령을 조용히 무시하고 도시가 유휴 상태로 멈췄습니다.
+   - **수정**: `bq:CanProduce(row.Hash, true)` + 상인 수 상한 체크 + `CityManager.CanStartOperation(..., true)` 검증 추가. 구획(`DISTRICT`) 좌표 누락 시 도시 소유 반경 3타일을 스캔해 합법 배치 타일을 자동 탐색하며, 요청 항목이 구식·기건설·자원 부족으로 불가능하면 합법 우선순위 목록(`MONUMENT` → `GRANARY` → `LIBRARY` → `BUILDER` → `SETTLER` → `ARCHER` → 임의 합법 건물/유닛/프로젝트)으로 자동 폴백.
+
+3. **실게임 스냅샷 정확도 대폭 강화 (`GetCurrentProductionTypeHash` + 건물/구획 + 도시국가 + 사절 + 시대)** ([`snapshot_query.lua`](../src/vic6/bridge/lua/snapshot_query.lua), [`parser.py`](../src/vic6/bridge/parser.py))
+   - `bq:GetSize()` + `bq:GetCurrentProductionTypeHash()` 해시 맵으로 현재 생산 항목을 정확히 판별하고, 구식 유령 큐(`h == 0`)는 `bq:RemoveAt(0)`으로 자동 정리.
+   - 도시별 완공된 구획(`districts`)과 건물(`buildings`), 미사용 사절(`envoys_unspent`), 만난 도시국가(`PLAYER` `is_city_state=1`), 현재 시대/시대 점수(`ERA`)를 스냅샷에 정식 포함.
+
+4. **알림 블로커 판정 버그 교정 (`GetEndTurnBlocking`)** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`cli.py`](../src/vic6/cli.py))
+   - 실제 문명 6 알림 객체에는 `IsEndTurnBlocking()`이 없고 `GetEndTurnBlocking() ~= 0`이 공식 메서드입니다. 이를 반영하고, `[턴 정지 원인]` 출력에서 비차단 알림(`불가사의 완료` 등)을 걸러 실제 차단 블로커와 실패 액션만 표시하도록 개선.
+
+5. **이벤트 큐를 얼리는 시네마틱 팝업 5종 자동 탐지·닫기** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+   - `WonderBuiltPopup`, `NaturalWonderPopup`, `NaturalDisasterPopup`, `ProjectBuiltPopup`, `RockBandMoviePopup`은 `ExclusivePopupManager:Lock`으로 엔진 이벤트 큐 자체를 멈춥니다.
+   - `ContextPtr:LookUpControl("/InGame/<Popup>")`로 표시 여부를 탐지하고 `/InGame/<Popup>/Close` 버튼의 `DoLeftClick()` + `Events.StopAllCameraAnimations()` + `InterfaceModeTypes.SELECTION` 복구로 턴 도중과 AI 턴 대기 중 모두 자동 해제.
+
+6. **도시 점령 / 충성도 이탈(`RazeCity` / `DisloyalCityChooser`) 공식 API 교정** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+   - 존재하지 않던 `CityCommandTypes.KEEP_CITY`를 제거하고, 공식 `CityCommandTypes.DESTROY` + `params[UnitOperationTypes.PARAM_FLAGS] = CityDestroyDirectives.KEEP / RAZE / REJECT / LIBERATE_*` 규격으로 교정(`city_id=0`일 때 대상 도시 자동 탐색 포함).
+
+7. **세계 의회(`World Congress`) 자동 투표·제출** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py))
+   - `Game.GetWorldCongress():IsInSession()` 감지 → `WORLD_CONGRESS_LOOKED_AT_AVAILABLE`, `WORLD_CONGRESS_RESOLUTION_VOTE`(모든 안건 무료 1표), 팝업 숨김, `WORLD_CONGRESS_SUBMIT_TURN` 제출 자동화.
+
+8. **스파이 탈출 경로 · 유물 선택 · 종교 창시/교리 · 사절 파견 · 유닛 승급 자동화** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py))
+   - `SET_ESCAPE_ROUTE`, `CHOOSE_ARTIFACT_PLAYER`(+ `Button1:DoLeftClick`), `FOUND_RELIGION` / `ADD_BELIEF`, `CanGiveTokensToPlayer` 기반 사절 폴백, `CanStartCommand(PROMOTE)` 기반 합법 승급 자동 선택 구현.
+
+9. **평화 문명 유닛 오충돌(선전포고 팝업) 차단** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+   - `UnitMoveAction` / `UnitAttackAction`에서 목표 타일에 전쟁 중이 아닌 타 문명 유닛(야만인 `63` 제외)이 있으면 이동을 차단해 '전쟁 선포 확인 창'으로 UI가 멈추는 사고를 원천 봉쇄.
+
+10. **FireTuner TCP 클라이언트 내성 강화** ([`tuner_client.py`](../src/vic6/bridge/tuner_client.py))
+    - 명령마다 고유 완료 센티넬(`__VIC6_CMD_DONE_<seq>`) 부여, 타임아웃 `30s` 상향, 문명 6 자체 UI 파일의 무관한 백그라운드 Lua 오류(`.lua:` 프레임)가 들어와도 봇이 크래시하지 않고 무시하고 계속 진행.
+
+11. **`TurnRunner` 정체 탈출(Anti-Hang) 에스컬레이션** ([`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - 턴 시작 전·AI 턴 대기 중 모두 시네마틱 팝업 + 외교 세션 + 세계 의회를 자동 정리하며, 동일 유닛 블로커가 반복되면 `SKIP_ALL_UNITS` 일괄 정리로 즉시 에스컬레이션하고 불필요한 10회 헛돌기를 조기 종료.
+
+12. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
+    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **52/52 전체 통과**.
+
+---
+
+## 2. 💡 용어 쉬운 풀이
+
+- **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
+- **해시(Hash) vs 인덱스(Index)**: 문명 6 내부 DB에서 항목을 가리키는 두 가지 번호입니다. 인덱스는 0, 1, 2 같은 순서 번호이고, 해시는 항목 이름에서 계산한 고유 식별 숫자입니다. API마다 요구하는 쪽이 달라서 공식 UI 소스대로 정확히 맞춰야 명령이 먹힙니다.
+- **시네마틱 팝업 이벤트 락(ExclusivePopupManager Lock)**: 불가사의 완성·자연 경관 발견·자연재해 연출 창이 뜨면 문명 6 엔진이 '닫기' 버튼을 누를 때까지 뒤쪽의 모든 유닛 이동과 AI 턴 진행을 일시정지시켜 버리는 구조입니다.
+- **고유 센티넬(Unique Sentinel)**: TCP 통신에서 "방금 보낸 Lua 명령 출력이 여기서 끝났다"고 알려주는 일회용 끝맺음 표식입니다. 매번 번호를 다르게 붙여 이전 명령의 남은 출력과 섞이지 않게 합니다.
+
+---
+
+## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
+
+비유하자면 이번 작업은 **자율주행차의 도로 주행 테스트 전에 전국의 모든 특수 교차로·톨게이트·돌발 장애물 규칙을 미리 전부 입력해 둔 종합 안전점검**입니다.  
+예전에는 차가 '단종된 메뉴(투석병)'를 주문하다 키오스크 앞에서 멈추거나, '휴식 버튼(Skip)' 이름을 잘못 눌러 제자리에서 기다리거나, 갑자기 끼어든 '경치 감상 팝업(불가사의/자연재해)'이나 '국회 투표 창(세계 의회)' 앞에서 꼼짝 못 할 위험이 있었습니다.  
+이제는 **주문 전에 메뉴판(생산 가능 여부)을 먼저 확인해 가능한 메뉴로 자동 대체**하고, **모든 특수 팝업·외교·세계 의회·도시 점령·상인 교역로·스파이 탈출을 공식 버튼 규격대로 자동 통과**하며, 도로 옆 전광판 오류(게임 자체 UI 경고)가 떠도 당황하지 않고 끝까지 주행하도록 완벽히 보강했습니다.

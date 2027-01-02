@@ -109,10 +109,20 @@ def resolve_single_blocker(
     """Map one active Civ 6 TurnBlocker into a legal resolving Action."""
     btype = blocker.blocker_type.upper()
 
-    # 0. Open AI Diplomacy Session (Leader screen / incoming deal / promise) — MUST close first!
+    # 0. Locking Cinematic Popups (WonderBuilt/NaturalWonder/NaturalDisaster/ProjectBuilt/RockBandMovie)
+    if blocker.source == "STATE_BLOCKER" and btype == "CINEMATIC_POPUP":
+        return DismissPopupAction(popup_name=f"CINEMATIC_POPUP:{blocker.message}")
+
+    # 0B. Open AI Diplomacy Session (Leader screen / incoming deal / promise) — MUST close first!
     if blocker.source == "STATE_BLOCKER" and btype == "DIPLOMACY_SESSION":
         other_id = blocker.message.strip() if blocker.message.strip().lstrip("-").isdigit() else "-1"
         return DismissPopupAction(popup_name=f"DIPLO_SESSION:{blocker.entity_id}:{other_id}")
+
+    # 0C. World Congress (Special Session Look or Active Voting Session)
+    if "WORLD_CONGRESS_LOOK" in btype:
+        return DismissPopupAction(popup_name="WORLD_CONGRESS_LOOK")
+    if "WORLD_CONGRESS" in btype:
+        return DismissPopupAction(popup_name="WORLD_CONGRESS_SESSION")
 
     # 1. Era Dedication / Commemoration (Classical/Medieval/etc. — Normal/Golden/Dark/Heroic Age)
     if "COMMEMORATION" in btype or "DEDICATION" in btype:
@@ -145,14 +155,19 @@ def resolve_single_blocker(
         if city_id <= 0 and state.my_cities:
             idle = [c for c in state.my_cities if not c.current_production]
             city_id = idle[0].city_id if idle else state.my_cities[0].city_id
-        # Adaptive early survival vs growth default
+        archery_done = (
+            "TECH_ARCHERY" in state.empire.techs and state.empire.techs["TECH_ARCHERY"].completed
+        )
+        # Adaptive early survival vs growth default (CitySetProductionAction also has Lua legal fallback!)
         if state.turn <= 12 and len(state.my_units) <= 2:
             return CitySetProductionAction(
                 city_id=city_id, item_kind="UNIT", item_type="UNIT_SCOUT"
             )
         if state.turn <= 30 and state.my_military_strength < 65:
             return CitySetProductionAction(
-                city_id=city_id, item_kind="UNIT", item_type="UNIT_SLINGER"
+                city_id=city_id,
+                item_kind="UNIT",
+                item_type="UNIT_ARCHER" if archery_done else "UNIT_SLINGER",
             )
         if len(state.my_cities) < 4 and state.turn >= 18:
             return CitySetProductionAction(
@@ -174,7 +189,7 @@ def resolve_single_blocker(
             movable = [u for u in state.my_units if u.moves_remaining > 0]
             unit = movable[0] if movable else None
         if unit is None:
-            return None
+            return DismissPopupAction(popup_name="SKIP_ALL_UNITS")
         # Stacked units: step one unit onto a free adjacent land tile to unstack
         if "STACKED_UNITS" in btype:
             occupied = {u.coord for u in state.my_units if u.unit_id != unit.unit_id}
@@ -205,26 +220,35 @@ def resolve_single_blocker(
             return ChoosePantheonAction(belief_type="BELIEF_DESERT_FOLKLORE")
         return ChoosePantheonAction(belief_type="BELIEF_RELIGIOUS_SETTLEMENTS")
 
-    # 8. Send Envoy (ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN)
+    # 7B. Found Religion / Choose Belief
+    if "BLOCKING_RELIGION" in btype or btype.endswith("_RELIGION"):
+        return DismissPopupAction(popup_name="FOUND_RELIGION")
+    if "BLOCKING_BELIEF" in btype or btype.endswith("_BELIEF"):
+        return DismissPopupAction(popup_name="ADD_BELIEF")
+
+    # 8. Send Envoy (ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN — Lua auto-falls back if id=0!)
     if "INFLUENCE_TOKEN" in btype or "ENVOY" in btype:
         peaceful_cs = [
             p
             for p in state.players
             if p.is_city_state and p.is_alive and p.is_met and not p.at_war
         ]
-        if peaceful_cs:
-            return SendEnvoyAction(city_state_player_id=peaceful_cs[0].player_id, count=1)
-        return DismissPopupAction(popup_name=btype)
+        cs_id = peaceful_cs[0].player_id if peaceful_cs else 0
+        return SendEnvoyAction(city_state_player_id=cs_id, count=1)
 
     # 9. Claim Great Person (ENDTURN_BLOCKING_CLAIM_GREAT_PERSON)
     if "GREAT_PERSON" in btype:
         return RecruitGreatPersonAction(great_person_id=max(0, blocker.entity_id))
 
+    # 9B. Spy Escape Route / Dragnet Priority & Choose Artifact
+    if "SPY_CHOOSE" in btype or "ESCAPE_ROUTE" in btype or "DRAGNET" in btype:
+        return DismissPopupAction(popup_name="SPY_ESCAPE")
+    if "ARTIFACT" in btype:
+        return DismissPopupAction(popup_name="CHOOSE_ARTIFACT")
+
     # 10. City Capture Keep/Raze / Disloyal City
     if "RAZE_CITY" in btype or "CITY_CAPTURE" in btype or "DISLOYAL_CITY" in btype:
-        city_id = blocker.entity_id if blocker.entity_id > 0 else (
-            state.my_cities[-1].city_id if state.my_cities else 1
-        )
+        city_id = blocker.entity_id if blocker.entity_id > 0 else 0
         return CityCaptureDecisionAction(city_id=city_id, decision="KEEP")
 
     # 11. Governor Promotion
@@ -258,7 +282,7 @@ def resolve_single_blocker(
             return ChangeGovernmentAction(government_type="GOVERNMENT_CLASSICAL_REPUBLIC")
         return DismissPopupAction(popup_name=btype)
 
-    # 14-26. Blocking Notifications / World Congress / Emergency / Spy / Artifact / Popups
+    # 14-26. Blocking Notifications / Emergency / Generic Popups
     if blocker.source == "NOTIF" and blocker.entity_id >= 0:
         return DismissPopupAction(popup_name=str(blocker.entity_id))
 
@@ -267,19 +291,23 @@ def resolve_single_blocker(
 
 def _blocker_priority(blocker: TurnBlocker) -> int:
     btype = blocker.blocker_type.upper()
-    if "DIPLOMACY_SESSION" in btype:
+    if "CINEMATIC_POPUP" in btype:
         return 0
-    if "COMMEMORATION" in btype or "DEDICATION" in btype:
+    if "DIPLOMACY_SESSION" in btype:
         return 1
-    if "GOVERNMENT" in btype:
+    if "WORLD_CONGRESS" in btype:
         return 2
-    if "FILL_CIVIC_SLOT" in btype or "POLICY" in btype:
+    if "COMMEMORATION" in btype or "DEDICATION" in btype:
         return 3
-    if "TECH" in btype or "RESEARCH" in btype or "CIVIC" in btype:
+    if "GOVERNMENT" in btype:
         return 4
-    if "PRODUCTION" in btype:
+    if "FILL_CIVIC_SLOT" in btype or "POLICY" in btype:
         return 5
-    return 6
+    if "TECH" in btype or "RESEARCH" in btype or "CIVIC" in btype:
+        return 6
+    if "PRODUCTION" in btype:
+        return 7
+    return 8
 
 
 def plan_blocker_resolutions(
