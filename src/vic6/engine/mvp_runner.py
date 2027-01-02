@@ -279,13 +279,16 @@ class TurnRunner:
             planned = self.planner.plan_turn(state, profile)
             for action in planned:
                 results.append(self.bridge.execute(action))
-            if planned and self.blocker_settle_s > 0:
-                time.sleep(min(0.15, self.blocker_settle_s))
+            if planned:
+                if self.blocker_settle_s > 0:
+                    time.sleep(min(0.15, self.blocker_settle_s))
+                cur_state = self.bridge.capture_state()
+            else:
+                cur_state = state
 
             # Clear any remaining end-turn blockers before sending ACTION_ENDTURN.
             from vic6.domain.actions import DismissPopupAction
 
-            cur_state = state
             prev_sig: tuple[tuple[str, int], ...] = ()
             repeat_count = 0
             for pass_idx in range(self.max_blocker_passes):

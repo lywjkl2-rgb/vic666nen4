@@ -564,3 +564,126 @@ def test_live_bottleneck_fixes_production_skip_capture_and_popups() -> None:
     assert ("WC_VOTE", 777) in calls
     assert ("WC_SUBMIT", 1) in calls
     assert ("SPY_ESC", 0) in calls
+
+
+def test_no_false_positive_blockers_turn1_zero_policies_zero_cities_and_post_wc() -> None:
+    """Verify real Civ 6 Turn 1 (2 empty Chiefdom slots, 0 unlocked policies, 0 cities,
+    or post-submit World Congress) produces ZERO false-positive blockers when Firaxis
+    GetAllEndTurnBlocking() is empty, plus UNSTACK_UNITS and 2nd Governor Title."""
+    from importlib import resources
+
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.live_bridge import parse_blocker_probe_wire
+    from vic6.domain.actions import AppointGovernorAction, DismissPopupAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, object]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), val))
+    lua.execute(
+        """
+        Game = {
+            GetLocalPlayer = function() return 0 end,
+            GetWorldCongress = function()
+                return { IsInSession = function() return true end } -- still true AFTER submit!
+            end,
+        }
+        UI = {
+            CanEndTurn = function() return true end,
+            IsProcessingMessages = function() return false end,
+            RequestPlayerOperation = function(_, op, p)
+                if op == 13 then _rec("APPOINT", p.GOV) end
+                if op == 14 then _rec("ASSIGN", tostring(p.GOV) .. ":" .. tostring(p.CITY)) end
+            end,
+        }
+        EndTurnBlockingTypes = { NO_ENDTURN_BLOCKING = 0 }
+        NotificationManager = {
+            GetList = function() return {} end,
+            GetFirstEndTurnBlocking = function() return 0 end,
+            GetAllEndTurnBlocking = function() return {} end,
+        }
+        PlayerManager = { GetAliveMajorIDs = function() return {0} end }
+        DiplomacyManager = { FindOpenSessionID = function() return -1 end }
+        GameInfo = {
+            Governors = {
+                [0] = { Index = 0, Hash = 7000, GovernorType = "GOVERNOR_THE_EDUCATOR" },
+                [1] = { Index = 1, Hash = 7001, GovernorType = "GOVERNOR_THE_RESOURCE_MANAGER" },
+                GOVERNOR_THE_EDUCATOR = { Index = 0, Hash = 7000, GovernorType = "GOVERNOR_THE_EDUCATOR" },
+                GOVERNOR_THE_RESOURCE_MANAGER = { Index = 1, Hash = 7001, GovernorType = "GOVERNOR_THE_RESOURCE_MANAGER" },
+            },
+            Units = {
+                [0] = { Index = 0, UnitType = "UNIT_WARRIOR", FormationClass = "FORMATION_CLASS_LAND_COMBAT" },
+            },
+        }
+        PlayerOperations = {
+            APPOINT_GOVERNOR = 13, ASSIGN_GOVERNOR = 14,
+            PARAM_GOVERNOR_TYPE = "GOV", PARAM_PLAYER_ONE = "P1", PARAM_CITY_DEST = "CITY",
+        }
+        UnitOperationTypes = { MOVE_TO = 91, PARAM_X = "X", PARAM_Y = "Y" }
+        UnitManager = {
+            RequestOperation = function(u, op, p) _rec("UNSTACK", tostring(u:GetID()) .. "->" .. tostring(p.X) .. "," .. tostring(p.Y)) end,
+        }
+        Map = {
+            GetPlot = function(x, y)
+                return { IsMountain = function() return false end, IsWater = function() return false end, IsImpassable = function() return false end }
+            end,
+        }
+        local u1 = { GetID = function() return 11 end, GetType = function() return 0 end, GetX = function() return 5 end, GetY = function() return 5 end, GetCombat = function() return 20 end, GetMovesRemaining = function() return 2 end }
+        local u2 = { GetID = function() return 12 end, GetType = function() return 0 end, GetX = function() return 5 end, GetY = function() return 5 end, GetCombat = function() return 20 end, GetMovesRemaining = function() return 2 end }
+        local capCity = { GetID = function() return 65536 end, GetAssignedGovernor = function() return {} end }
+        local city2 = { GetID = function() return 65537 end, GetAssignedGovernor = function() return nil end }
+        Players = {
+            [0] = {
+                IsTurnActiveComplete = function() return true end,
+                GetTechs = function() return { GetResearchingTech = function() return -1 end } end,
+                GetCulture = function()
+                    return {
+                        GetProgressingCivic = function() return -1 end,
+                        GetNumPolicySlotsOpen = function() return 2 end, -- Turn 1 Chiefdom has 2 open slots!
+                    }
+                end,
+                GetCities = function()
+                    local list = { capCity, city2 }
+                    return {
+                        GetCapitalCity = function() return capCity end,
+                        Members = function() local i = 0 return function() i = i + 1 if list[i] then return i, list[i] end end end,
+                    }
+                end,
+                GetUnits = function()
+                    local list = { u1, u2 }
+                    return { Members = function() local i = 0 return function() i = i + 1 if list[i] then return i, list[i] end end end }
+                end,
+                GetGovernors = function()
+                    return {
+                        CanAppoint = function() return true end,
+                        HasGovernor = function(_, h) return h == 7000 end, -- Pingala already appointed!
+                        GetGovernorList = function() return true, { { GetType = function() return 0 end, GetAssignedCity = function() return capCity end } } end,
+                    }
+                end,
+            },
+        }
+        """
+    )
+    probe_lua = (
+        resources.files("vic6.bridge.lua").joinpath("blocker_probe.lua").read_text(encoding="utf-8")
+    )
+    lua.execute(probe_lua)
+    probe = parse_blocker_probe_wire("\n".join(printed))
+    # ZERO false positives despite GetNumPolicySlotsOpen=2, GetResearchingTech=-1, wc:IsInSession=true!
+    assert probe.can_end_turn is True
+    assert probe.blockers == ()
+
+    # 2nd Governor Title: Pingala(0) already appointed -> MUST appoint Magnus(1) and assign to city2 (65537)!
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(AppointGovernorAction(governor_type="GOVERNOR_THE_EDUCATOR", city_id=65536)) + "\nend)()")
+    assert parse_action_output("appoint_governor", "\n".join(printed)).ok
+    assert ("APPOINT", 1) in calls
+    assert ("ASSIGN", "1:65537") in calls
+
+    # UNSTACK_UNITS moves one of the two stacked warriors off (5, 5)!
+    printed.clear()
+    lua.execute("(function()\n" + compile_action_lua(DismissPopupAction(popup_name="UNSTACK_UNITS")) + "\nend)()")
+    assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
+    assert any(k == "UNSTACK" for k, _ in calls)

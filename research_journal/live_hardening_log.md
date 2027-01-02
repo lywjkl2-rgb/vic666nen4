@@ -46,8 +46,18 @@
 11. **`TurnRunner` 정체 탈출(Anti-Hang) 에스컬레이션** ([`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
     - 턴 시작 전·AI 턴 대기 중 모두 시네마틱 팝업 + 외교 세션 + 세계 의회를 자동 정리하며, 동일 유닛 블로커가 반복되면 `SKIP_ALL_UNITS` 일괄 정리로 즉시 에스컬레이션하고 불필요한 10회 헛돌기를 조기 종료.
 
-12. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
-    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **52/52 전체 통과**.
+12. **가짜 블로커(False-Positive) 원천 제거 & Firaxis 공식 단일 진실원(SSOT) 전환** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`snapshot_query.lua`](../src/vic6/bridge/lua/snapshot_query.lua))
+    - **원인**: 1턴 족장제 빈 슬롯(`GetNumPolicySlotsOpen() == 2`, 해금 정책 0장), 0도시 턴(개척자 이동/쿠페 시작), 세계 의회 투표 제출 후에도 `IsInSession() == true`인 상태에서 자체 합성 검사가 가짜 블로커를 만들어 턴 종료를 막았습니다.
+    - **수정**: 실게임에서는 Firaxis C++ 엔진의 `GetFirstEndTurnBlocking` / `GetAllEndTurnBlocking`만을 26종 블로커의 유일한 진실원으로 신뢰하고, 알림에 안 잡히는 엔진 락 2종(`DIPLOMACY_SESSION`, `CINEMATIC_POPUP`)만 추가 감지. `CHOOSE_PRODUCTION`/`UNIT_NEEDS_ORDERS` 세부 ID는 공식 블로커가 실제로 떴을 때만 보조 첨부.
+
+13. **2번째 총독 타이틀 무한루프 & 유휴 총독(`GOVERNOR_IDLE`) 교정** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+    - 핑갈라가 이미 임명된 상태에서 2번째 타이틀을 얻으면 재배치만 하고 조기 반환하던 버그를 수정해, 미임명 우선순위 총독 자동 임명 → 미배치 도시 배정 → 전원 임명 시 합법 승급(`CanEarnPromotion`)까지 완결.
+
+14. **유닛 겹침(`ENDTURN_BLOCKING_STACKED_UNITS`) 전용 해제기(`UNSTACK_UNITS`) & 1턴 수도 건설 직후 상태 동기화** ([`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`civfish_planner.py`](../src/vic6/engine/civfish_planner.py))
+    - 같은 타일에 겹친 동종 유닛은 문명 6 규칙상 스킵/요새화가 불가하므로 인접 빈 타일로 이동시키는 `UNSTACK_UNITS` 구현, 1턴 0도시 상태에서 기술/사회제도 오요청 차단 및 개척자 정착 직후 `cur_state` 즉시 갱신 + `CitySetProductionAction` `city_id=0` 유휴 도시 자동 탐색 추가.
+
+15. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
+    - `ruff check` 0오류, `mypy` 53개 파일 0오류, `pytest` **53/53 전체 통과**.
 
 ---
 

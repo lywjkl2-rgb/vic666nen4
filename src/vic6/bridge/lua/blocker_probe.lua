@@ -100,7 +100,15 @@ end
 -- 1B. Official Firaxis EndTurnBlockingTypes scan (GetFirstEndTurnBlocking + GetAllEndTurnBlocking)
 -- NOTE: In real Civ 6, UI.CanEndTurn() often returns true even while EndTurnBlockingTypes are active!
 -- ActionPanel.lua checks GetFirstEndTurnBlocking(localID) == NO_ENDTURN_BLOCKING first.
-if NotificationManager ~= nil and EndTurnBlockingTypes ~= nil then
+-- Conversely, Firaxis's own C++ engine computes the exact legal set of all 26 end-turn blockers
+-- (never false-positiving on Turn 1 empty Chiefdom slots, 0-city starts, or post-submit World Congress).
+local hasOfficialBlockingAPI = (
+    NotificationManager ~= nil
+    and NotificationManager.GetAllEndTurnBlocking ~= nil
+    and EndTurnBlockingTypes ~= nil
+)
+local officialActive = {}
+if hasOfficialBlockingAPI then
     local rev = {}
     for k, v in pairs(EndTurnBlockingTypes) do
         if type(v) == "number" then rev[v] = k end
@@ -110,24 +118,24 @@ if NotificationManager ~= nil and EndTurnBlockingTypes ~= nil then
         local okFirst, firstBt = pcall(NotificationManager.GetFirstEndTurnBlocking, localID)
         if okFirst and firstBt ~= nil and firstBt ~= noBlock then
             local bName = rev[firstBt] or ("BLOCKING_" .. tostring(firstBt))
+            officialActive[bName] = true
             add_state_blocker(bName, 0, "FirstEndTurnBlocking", true)
         end
     end
-    if NotificationManager.GetAllEndTurnBlocking ~= nil then
-        local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
-        if okAll and bTypes ~= nil then
-            for i = 1, #bTypes do
-                local bt = bTypes[i]
-                if bt ~= nil and bt ~= noBlock then
-                    local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
-                    add_state_blocker(bName, 0, "EndTurnBlocking", true)
-                end
+    local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
+    if okAll and bTypes ~= nil then
+        for i = 1, #bTypes do
+            local bt = bTypes[i]
+            if bt ~= nil and bt ~= noBlock then
+                local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
+                officialActive[bName] = true
+                add_state_blocker(bName, 0, "EndTurnBlocking", true)
             end
         end
     end
 end
 
--- 1C. Open AI Diplomacy sessions (Leader screen / deal / promise holds ACTION_ENDTURN!)
+-- 1C. Engine holds NOT tracked in EndTurnBlockingTypes: Open AI Diplomacy sessions
 if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and PlayerManager ~= nil and PlayerManager.GetAliveMajorIDs ~= nil then
     local okMaj, majIDs = pcall(PlayerManager.GetAliveMajorIDs)
     if okMaj and majIDs ~= nil then
@@ -143,7 +151,7 @@ if DiplomacyManager ~= nil and DiplomacyManager.FindOpenSessionID ~= nil and Pla
     end
 end
 
--- 1D. Locking Cinematic Popups (WonderBuilt/NaturalWonder/NaturalDisaster/ProjectBuilt/RockBandMovie)
+-- 1D. Engine holds NOT tracked in EndTurnBlockingTypes: Locking Cinematic Popups
 if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
     local lockPopups = {
         "WonderBuiltPopup",
@@ -164,56 +172,14 @@ if ContextPtr ~= nil and ContextPtr.LookUpControl ~= nil then
     end
 end
 
--- 1E. World Congress active session check (Gathering Storm)
-if Game ~= nil and Game.GetWorldCongress ~= nil then
-    local okWC, wc = pcall(Game.GetWorldCongress)
-    if okWC and wc ~= nil and safe_call(wc, "IsInSession", false) then
-        add_state_blocker("ENDTURN_BLOCKING_WORLD_CONGRESS_SESSION", 0, "WorldCongress in session", true)
-    end
-end
-
--- 1F. Era Commemoration / Dedication check (Gathering Storm / Rise & Fall)
-if Game ~= nil and Game.GetEras ~= nil then
-    local okEras, gameEras = pcall(Game.GetEras)
-    if okEras and gameEras ~= nil then
-        local curEra = safe_call(gameEras, "GetCurrentEra", 0)
-        local allowed = safe_call(gameEras, "GetPlayerNumAllowedCommemorations", 0, localID)
-        if curEra > 0 and allowed > 0 then
-            local active = safe_call(gameEras, "GetPlayerActiveCommemorations", nil, localID)
-            local choices = safe_call(gameEras, "GetPlayerCommemorateChoices", nil, localID)
-            local activeCount = (active ~= nil) and #active or 0
-            local choiceCount = (choices ~= nil) and #choices or 0
-            if choiceCount > 0 and activeCount < allowed then
-                add_state_blocker(
-                    "ENDTURN_BLOCKING_COMMEMORATION_AVAILABLE",
-                    0,
-                    "Dedication choices=" .. tostring(choiceCount) .. " allowed=" .. tostring(allowed),
-                    true
-                )
-            end
-        end
-    end
-end
-
--- 2. Direct empire state blocker checks (idle production / tech / civic / policies / ready units)
+-- 2. Entity-ID helpers (real Civ 6: ONLY emit when official blocker is active; offline mock: direct checks)
 if pPlayer ~= nil then
-    local pTech = safe_call(pPlayer, "GetTechs", nil)
-    local curTech = safe_call(pTech, "GetResearchingTech", -1)
-    if pTech ~= nil and (curTech == nil or curTech < 0) then
-        add_state_blocker("CHOOSE_TECH", 0, "No active technology selected", true)
-    end
-    local pCult = safe_call(pPlayer, "GetCulture", nil)
-    local curCivic = safe_call(pCult, "GetProgressingCivic", -1)
-    if pCult ~= nil and (curCivic == nil or curCivic < 0) then
-        add_state_blocker("CHOOSE_CIVIC", 0, "No active civic selected", true)
-    end
-    local openPolicySlots = safe_call(pCult, "GetNumPolicySlotsOpen", 0)
-    if openPolicySlots > 0 then
-        add_state_blocker("FILL_CIVIC_SLOT", 0, "Open policy slots: " .. tostring(openPolicySlots), true)
-    end
     local cities = safe_call(pPlayer, "GetCities", nil)
+    local numCities = 0
+    local idleCities = {}
     if cities ~= nil and cities.Members ~= nil then
         for _, city in cities:Members() do
+            numCities = numCities + 1
             local bq = safe_call(city, "GetBuildQueue", nil)
             local isIdle = false
             if bq ~= nil and bq.GetSize ~= nil and bq.GetCurrentProductionTypeHash ~= nil then
@@ -231,26 +197,57 @@ if pPlayer ~= nil then
                 isIdle = (cur == nil or cur == "" or cur == "NONE")
             end
             if isIdle then
-                add_state_blocker("CHOOSE_PRODUCTION", city:GetID(), safe_call(city, "GetName", "City"), true)
+                table.insert(idleCities, {id = city:GetID(), name = safe_call(city, "GetName", "City")})
             end
         end
     end
-    local units = safe_call(pPlayer, "GetUnits", nil)
-    if units ~= nil and units.Members ~= nil then
-        for _, unit in units:Members() do
-            local needsOrder = false
-            if unit.IsReadyToSelect ~= nil then
-                needsOrder = safe_call(unit, "IsReadyToSelect", false)
-            else
-                needsOrder = safe_call(unit, "GetMovesRemaining", 0) > 0
+
+    if not hasOfficialBlockingAPI then
+        -- Offline FakeFireTunerServer fallback (no EndTurnBlockingTypes table in mock)
+        if numCities > 0 then
+            local pTech = safe_call(pPlayer, "GetTechs", nil)
+            local curTech = safe_call(pTech, "GetResearchingTech", -1)
+            if pTech ~= nil and (curTech == nil or curTech < 0) then
+                add_state_blocker("CHOOSE_TECH", 0, "No active technology selected", true)
             end
-            if needsOrder then
-                add_state_blocker(
-                    "UNIT_NEEDS_ORDERS",
-                    unit:GetID(),
-                    tostring(unit:GetX()) .. "," .. tostring(unit:GetY()),
-                    false
-                )
+            local pCult = safe_call(pPlayer, "GetCulture", nil)
+            local curCivic = safe_call(pCult, "GetProgressingCivic", -1)
+            if pCult ~= nil and (curCivic == nil or curCivic < 0) then
+                add_state_blocker("CHOOSE_CIVIC", 0, "No active civic selected", true)
+            end
+        end
+        for i = 1, #idleCities do
+            add_state_blocker("CHOOSE_PRODUCTION", idleCities[i].id, idleCities[i].name, true)
+        end
+    elseif officialActive["ENDTURN_BLOCKING_PRODUCTION"] then
+        -- Real Civ 6: attach exact idle city IDs only when Firaxis actually reports PRODUCTION blocking
+        for i = 1, #idleCities do
+            add_state_blocker("CHOOSE_PRODUCTION", idleCities[i].id, idleCities[i].name, true)
+        end
+    end
+
+    local needUnitIds = (not hasOfficialBlockingAPI)
+        or officialActive["ENDTURN_BLOCKING_UNITS"]
+        or officialActive["ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS"]
+        or officialActive["ENDTURN_BLOCKING_STACKED_UNITS"]
+    if needUnitIds then
+        local units = safe_call(pPlayer, "GetUnits", nil)
+        if units ~= nil and units.Members ~= nil then
+            for _, unit in units:Members() do
+                local needsOrder = false
+                if unit.IsReadyToSelect ~= nil then
+                    needsOrder = safe_call(unit, "IsReadyToSelect", false)
+                else
+                    needsOrder = safe_call(unit, "GetMovesRemaining", 0) > 0
+                end
+                if needsOrder then
+                    add_state_blocker(
+                        "UNIT_NEEDS_ORDERS",
+                        unit:GetID(),
+                        tostring(unit:GetX()) .. "," .. tostring(unit:GetY()),
+                        false
+                    )
+                end
             end
         end
     end

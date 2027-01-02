@@ -145,7 +145,25 @@ local pInfluence = safe_call(pPlayer, "GetInfluence", nil)
 local envoysUnspent = safe_call(pInfluence, "GetTokensToGive", 0)
 local policyCost = safe_call_any(pCulture, {"GetCostToUnlockPolicies", "CostToUnlockPolicies"}, 1)
 local openPolicySlots = safe_call(pCulture, "GetNumPolicySlotsOpen", 0)
-local canChangePolicies = bool_int(policyCost == 0 or openPolicySlots > 0)
+local policyChangeMade = safe_call(pCulture, "PolicyChangeMade", false)
+local civicDoneThisTurn = safe_call(pCulture, "CivicCompletedThisTurn", false)
+local unlockedPols = {}
+if pCulture ~= nil and GameInfo ~= nil and GameInfo.Policies ~= nil and pCulture.IsPolicyUnlocked ~= nil then
+    for row in GameInfo.Policies() do
+        local isUnl = safe_call(pCulture, "IsPolicyUnlocked", false, row.Index)
+            or (row.Hash ~= nil and safe_call(pCulture, "IsPolicyUnlocked", false, row.Hash))
+        local isObs = safe_call(pCulture, "IsPolicyObsolete", false, row.Index)
+            or (row.Hash ~= nil and safe_call(pCulture, "IsPolicyObsolete", false, row.Hash))
+        if isUnl and not isObs then
+            unlockedPols[#unlockedPols + 1] = row.PolicyType
+        end
+    end
+end
+local canChangePolicies = bool_int(
+    (not policyChangeMade)
+    and (#unlockedPols > 0 or pCulture == nil or pCulture.IsPolicyUnlocked == nil)
+    and (policyCost == 0 or civicDoneThisTurn or openPolicySlots > 0)
+)
 
 local curTech = ""
 local curTechIdx = safe_call(pTech, "GetResearchingTech", -1)
@@ -213,18 +231,8 @@ if pCulture ~= nil then
             emit("POL_ACTIVE", table.concat(activePols, ","))
         end
     end
-    if GameInfo ~= nil and GameInfo.Policies ~= nil and pCulture.IsPolicyUnlocked ~= nil then
-        local unlockedPols = {}
-        for row in GameInfo.Policies() do
-            local pHash = row.Hash
-            if pHash ~= nil and safe_call(pCulture, "IsPolicyUnlocked", false, pHash)
-                and not safe_call(pCulture, "IsPolicyObsolete", false, pHash) then
-                unlockedPols[#unlockedPols + 1] = row.PolicyType
-            end
-        end
-        if #unlockedPols > 0 then
-            emit("POL_UNLOCKED", table.concat(unlockedPols, ","))
-        end
+    if #unlockedPols > 0 then
+        emit("POL_UNLOCKED", table.concat(unlockedPols, ","))
     end
 end
 

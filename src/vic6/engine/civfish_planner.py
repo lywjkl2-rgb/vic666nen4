@@ -105,16 +105,17 @@ class CivFishPlanner:
         victory_plan = select_victory_strategy(state, profile)
         under_threat = assessment.stance != SurvivalStance.PEACEFUL_TEMPO
 
-        # 5. Dynamic 60%/50%/0% Eureka & Inspiration Stop Tech/Civic Scheduler
-        tech_choice = plan_tech_choice(state, profile, under_military_threat=under_threat)
-        if tech_choice is not None:
-            actions.append(tech_choice.action)
-            traces.append(tech_choice.trace)
+        # 5. Dynamic 60%/50%/0% Eureka & Inspiration Stop Tech/Civic Scheduler (only once >=1 city exists!)
+        if state.my_cities:
+            tech_choice = plan_tech_choice(state, profile, under_military_threat=under_threat)
+            if tech_choice is not None:
+                actions.append(tech_choice.action)
+                traces.append(tech_choice.trace)
 
-        civic_choice = plan_civic_choice(state, profile)
-        if civic_choice is not None:
-            actions.append(civic_choice.action)
-            traces.append(civic_choice.trace)
+            civic_choice = plan_civic_choice(state, profile)
+            if civic_choice is not None:
+                actions.append(civic_choice.action)
+                traces.append(civic_choice.trace)
 
         # 6. Rival Victory Counter-Interdiction & Espionage Spy Manager
         counterplay = plan_rival_counterplay_and_spies(

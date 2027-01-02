@@ -27,7 +27,6 @@ from vic6.domain.actions import (
     UnitFortifyAction,
     UnitFoundCityAction,
     UnitHealAction,
-    UnitMoveAction,
     UnitSkipAction,
 )
 from vic6.domain.state import GameState
@@ -177,12 +176,15 @@ def resolve_single_blocker(
             city_id=city_id, item_kind="BUILDING", item_type="BUILDING_MONUMENT"
         )
 
-    # 6. Unit Needs Orders / Stacked Units
+    # 5B. Stacked Units (Civ 6 forbids fortify/skip on stacked units — MUST move one off the shared tile!)
+    if "STACKED_UNITS" in btype:
+        return DismissPopupAction(popup_name="UNSTACK_UNITS")
+
+    # 6. Unit Needs Orders
     if (
         "UNIT_NEEDS_ORDERS" in btype
         or "COMMAND_UNITS" in btype
         or "BLOCKING_UNITS" in btype
-        or "STACKED_UNITS" in btype
     ):
         unit = next((u for u in state.my_units if u.unit_id == blocker.entity_id), None)
         if unit is None:
@@ -190,15 +192,6 @@ def resolve_single_blocker(
             unit = movable[0] if movable else None
         if unit is None:
             return DismissPopupAction(popup_name="SKIP_ALL_UNITS")
-        # Stacked units: step one unit onto a free adjacent land tile to unstack
-        if "STACKED_UNITS" in btype:
-            occupied = {u.coord for u in state.my_units if u.unit_id != unit.unit_id}
-            for nb in unit.coord.neighbors(
-                map_width=state.map_width, map_height=state.map_height, wrap_x=state.wrap_x
-            ):
-                tile = state.tile_at(nb)
-                if tile is not None and not tile.is_water and not tile.is_mountain and nb not in occupied:
-                    return UnitMoveAction(unit_id=unit.unit_id, target=nb)
         # Turn 1 Settler on land (not Kupe ocean start) -> settle immediately to avoid stalling
         if (
             unit.unit_type == "UNIT_SETTLER"
