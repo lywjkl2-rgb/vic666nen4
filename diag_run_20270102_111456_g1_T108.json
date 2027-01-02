@@ -1,0 +1,319 @@
+{
+  "run_id": "run_20270102_111456_g1",
+  "timestamp_utc": "2027-01-02T11:29:07.198372+00:00",
+  "reason": "TURN_ADVANCE_STALL",
+  "turn": 108,
+  "live_diag": {
+    "meta": {
+      "turn": 108,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN",
+      "ENDTURN_BLOCKING_UNITS"
+    ],
+    "notifications": [
+      {
+        "id": "131",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "583",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "758",
+        "type": "NOTIFICATION_REBELLION",
+        "end_turn_blocking": "0",
+        "message": "도시 충성심 하락"
+      },
+      {
+        "id": "1061",
+        "type": "NOTIFICATION_FOREIGN_CITY_BECAME_FREE_CITY",
+        "end_turn_blocking": "0",
+        "message": "자유 도시에서 문명에 요청"
+      },
+      {
+        "id": "1080",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "1323",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
+        "end_turn_blocking": "0",
+        "message": "패배!"
+      },
+      {
+        "id": "1341",
+        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
+        "end_turn_blocking": "0",
+        "message": "유닛 진급 가능"
+      },
+      {
+        "id": "1679",
+        "type": "NOTIFICATION_GOVERNOR_ESTABLISHED_IN_CITY",
+        "end_turn_blocking": "0",
+        "message": "교토 도시에 총독 정착함"
+      },
+      {
+        "id": "1690",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
+      },
+      {
+        "id": "1691",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      },
+      {
+        "id": "1692",
+        "type": "NOTIFICATION_GIVE_INFLUENCE_TOKEN",
+        "end_turn_blocking": "-148733181",
+        "message": "사절 파견"
+      },
+      {
+        "id": "1693",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1694",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      },
+      {
+        "id": "1695",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1696",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      },
+      {
+        "id": "1697",
+        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      },
+      {
+        "id": "1698",
+        "type": "NOTIFICATION_DECLARE_WAR",
+        "end_turn_blocking": "0",
+        "message": "전쟁 선포"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_KYOTO",
+        "pop": "5",
+        "bq_size": "1",
+        "bq_hash": "-798712536",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "1900544",
+        "type": "UNIT_BUILDER",
+        "coord": "18,11",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "2031617",
+        "type": "UNIT_BUILDER",
+        "coord": "18,11",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "20,11",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "524291",
+        "type": "UNIT_SLINGER",
+        "coord": "19,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "2097157",
+        "type": "UNIT_BUILDER",
+        "coord": "18,11",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "2293766",
+        "type": "UNIT_BUILDER",
+        "coord": "18,11",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "2162696",
+        "type": "UNIT_BUILDER",
+        "coord": "18,11",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "2359305",
+        "type": "UNIT_WARRIOR",
+        "coord": "18,11",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "1769483",
+        "type": "UNIT_SETTLER",
+        "coord": "20,16",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "1310732",
+        "type": "UNIT_ARCHER",
+        "coord": "20,11",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 99,
+      "win_prob": 0.0184,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1260.53
+    },
+    {
+      "turn": 100,
+      "win_prob": 0.0184,
+      "actions": 16,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1420.77
+    },
+    {
+      "turn": 101,
+      "win_prob": 0.0183,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1315.97
+    },
+    {
+      "turn": 102,
+      "win_prob": 0.0182,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1287.77
+    },
+    {
+      "turn": 103,
+      "win_prob": 0.0182,
+      "actions": 22,
+      "blockers": 6,
+      "ended": true,
+      "ms": 2004.69
+    },
+    {
+      "turn": 104,
+      "win_prob": 0.0183,
+      "actions": 17,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1488.15
+    },
+    {
+      "turn": 105,
+      "win_prob": 0.0183,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1387.06
+    },
+    {
+      "turn": 106,
+      "win_prob": 0.0181,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1218.38
+    },
+    {
+      "turn": 107,
+      "win_prob": 0.0181,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1285.64
+    },
+    {
+      "turn": 108,
+      "win_prob": 0.018,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1451.7
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "remaining_blockers": "NOTIFICATION_COMMAND_UNITS(유닛 명령), NOTIFICATION_GIVE_INFLUENCE_TOKEN(사절 파견), ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN(FirstEndTurnBlocking), ENDTURN_BLOCKING_UNITS(EndTurnBlocking)"
+  }
+}
