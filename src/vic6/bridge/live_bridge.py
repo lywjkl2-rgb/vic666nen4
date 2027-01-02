@@ -316,7 +316,7 @@ class LiveFireTunerBridge:
     def capture_state(self, *, force_full: bool = False) -> GameState:
         """Capture FoW-verified GameState in a single InGame Lua round-trip (Delta-accelerated)."""
         use_delta = self._enable_delta and not force_full and self._tile_cache is not None
-        prefix = "_G.__VIC6_DELTA_MODE = true\n" if use_delta else "_G.__VIC6_DELTA_MODE = false\n"
+        prefix = "__VIC6_DELTA_MODE = true\n" if use_delta else "__VIC6_DELTA_MODE = false\n"
         raw = self.client.eval_lua(prefix + self._snapshot_lua, state_name="InGame")
         state = parse_snapshot_wire(raw, base_tiles=self._tile_cache if use_delta else None)
 

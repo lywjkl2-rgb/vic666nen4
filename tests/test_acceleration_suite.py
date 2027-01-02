@@ -212,6 +212,8 @@ def test_delta_map_snapshot_cuts_wire_tiles_and_preserves_exact_state() -> None:
     src = FakeCiv6LuaSource(world)
     snapshot_lua = _load_lua("snapshot_query.lua")
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    # Match Civ 6 Havok Script InGame sandbox where `_G` is nil!
+    lua.execute("_G = nil")
     captured: list[str] = []
 
     def _run_in_same_lua(prefix: str) -> str:
@@ -227,7 +229,7 @@ def test_delta_map_snapshot_cuts_wire_tiles_and_preserves_exact_state() -> None:
         return "\n".join(captured)
 
     # 1. Full snapshot on Turn 10 -> DELTA|0 with all 100 TILE lines
-    raw1 = _run_in_same_lua("_G.__VIC6_DELTA_MODE = false\n")
+    raw1 = _run_in_same_lua("__VIC6_DELTA_MODE = false\n")
     assert "DELTA|0" in raw1
     tile_lines_1 = [ln for ln in raw1.splitlines() if ln.startswith("TILE|")]
     assert len(tile_lines_1) == 100
@@ -239,7 +241,7 @@ def test_delta_map_snapshot_cuts_wire_tiles_and_preserves_exact_state() -> None:
     world.turn = 11
     world.plots[(1, 1)].improvement = "IMPROVEMENT_PLANTATION"
     world.plots[(5, 5)].visibility = TileVisibility.VISIBLE
-    raw2 = _run_in_same_lua("_G.__VIC6_DELTA_MODE = true\n")
+    raw2 = _run_in_same_lua("__VIC6_DELTA_MODE = true\n")
     assert "DELTA|1" in raw2
     tile_lines_2 = [ln for ln in raw2.splitlines() if ln.startswith("TILE|")]
     assert len(tile_lines_2) == 2  # 98% wire reduction!
@@ -253,7 +255,7 @@ def test_delta_map_snapshot_cuts_wire_tiles_and_preserves_exact_state() -> None:
 
     # 3. Reset to Turn 1 (new game) -> auto-falls back to DELTA|0 full snapshot!
     world.turn = 1
-    raw3 = _run_in_same_lua("_G.__VIC6_DELTA_MODE = true\n")
+    raw3 = _run_in_same_lua("__VIC6_DELTA_MODE = true\n")
     assert "DELTA|0" in raw3
     tile_lines_3 = [ln for ln in raw3.splitlines() if ln.startswith("TILE|")]
     assert len(tile_lines_3) == 100

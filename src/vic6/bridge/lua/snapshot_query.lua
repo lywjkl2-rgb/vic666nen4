@@ -384,19 +384,19 @@ do
     local luxMap = {}
     local cacheKey = tostring(localID) .. ":" .. tostring(width) .. "x" .. tostring(height)
         .. ":" .. tostring(localCiv) .. ":" .. tostring(localLeader)
-    local useDelta = (_G.__VIC6_DELTA_MODE == true)
-        and (_G.__VIC6_TILE_CACHE ~= nil)
-        and (_G.__VIC6_TILE_CACHE_KEY == cacheKey)
-        and ((_G.__VIC6_TILE_CACHE_TURN or -1) <= curTurn)
-        and (curTurn > 1 or _G.__VIC6_TILE_CACHE_TURN == curTurn)
+    local useDelta = (__VIC6_DELTA_MODE == true)
+        and (__VIC6_TILE_CACHE ~= nil)
+        and (__VIC6_TILE_CACHE_KEY == cacheKey)
+        and ((__VIC6_TILE_CACHE_TURN or -1) <= curTurn)
+        and (curTurn > 1 or __VIC6_TILE_CACHE_TURN == curTurn)
     if not useDelta then
-        _G.__VIC6_TILE_CACHE = {}
-        _G.__VIC6_STATIC_TILES = {}
-        _G.__VIC6_TILE_CACHE_KEY = cacheKey
+        __VIC6_TILE_CACHE = {}
+        __VIC6_STATIC_TILES = {}
+        __VIC6_TILE_CACHE_KEY = cacheKey
     end
-    _G.__VIC6_TILE_CACHE_TURN = curTurn
-    local tileCache = _G.__VIC6_TILE_CACHE
-    local staticCache = _G.__VIC6_STATIC_TILES
+    __VIC6_TILE_CACHE_TURN = curTurn
+    local tileCache = __VIC6_TILE_CACHE
+    local staticCache = __VIC6_STATIC_TILES
     emit("DELTA", useDelta and 1 or 0)
 
     for y = 0, height - 1 do
@@ -508,7 +508,7 @@ do
 end
 
 -- Build production Hash -> canonical TypeName lookup table ONCE per Lua state (saves ~400 GameInfo rows/turn)
-local prodHashMap = _G.__VIC6_PROD_HASH_MAP
+local prodHashMap = __VIC6_PROD_HASH_MAP
 if prodHashMap == nil then
     prodHashMap = {}
     if GameInfo ~= nil then
@@ -527,7 +527,7 @@ if prodHashMap == nil then
         fill_hash(GameInfo.Districts, "DistrictType")
         fill_hash(GameInfo.Projects, "ProjectType")
     end
-    _G.__VIC6_PROD_HASH_MAP = prodHashMap
+    __VIC6_PROD_HASH_MAP = prodHashMap
 end
 
 -- 7. MY CITIES + REVEALED FOREIGN CITIES
