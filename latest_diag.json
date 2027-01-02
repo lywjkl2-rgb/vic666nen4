@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_172311_g4",
-  "timestamp_utc": "2027-01-02T17:25:02.817478+00:00",
-  "reason": "GAME_OVER",
-  "turn": 30,
+  "run_id": "run_20270102_172531_g5",
+  "timestamp_utc": "2027-01-02T17:27:55.930470+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
   "live_diag": {
     "meta": {
-      "turn": 30,
+      "turn": 50,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,120 +16,120 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "66",
+        "id": "48",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "180",
-        "type": "NOTIFICATION_BARBARIANS_SIGHTED",
+        "id": "118",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "야만인 접근 중"
-      },
-      {
-        "id": "188",
-        "type": "NOTIFICATION_CAPITAL_LOST",
-        "end_turn_blocking": "0",
-        "message": "수도 점령함"
+        "message": "불가사의 완료"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [
-      "EndGameMenu"
-    ],
-    "cities": [
+    "visible_popups": [],
+    "cities": [],
+    "ready_units": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_PATNA",
-        "pop": "5",
-        "bq_size": "1",
-        "bq_hash": "0",
-        "can_builder": "false"
+        "type": "UNIT_SETTLER",
+        "coord": "1,28",
+        "moves": "4",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "0,28",
+        "moves": "4",
+        "ready_to_select": "false",
+        "activity": "75236491"
       }
-    ],
-    "ready_units": []
+    ]
   },
   "recent_turns": [
     {
-      "turn": 20,
-      "win_prob": 0.0186,
-      "actions": 11,
+      "turn": 41,
+      "win_prob": 0.017,
+      "actions": 3,
       "blockers": 1,
       "ended": true,
-      "ms": 1315.04
+      "ms": 695.45
     },
     {
-      "turn": 21,
-      "win_prob": 0.0183,
-      "actions": 10,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1545.33
-    },
-    {
-      "turn": 22,
-      "win_prob": 0.0178,
-      "actions": 13,
-      "blockers": 4,
-      "ended": true,
-      "ms": 2164.16
-    },
-    {
-      "turn": 24,
-      "win_prob": 0.0186,
-      "actions": 11,
+      "turn": 42,
+      "win_prob": 0.017,
+      "actions": 3,
       "blockers": 1,
       "ended": true,
-      "ms": 1459.25
+      "ms": 692.29
     },
     {
-      "turn": 25,
-      "win_prob": 0.0183,
-      "actions": 14,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1698.18
-    },
-    {
-      "turn": 26,
-      "win_prob": 0.018,
-      "actions": 13,
-      "blockers": 2,
-      "ended": true,
-      "ms": 2105.22
-    },
-    {
-      "turn": 27,
-      "win_prob": 0.0177,
-      "actions": 13,
-      "blockers": 4,
-      "ended": true,
-      "ms": 2308.0
-    },
-    {
-      "turn": 28,
-      "win_prob": 0.0175,
-      "actions": 8,
+      "turn": 43,
+      "win_prob": 0.017,
+      "actions": 3,
       "blockers": 1,
       "ended": true,
-      "ms": 1782.44
+      "ms": 689.48
     },
     {
-      "turn": 29,
-      "win_prob": 0.0173,
-      "actions": 13,
-      "blockers": 3,
+      "turn": 44,
+      "win_prob": 0.017,
+      "actions": 3,
+      "blockers": 1,
       "ended": true,
-      "ms": 2860.91
+      "ms": 691.19
     },
     {
-      "turn": 30,
-      "win_prob": 0.0174,
-      "actions": 13,
+      "turn": 45,
+      "win_prob": 0.017,
+      "actions": 3,
+      "blockers": 1,
+      "ended": true,
+      "ms": 689.37
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.017,
+      "actions": 3,
+      "blockers": 1,
+      "ended": true,
+      "ms": 698.24
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.017,
+      "actions": 3,
+      "blockers": 1,
+      "ended": true,
+      "ms": 690.98
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.017,
+      "actions": 3,
+      "blockers": 1,
+      "ended": true,
+      "ms": 692.23
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.017,
+      "actions": 6,
       "blockers": 4,
       "ended": true,
-      "ms": 2244.54
+      "ms": 1986.49
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.017,
+      "actions": 3,
+      "blockers": 1,
+      "ended": true,
+      "ms": 689.89
     }
   ],
   "lua_log_tail": [
@@ -149,6 +149,6 @@
   ],
   "extra": {
     "won": false,
-    "victory_type": "DEFEAT_ELIMINATED"
+    "reason": "RESIGNED_HOPELESS(T50, P=1.7% x6T)"
   }
 }
