@@ -169,7 +169,8 @@ def resolve_single_blocker(
                 item_kind="UNIT",
                 item_type="UNIT_ARCHER" if archery_done else "UNIT_SLINGER",
             )
-        if len(state.my_cities) < 4 and st >= 18:
+        has_settler = any(u.unit_type == "UNIT_SETTLER" for u in state.my_units)
+        if len(state.my_cities) < 4 and st >= 18 and not has_settler:
             return CitySetProductionAction(
                 city_id=city_id, item_kind="UNIT", item_type="UNIT_SETTLER"
             )

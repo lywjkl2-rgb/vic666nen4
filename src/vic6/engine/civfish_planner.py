@@ -251,13 +251,16 @@ class CivFishPlanner:
         reserved: set[HexCoord] = {u.coord for u in state.my_units} | {
             e.coord for e in state.visible_enemy_units
         }
+        reserved_settle_sites: set[HexCoord] = set()
         for unit in state.my_units:
             if unit.moves_remaining <= 0 or unit.unit_id in handled_unit_ids:
                 continue
             if unit.unit_type == "UNIT_SPY":
                 continue
             if unit.unit_type == "UNIT_SETTLER":
-                s_act, s_trace = plan_settler_action(unit, state, profile)
+                s_act, s_trace = plan_settler_action(
+                    unit, state, profile, reserved_targets=reserved_settle_sites
+                )
                 if s_act is not None:
                     actions.append(s_act)
                 if s_trace is not None:

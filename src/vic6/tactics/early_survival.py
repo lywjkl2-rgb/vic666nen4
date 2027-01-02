@@ -161,7 +161,10 @@ def plan_survival_production_and_purchases(
     ranged_gold_cost = 240.0 if has_archery else 140.0
 
     ranged_count = sum(1 for u in state.my_units if is_ranged_unit(u))
+    combat_count = sum(1 for u in state.my_units if not u.is_civilian and not u.is_religious)
+    settler_count = sum(1 for u in state.my_units if u.unit_type == "UNIT_SETTLER")
     scout_count = sum(1 for u in state.my_units if "SCOUT" in u.unit_type.upper())
+    max_emergency_army = max(5, len(state.my_cities) * 4)
 
     for city in state.my_cities:
         # Emergency: buy an instant garrison ranged unit if enemy is at the gates!
@@ -180,6 +183,7 @@ def plan_survival_production_and_purchases(
             actions.append(buy_act)
             gold -= ranged_gold_cost
             ranged_count += 1
+            combat_count += 1
             traces.append(
                 DecisionTrace(
                     turn=state.turn,
@@ -194,36 +198,44 @@ def plan_survival_production_and_purchases(
                 )
             )
 
-        # Assign idle city production (or override non-military production during EMERGENCY)
+        # Assign idle city production (or override non-military production during EMERGENCY if army small)
         is_idle = not city.current_production
         should_override = (
             assessment.stance == SurvivalStance.EMERGENCY_SURVIVAL
             and city.current_production is not None
             and not city.current_production.startswith("UNIT_")
             and ranged_count < 3
+            and combat_count < max_emergency_army
         )
         if not is_idle and not should_override:
             continue
 
-        if assessment.stance == SurvivalStance.EMERGENCY_SURVIVAL:
+        if assessment.stance == SurvivalStance.EMERGENCY_SURVIVAL and combat_count < max_emergency_army:
             prod_kind: str = "UNIT"
             prod_item = ranged_unit if ranged_count < 3 else "UNIT_WARRIOR"
             reason = f"긴급 방어 태세: {prod_item} 즉시 생산 ({', '.join(assessment.reasons)})"
             ranged_count += 1 if prod_item == ranged_unit else 0
+            combat_count += 1
         elif assessment.stance == SurvivalStance.DEFENSIVE_ALERT and ranged_count < 2:
             prod_kind = "UNIT"
             prod_item = ranged_unit
             reason = f"경계 태세: 궁수 유레카 및 방어용 {prod_item} 생산"
             ranged_count += 1
+            combat_count += 1
         elif state.standard_turn <= 18 and scout_count < 1:
             prod_kind = "UNIT"
             prod_item = "UNIT_SCOUT"
             reason = "초반 정찰(부족 마을·도시국가 첫 만남 사절·비밀 결사 발견)"
             scout_count += 1
-        elif len(state.my_cities) < 3 and state.standard_turn >= 16 and city.population >= 2:
+        elif (
+            len(state.my_cities) + settler_count < 3
+            and state.standard_turn >= 16
+            and city.population >= 2
+        ):
             prod_kind = "UNIT"
             prod_item = "UNIT_SETTLER"
             reason = "신 난이도 확장 템포 확보(T50 3~4도시 목표)용 개척자"
+            settler_count += 1
         else:
             prod_kind = "BUILDING"
             prod_item = "BUILDING_MONUMENT"

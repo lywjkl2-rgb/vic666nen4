@@ -1245,4 +1245,100 @@ def test_live_diag_probe_modal_popups_and_git_plumbing_upload(tmp_path: Path) ->
     assert rev_cnt == "2"
 
 
+def test_t109_all_city_states_at_war_no_endturn_blocking_and_envoy_dismiss() -> None:
+    """Reproduce T109 live stall: all city-states at war -> firstBt=NO_ENDTURN_BLOCKING while GetAll has GIVE_INFLUENCE_TOKEN."""
+    from importlib import resources
+
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.live_bridge import parse_blocker_probe_wire
+    from vic6.domain.actions import EndTurnAction, SendEnvoyAction
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end, GetCurrentGameTurn = function() return 109 end }
+        ActionTypes = { ACTION_ENDTURN = 999 }
+        PlayerOperations = { GIVE_INFLUENCE_TOKEN = 77, PARAM_PLAYER_ONE = "P1" }
+        EndTurnBlockingTypes = {
+            NO_ENDTURN_BLOCKING = 0,
+            ENDTURN_BLOCKING_UNITS = 1,
+            ENDTURN_BLOCKING_UNIT_NEEDS_ORDERS = 2,
+            ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN = 5,
+        }
+        _firstBlk = 0
+        _allBlk = { 5, 1 }
+        UI = {
+            CanEndTurn = function() return true end,
+            RequestAction = function(a) _rec("ACTION", a) end,
+            RequestPlayerOperation = function(_, op, p) _rec("PLAYER_OP", tostring(op) .. ":" .. tostring(p.P1)) end,
+        }
+        NotificationManager = {
+            GetFirstEndTurnBlocking = function() return _firstBlk end,
+            GetAllEndTurnBlocking = function() return _allBlk end,
+            GetList = function() return {} end,
+            FindEndTurnBlocking = function(bt, _)
+                if bt == 5 then return { GetID = function() return 888 end } end
+                return nil
+            end,
+            Dismiss = function(_, nid) _rec("DISMISS", nid) end,
+        }
+        PlayerManager = {
+            GetAliveMinorIDs = function() return { 10, 11, 12 } end,
+            GetAliveMajorIDs = function() return { 0, 1 } end,
+        }
+        Players = {
+            [0] = {
+                IsTurnActiveComplete = function() return true end,
+                GetInfluence = function()
+                    return {
+                        CanGiveTokensToPlayer = function(_, _cid) return false end,
+                    }
+                end,
+                GetCities = function() return { Members = function() return function() return nil end end } end,
+                GetUnits = function() return { Members = function() return function() return nil end end } end,
+            },
+        }
+        """
+    )
+
+    # 1. blocker_probe.lua sees firstBt == NO_ENDTURN_BLOCKING -> can_end_turn=True, 0 stale blockers!
+    probe_lua = (
+        resources.files("vic6.bridge.lua").joinpath("blocker_probe.lua").read_text(encoding="utf-8")
+    )
+    lua.execute(probe_lua)
+    probe = parse_blocker_probe_wire("\n".join(printed))
+    assert probe.can_end_turn is True
+    assert probe.blockers == ()
+
+    # 2. EndTurnAction trusts firstBt == NO_ENDTURN_BLOCKING and presses ACTION_ENDTURN!
+    printed.clear()
+    calls.clear()
+    lua.execute("(function()\n" + compile_action_lua(EndTurnAction()) + "\nend)()")
+    assert parse_action_output("end_turn", "\n".join(printed)).ok
+    assert ("ACTION", "999") in calls
+
+    # 3. SendEnvoyAction with 0 eligible city-states dismisses notification & does NOT send to targetCS=0!
+    printed.clear()
+    calls.clear()
+    lua.execute("(function()\n" + compile_action_lua(SendEnvoyAction(city_state_player_id=0, count=1)) + "\nend)()")
+    envoy_res = parse_action_output("send_envoy", "\n".join(printed))
+    assert envoy_res.ok and envoy_res.message == "envoy_none_eligible"
+    assert ("DISMISS", "888") in calls
+    assert not any(k == "PLAYER_OP" for k, _ in calls)
+
+    # 4. If firstBt is ACTUALLY GIVE_INFLUENCE_TOKEN (5), EndTurnAction MUST still block!
+    printed.clear()
+    calls.clear()
+    lua.execute("_firstBlk = 5")
+    lua.execute("(function()\n" + compile_action_lua(EndTurnAction()) + "\nend)()")
+    blocked = parse_action_output("end_turn", "\n".join(printed))
+    assert not blocked.ok and "BLOCKED" in blocked.message
+    assert ("ACTION", "999") not in calls
+
+
 

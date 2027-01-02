@@ -89,8 +89,20 @@
     - 턴 정지·오류·게임 종료 발생 시 화면에 떠 있는 모든 `/InGame/*` 팝업, `UI.GetInterfaceMode()`, `IsTurnActiveComplete`, `IsProcessingMessages`, 알림/외교 세션/대기 유닛 상태, 그리고 Windows 문명 6 `Logs/Lua.log` 마지막 80줄까지 자동 수집해 `runs/<run_id>/stall_diag.json`에 저장.
     - Git 하위 명령(`hash-object` / `mktree` / `commit-tree` / `push`)만으로 별도 브랜치 **`origin/live-diag`**에 자동 업로드하므로, 로컬 `main` 브랜치·작업 폴더를 전혀 건드리지 않고 **`git pull` 충돌이 0%**입니다. AI는 `git fetch origin live-diag`만으로 사용자 복붙 없이 즉시 원인을 직접 조회할 수 있습니다.
 
-22. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py))
-    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **59/59 전체 통과**.
+22. **T109 실게임 정지 근본 수정: 전원 전쟁 도시국가 `GIVE_INFLUENCE_TOKEN` 잔여 블로커 & `GetFirstEndTurnBlocking == NO_ENDTURN_BLOCKING` 신뢰** ([`blocker_probe.lua`](../src/vic6/bridge/lua/blocker_probe.lua), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py))
+    - **원인**: 온라인 속도 109턴 실게임(`run_20270102_035147_g1`)에서 페르시아가 선전포고하며 만난 도시국가 3곳이 모두 전쟁 상태가 되었습니다. 보낼 수 있는 평화 도시국가가 0곳이라 Firaxis 공식 `ActionPanel.lua`의 `GetFirstEndTurnBlocking(localID)`는 이미 `NO_ENDTURN_BLOCKING`(파란 "다음 턴" 버튼 활성화)으로 해제되었는데, 보조 목록인 `GetAllEndTurnBlocking()`에 옛 `ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN` 항목이 찌꺼기로 남았습니다. 우리 `blocker_probe.lua`와 `EndTurnAction`이 이 찌꺼기를 필수 블로커로 오판해 90초 동안 턴 종료를 거부했습니다.
+    - **수정**:
+      - `blocker_probe.lua`와 `EndTurnAction`이 Firaxis `ActionPanel.lua`와 동일하게 **`GetFirstEndTurnBlocking(localID) == NO_ENDTURN_BLOCKING`**일 때 즉시 턴 종료를 허용하도록 교정(반대로 `GetFirstEndTurnBlocking`이 실제 블로커를 반환할 때는 기존대로 `GetAllEndTurnBlocking` 전체 필수 블로커를 엄격 검사).
+      - `SendEnvoyAction`에서 `CanGiveTokensToPlayer(cid)`를 통과하는 도시국가가 0곳이면 잘못된 `targetCS=0` 요청 대신 `ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN` 알림을 정리하고 `OK|envoy_none_eligible`로 안전 종료.
+
+23. **치명적 전략 버그 2건 수정: 수도에 갇힌 확장 개척자(`max_search_radius=2 < 4`) 해방 & 14전사 스팸 상한** ([`settle_planner.py`](../src/vic6/tactics/settle_planner.py), [`civfish_planner.py`](../src/vic6/engine/civfish_planner.py), [`early_survival.py`](../src/vic6/tactics/early_survival.py), [`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py))
+    - **원인**: T109 실게임 화면에서 스키타이 수도 포크로프카(인구 2, 과학 +2.2)가 **1도시 상태 그대로 개척자 4기를 수도 타일`(15,12)`에 쌓아 두고 전사 14기만 주위에 둘러싼 채** 페르시아 야전포에 밀리고 있었습니다. 원인을 추적한 결과, `plan_settler_action()`의 탐색 반경이 **`max_search_radius=2`로 고정**되어 있었습니다! 문명 6 규칙상 기존 도시에서 최소 **4타일 이상** 떨어져야 새 도시를 세울 수 있는데, 수도 안에서 태어난 2~4번째 개척자가 반경 2타일만 뒤지니 합법 정착지가 0개(`None`)가 되어 평생 제자리에서 굳어 버린 것입니다. 여기에 `EMERGENCY_SURVIVAL` 태세가 전투 유닛 상한 없이 전사를 무한 생산해 14기까지 불어났습니다.
+    - **수정**:
+      - 이미 도시가 1개 이상인 **확장 개척자(`is_expansion=True`)**는 밝혀진 지도의 **반경 14타일**까지 합법 정착지를 탐색하고, 적 전투 유닛 인접 1타일 회피·다중 개척자 간 `reserved_targets` 4타일 이상 분산 배정·안개에 막혀 후보가 없을 때 `_step_away_from_cities()`로 도시 바깥으로 전진하도록 전면 개선.
+      - `early_survival.py`에 `max_emergency_army = max(5, len(my_cities) * 4)` 전투 유닛 스팸 상한을 추가하고, 생산 대기/이동 중인 `settler_count`를 합산해(`len(my_cities) + settler_count < 3`) 이미 개척자가 있는데 또 개척자를 중복 생산하지 않도록(`blocker_resolver.py` 포함) 교정.
+
+24. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
+    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **63/63 전체 통과** (T109 전원 전쟁 도시국가 회귀 + 확장 개척자 탈출/분산/전사 스팸 상한 회귀 포함).
 
 ---
 
@@ -100,7 +112,9 @@
 - **해시(Hash) vs 인덱스(Index)**: 문명 6 내부 DB에서 항목을 가리키는 두 가지 번호입니다. 인덱스는 0, 1, 2 같은 순서 번호이고, 해시는 항목 이름에서 계산한 고유 식별 숫자입니다. API마다 요구하는 쪽이 달라서 공식 UI 소스대로 정확히 맞춰야 명령이 먹힙니다.
 - **느슨한 UI 검사(`bTestVisible=true`) vs 실제 실행 검사(`false`)**: 게임 UI에서 "버튼을 회색으로라도 화면에 띄울지" 물어보는 검사가 `true`이고, "지금 당장 눌러서 실행되는지" 물어보는 진짜 검사가 `false`입니다. `true`를 쓰면 회색 비활성 버튼을 "실행 가능!"으로 착각해 명령이 씹히게 됩니다.
 - **소프트 블로커 vs 필수 블로커**: 기술·생산·정책·시대 서약처럼 반드시 선택해야 다음 턴으로 넘어가는 게 필수 블로커이고, "아직 이동력이 조금 남은 유닛이 있다"는 단순 안내가 소프트 블로커입니다. 문명 6에서는 필수 블로커만 0개면 소프트 유닛 알림이 남아도 턴 종료가 합법적으로 통과됩니다.
+- **`GetFirstEndTurnBlocking` vs `GetAllEndTurnBlocking`**: 문명 6 우측 하단 버튼(`ActionPanel.lua`)이 실제로 쳐다보는 최종 판정관이 `GetFirstEndTurnBlocking`입니다. 모든 도시국가와 전쟁 중이라 사절을 보낼 곳이 없을 때, 최종 판정관은 이미 "통과(`NO_ENDTURN_BLOCKING`, 파란 다음 턴 버튼)"를 띄웠는데 보조 목록(`GetAllEndTurnBlocking`)에 옛 사절 알림이 찌꺼기로 남는 경우가 있습니다.
 - **`SetGovernmentChangeConsidered(true)`**: "새 정부 체제가 열렸지만 확인했고(바꾸거나 현 체제를 유지하기로 결정했음)"라고 문명 6 엔진에 도장을 찍어주는 공식 함수입니다. 이 도장이 없으면 단순 알림 닫기만으로는 절대 턴이 넘어가지 않습니다.
+- **확장 개척자 탐색 반경(`max_search_radius=14`) & 예약 분산(`reserved_targets`)**: 1턴 수도 개척자는 빨리 정착해야 해서 반경 2타일만 보지만, 수도에서 새로 뽑은 2~4번째 개척자는 문명 6의 '도시 간 최소 4타일 간격' 규칙 때문에 반경 2타일 안에는 절대 도시를 못 짓습니다. 반경을 14타일로 넓히고 개척자끼리 서로 4타일 이상 떨어진 서로 다른 후보지를 예약해 흩어지게 만든 장치입니다.
 - **Lua 배치 실행(`execute_batch`)**: 유닛 이동·건설·연구 명령 15개를 게임에 한 개씩 15번 왕복해서 보내는 대신, 장바구니 하나에 담아 **딱 1번 통신으로 한꺼번에 처리**하는 터보 기법입니다.
 - **Git 플럼빙(Git Plumbing) 무충돌 업로드**: 일반 `git add/commit`처럼 현재 작업 중인 `main` 브랜치를 건드리지 않고, Git 내부 엔진 명령으로 **별도 전용 사서함 브랜치(`live-diag`)에만 진단 파일 JSON을 쏙 넣어 푸시**하는 기술입니다. 덕분에 나중에 `git pull`을 해도 충돌이 절대 나지 않습니다.
 - **시네마틱 팝업 이벤트 락(ExclusivePopupManager Lock)**: 불가사의 완성·자연 경관 발견·자연재해 연출 창이 뜨면 문명 6 엔진이 '닫기' 버튼을 누를 때까지 뒤쪽의 모든 유닛 이동과 AI 턴 진행을 일시정지시켜 버리는 구조입니다.
@@ -110,7 +124,6 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 작업은 **자율주행차에 '자동 블랙박스 클라우드 전송 장치'를 달고, 못 보던 사각지대 경고창 20종까지 전부 감지하게 만든 업그레이드**입니다.  
-예전에는 차가 갑자기 멈춰도 계기판에 "정지됨" 한 줄만 떠서 운전자가 직접 창밖을 보고 문자로 설명해야 했습니다.  
-이제는 **비밀 결사·지도자 대면·시대 전환 등 25종 팝업을 스스로 찾아 닫고**, 혹시라도 새로운 원인으로 멈추는 순간 **블랙박스(화면 팝업 목록 + 엔진 상태 + 문명 6 `Lua.log` 80줄)가 코드 브랜치(`main`)와 전혀 섞이지 않는 전용 사서함(`origin/live-diag`)으로 자동 전송**되어, 정비사(AI)가 직접 열어보고 바로 고칠 수 있게 되었습니다.
-
+비유하자면 이번 T109 업그레이드는 **두 가지 황당한 습관을 동시에 고친 것**입니다.  
+1. **신호등 오작동 수정**: 문명 6 정식 신호등(`GetFirstEndTurnBlocking`)에는 이미 **파란불("다음 턴")**이 켜졌는데, 보조 전광판(`GetAllEndTurnBlocking`)에 "사절 보내세요(갈 곳 없음)" 안내 문구가 안 꺼져 있다고 봇이 90초 동안 출발을 거부하던 습관을 고쳐 **정식 신호등에 파란불이 켜지면 즉시 다음 턴을 누르게** 했습니다.  
+2. **집 앞 2걸음 시야 교정**: 새 분점(2~4번째 도시)은 본점에서 최소 **4블록 떨어져야** 낼 수 있는데, 개척자 내비게이션이 **집 앞 2블록까지만 검색**하게 되어 있어서 개척자 4명이 본점 현관 앞에서 갈 곳을 못 찾고 100턴째 서성대던 치명적 버그를 고쳐, 이제 **14블록 밖까지 훑고 서로 다른 분점 자리를 나눠 맡아 즉시 출발**하며 본점이 전사만 14명씩 무한 채용하지 못하도록 상한선도 걸었습니다.

@@ -114,22 +114,29 @@ if hasOfficialBlockingAPI then
         if type(v) == "number" then rev[v] = k end
     end
     local noBlock = EndTurnBlockingTypes.NO_ENDTURN_BLOCKING
+    local firstIsClear = false
     if NotificationManager.GetFirstEndTurnBlocking ~= nil then
         local okFirst, firstBt = pcall(NotificationManager.GetFirstEndTurnBlocking, localID)
-        if okFirst and firstBt ~= nil and firstBt ~= noBlock then
-            local bName = rev[firstBt] or ("BLOCKING_" .. tostring(firstBt))
-            officialActive[bName] = true
-            add_state_blocker(bName, 0, "FirstEndTurnBlocking", true)
+        if okFirst and firstBt ~= nil then
+            if firstBt == noBlock then
+                firstIsClear = true
+            else
+                local bName = rev[firstBt] or ("BLOCKING_" .. tostring(firstBt))
+                officialActive[bName] = true
+                add_state_blocker(bName, 0, "FirstEndTurnBlocking", true)
+            end
         end
     end
-    local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
-    if okAll and bTypes ~= nil then
-        for i = 1, #bTypes do
-            local bt = bTypes[i]
-            if bt ~= nil and bt ~= noBlock then
-                local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
-                officialActive[bName] = true
-                add_state_blocker(bName, 0, "EndTurnBlocking", true)
+    if not firstIsClear then
+        local okAll, bTypes = pcall(NotificationManager.GetAllEndTurnBlocking, localID)
+        if okAll and bTypes ~= nil then
+            for i = 1, #bTypes do
+                local bt = bTypes[i]
+                if bt ~= nil and bt ~= noBlock then
+                    local bName = rev[bt] or ("BLOCKING_" .. tostring(bt))
+                    officialActive[bName] = true
+                    add_state_blocker(bName, 0, "EndTurnBlocking", true)
+                end
             end
         end
     end
