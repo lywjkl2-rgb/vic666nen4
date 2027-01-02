@@ -392,6 +392,10 @@ def play(
                         {
                             "remaining_blockers": b_desc,
                             "failed_actions": [f"{r.action_kind}:{r.message}" for r in failed[:10]],
+                            "last_actions": [
+                                f"{'OK' if r.ok else 'ERR'}:{r.action_kind}:{r.message}"
+                                for r in s.action_results[-15:]
+                            ],
                         },
                     )
 

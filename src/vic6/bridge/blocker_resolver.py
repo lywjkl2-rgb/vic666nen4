@@ -150,7 +150,12 @@ def resolve_single_blocker(
 
     # 5. Choose City Production (matches CHOOSE_PRODUCTION, CHOOSE_CITY_PRODUCTION, ENDTURN_BLOCKING_PRODUCTION)
     if "PRODUCTION" in btype:
-        city_id = blocker.entity_id
+        # Only CHOOSE_PRODUCTION STATE_BLOCKER carries an actual city_id; NOTIF carries a notification ID!
+        city_id = (
+            blocker.entity_id
+            if (blocker.source == "STATE_BLOCKER" and btype == "CHOOSE_PRODUCTION" and blocker.entity_id > 0)
+            else 0
+        )
         if city_id <= 0 and state.my_cities:
             idle = [c for c in state.my_cities if not c.current_production]
             city_id = idle[0].city_id if idle else state.my_cities[0].city_id
@@ -313,9 +318,11 @@ def _blocker_priority(blocker: TurnBlocker) -> int:
         return 5
     if "TECH" in btype or "RESEARCH" in btype or "CIVIC" in btype:
         return 6
-    if "PRODUCTION" in btype:
+    if btype == "CHOOSE_PRODUCTION":
         return 7
-    return 8
+    if "PRODUCTION" in btype:
+        return 8
+    return 9
 
 
 def plan_blocker_resolutions(
@@ -329,6 +336,7 @@ def plan_blocker_resolutions(
 
     actions: list[Action] = []
     seen_keys: set[tuple[str, int]] = set()
+    seen_prod_cities: set[int] = set()
     ordered_blockers = sorted(probe.blockers, key=_blocker_priority)
     for blocker in ordered_blockers:
         if not blocker.is_end_turn_blocking:
@@ -339,5 +347,11 @@ def plan_blocker_resolutions(
         seen_keys.add(key)
         act = resolve_single_blocker(blocker, state, profile)
         if act is not None:
+            # Never emit duplicate CitySetProductionAction for the same city in one batch frame
+            # (e.g. CHOOSE_PRODUCTION + ENDTURN_BLOCKING_PRODUCTION + NOTIFICATION_CHOOSE_CITY_PRODUCTION).
+            if isinstance(act, CitySetProductionAction):
+                if act.city_id in seen_prod_cities or (act.city_id == 0 and seen_prod_cities):
+                    continue
+                seen_prod_cities.add(act.city_id)
             actions.append(act)
     return actions

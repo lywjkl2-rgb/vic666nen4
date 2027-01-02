@@ -146,6 +146,21 @@ def build_live_diag_lua() -> str:
         "    end\n"
         "  end\n"
         "end\n"
+        "if pPlayer ~= nil and pPlayer.GetCities ~= nil then\n"
+        "  for _, c in pPlayer:GetCities():Members() do\n"
+        "    local bq = c.GetBuildQueue and c:GetBuildQueue() or nil\n"
+        "    local sz = (bq ~= nil and bq.GetSize ~= nil) and bq:GetSize() or -1\n"
+        "    local h = (bq ~= nil and bq.GetCurrentProductionTypeHash ~= nil) and bq:GetCurrentProductionTypeHash() or 0\n"
+        "    local pop = c.GetPopulation and c:GetPopulation() or 0\n"
+        "    local cName = c.GetName and c:GetName() or ''\n"
+        "    local canB = 'nil'\n"
+        "    if bq ~= nil and bq.CanProduce ~= nil and GameInfo ~= nil and GameInfo.Units ~= nil and GameInfo.Units['UNIT_BUILDER'] ~= nil then\n"
+        "      local okB, rvB = pcall(bq.CanProduce, bq, GameInfo.Units['UNIT_BUILDER'].Hash, false)\n"
+        "      if okB then canB = tostring(rvB) end\n"
+        "    end\n"
+        "    print('CITY|' .. tostring(c:GetID()) .. '|' .. _s(cName) .. '|' .. tostring(pop) .. '|' .. tostring(sz) .. '|' .. tostring(h) .. '|' .. canB)\n"
+        "  end\n"
+        "end\n"
         "if pPlayer ~= nil and pPlayer.GetUnits ~= nil then\n"
         "  for _, u in pPlayer:GetUnits():Members() do\n"
         "    local rdy = (u.IsReadyToSelect ~= nil and u:IsReadyToSelect()) or false\n"
@@ -178,6 +193,7 @@ def parse_live_diag_wire(raw_output: str) -> dict[str, Any]:
         "notifications": [],
         "open_diplo_sessions": [],
         "visible_popups": [],
+        "cities": [],
         "ready_units": [],
     }
     for line in lines[start + 1 : end]:
@@ -209,6 +225,17 @@ def parse_live_diag_wire(raw_output: str) -> dict[str, Any]:
             diag["open_diplo_sessions"].append({"session_id": parts[1], "other_player_id": parts[2]})
         elif tag == "VISIBLE_POPUP" and len(parts) >= 2:
             diag["visible_popups"].append(parts[1])
+        elif tag == "CITY" and len(parts) >= 7:
+            diag["cities"].append(
+                {
+                    "id": parts[1],
+                    "name": parts[2],
+                    "pop": parts[3],
+                    "bq_size": parts[4],
+                    "bq_hash": parts[5],
+                    "can_builder": parts[6],
+                }
+            )
         elif tag == "UNIT" and len(parts) >= 7:
             diag["ready_units"].append(
                 {

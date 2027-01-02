@@ -111,14 +111,24 @@
       - `LiveFireTunerBridge.try_dismiss_load_screen()` 구현: FireTuner로 `LoadScreen` Lua 상태(및 `FrontEnd`/`InGame`/`Main State` 교차 경로)를 조회해, 맵 생성이 끝나 `Controls.ActivateButton`이 화면에 나타나자마자(`IsHidden()==false`, `IsDisabled()==false`) **`DoLeftClick()`으로 '게임 시작' 버튼을 완전 자동 클릭**합니다(창이 백그라운드에 있어도 마우스·키보드를 전혀 방해하지 않음).
       - `--reload-timeout` 옵션 추가(**기본값 `0` = 무제한 대기**): 자리를 비운 사이 절대 120초 만에 스스로 종료하지 않고, 로딩 화면 자동 클릭을 계속 시도하며 30초마다 상태 로그만 출력해 새 판이 열리면 즉시 이어 달립니다.
 
-26. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
-    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **64/64 전체 통과** (`WorldCongressIntro` 중첩 `Continue` 클릭 + `LoadScreen` 로딩 중 `WAITING`→완료 시 `CLICKED` 회귀 포함).
+26. **T38 실게임 정지 수정: 중복 생산 요청(3중 `VALUE_EXCLUSIVE` 충돌) 제거 · 엄격 생산 필터 · 생산 에스컬레이션 회전** ([`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py), [`diag_reporter.py`](../src/vic6/eval/diag_reporter.py), [`cli.py`](../src/vic6/cli.py))
+    - **원인**: 온라인 38턴 베트남 하노이(`run_20270102_065730_g1`)에서 `NOTIFICATION_CHOOSE_CITY_PRODUCTION`(알림 ID `240`), `ENDTURN_BLOCKING_PRODUCTION`(`0`), `CHOOSE_PRODUCTION`(`하노이 ID`) 3개 블로커가 동시에 떠서, 터보 배치 1프레임 안에 **동일 도시에 `CitySetProductionAction(VALUE_EXCLUSIVE)` 3건을 중복 전송**(알림 ID `240`을 도시 ID로 넘기는 버그 포함)했고, 실패 시에도 매 패스마다 똑같은 품목만 반복 요청하다 턴 종료에 실패했습니다.
+    - **수정**:
+      - `blocker_resolver.py`: `STATE_BLOCKER CHOOSE_PRODUCTION`에서만 실제 `city_id`를 읽고, 한 도시당 `CitySetProductionAction`을 **딱 1건으로 중복 제거(deduplicate)**하도록 교정.
+      - `action_compiler.py`: 이미 완공된 비약탈 건물(`HasBuilding` & not `IsPillaged`)·구매 전용(`MustPurchase`)·훈련 불가(`CanTrain==false`)·유령 0-해시 큐 항목을 사전 차단하고, `CanStartOperation`과 `RequestOperation`에 `PARAM_INSERT_MODE=VALUE_EXCLUSIVE` 및 유닛용 `PARAM_MILITARY_FORMATION_TYPE=STANDARD_MILITARY_FORMATION`을 100% 동일하게 전달(비밀 결사 공허의 노래꾼용 `BUILDING_OLD_GOD_OBELISK`도 우선 폴백에 추가).
+      - `mvp_runner.py`: 1차 생산 요청 후에도 `PRODUCTION` 블로커가 풀리지 않으면 같은 품목을 되풀이하지 않고 **확정 훈련 품목(`UNIT_BUILDER` → `UNIT_SCOUT` → `UNIT_WARRIOR`)으로 자동 회전 에스컬레이션**.
+      - `diag_reporter.py` & `cli.py`: 진단 리포트에 모든 도시의 생산 큐 상태(`cities`: `bq_size`, `bq_hash`, `can_builder`)와 마지막 15개 실행 액션 결과(`last_actions`)까지 함께 기록하도록 강화.
+
+27. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_tactics_phase2.py`](../tests/test_tactics_phase2.py))
+    - `ruff check` 0오류, `mypy` 54개 파일 0오류, `pytest` **65/65 전체 통과** (T38 3중 생산 블로커 중복 제거·완공/구매전용 필터·`UNIT_BUILDER`→`UNIT_SCOUT` 회전 에스컬레이션 회귀 포함).
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
 - **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
+- **중복 생산 요청(Duplicate `VALUE_EXCLUSIVE` Batch) & 중복 제거(Deduplication)**: 한 도시의 생산이 비면 문명 6가 알림·공식 블로커·도시별 블로커 3개를 동시에 띄우는데, 터보 모드에서 이 3개를 모두 "지금 대기열을 비우고 이걸로 덮어써라(`VALUE_EXCLUSIVE`)" 명령으로 한꺼번에 보내면 서로 덮어쓰거나 헛돌 수 있어, 도시당 딱 1번만 깔끔히 보내도록 묶은 처리입니다.
+- **생산 회전 에스컬레이션(Production Escalation)**: 1차로 시킨 건물·유닛 생산이 어떤 특수 조건 때문에 씹혀서 도시가 계속 비어 있으면, 똑같은 걸 3번 더 시키는 대신 **건설자 → 정찰병 → 전사**처럼 무조건 뽑을 수 있는 품목으로 차례대로 갈아타서 탈출하는 안전장치입니다.
 - **해시(Hash) vs 인덱스(Index)**: 문명 6 내부 DB에서 항목을 가리키는 두 가지 번호입니다. 인덱스는 0, 1, 2 같은 순서 번호이고, 해시는 항목 이름에서 계산한 고유 식별 숫자입니다. API마다 요구하는 쪽이 달라서 공식 UI 소스대로 정확히 맞춰야 명령이 먹힙니다.
 - **느슨한 UI 검사(`bTestVisible=true`) vs 실제 실행 검사(`false`)**: 게임 UI에서 "버튼을 회색으로라도 화면에 띄울지" 물어보는 검사가 `true`이고, "지금 당장 눌러서 실행되는지" 물어보는 진짜 검사가 `false`입니다. `true`를 쓰면 회색 비활성 버튼을 "실행 가능!"으로 착각해 명령이 씹히게 됩니다.
 - **소프트 블로커 vs 필수 블로커**: 기술·생산·정책·시대 서약처럼 반드시 선택해야 다음 턴으로 넘어가는 게 필수 블로커이고, "아직 이동력이 조금 남은 유닛이 있다"는 단순 안내가 소프트 블로커입니다. 문명 6에서는 필수 블로커만 0개면 소프트 유닛 알림이 남아도 턴 종료가 합법적으로 통과됩니다.
@@ -136,7 +146,7 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 패치는 **밤새 자동 세탁·건조를 돌려놓았는데 중간 문이 잠겨 멈추던 두 군데를 전부 자동화한 것**입니다.  
-1. **55턴 정지 원인**: 패배한 게 아니라, 1판이 잘 굴러가던 55턴(중세 진입)에 **"세계 의회에 오신 것을 환영합니다"** 안내 창(`WorldCongressIntro`)이 떠서 `계속(Continue)` 버튼을 눌러줄 사람이 없어 멈춘 것이었습니다 → 이제 봇이 그 안내창까지 스스로 찾아 `계속` 버튼을 누르고 넘어갑니다.  
-2. **로딩 창 자동 출발 & 무제한 대기**: 1판 끝나고 새 판을 열 때 문명 6의 **"게임 시작" 버튼**을 사람이 직접 눌러야 해서 2분(120초) 뒤 강제 종료되던 문제를 고쳐, 이제 **로딩이 끝나자마자 봇이 게임 내부에서 '게임 시작' 버튼을 스스로 누르고 들어가며**, 설령 로딩이 길어져도 120초 만에 멋대로 종료하지 않고 끝까지 대기하도록 바꿨습니다.
+비유하자면 이번 T38 수정은 **주방(도시 하노이)에 똑같은 주문서를 한 번에 3장씩 겹쳐 넣고, 재료가 떨어져도 계속 같은 메뉴만 재주문하던 실수를 고친 것**입니다.  
+이제는 한 도시당 **딱 1장의 깔끔한 주문서만** 넣고, 이미 다 지은 건물이나 현금 구매 전용 메뉴는 애초에 주문 목록에서 빼며, 혹시 1차 주문이 안 들어가면 **건설자 → 정찰병 → 전사**처럼 무조건 만들 수 있는 메뉴로 자동 전환해 절대 생산 칸이 빈 채 멈추지 않게 했습니다.
+
 

@@ -18,6 +18,7 @@ from vic6.bridge.ports import TurnBridge
 from vic6.domain.actions import (
     Action,
     ActionResult,
+    CitySetProductionAction,
     EndTurnAction,
     JoinSecretSocietyAction,
     SendDelegationAction,
@@ -378,7 +379,7 @@ class TurnRunner:
                 cur_sig = tuple(sorted((b.blocker_type, b.entity_id) for b in hard_blockers))
                 if cur_sig and cur_sig == prev_sig:
                     repeat_count += 1
-                    if repeat_count >= 3:
+                    if repeat_count >= 4:
                         break
                 else:
                     prev_sig = cur_sig
@@ -387,6 +388,23 @@ class TurnRunner:
                 resolutions = plan_blocker_resolutions(probe, cur_state, profile)
                 if not resolutions:
                     break
+                # If PRODUCTION is still stuck after Pass 1, rotate guaranteed-trainable items
+                # (Builder -> Scout -> Warrior) instead of retrying the exact same rejected build!
+                if repeat_count >= 1:
+                    escalation_units = ("UNIT_BUILDER", "UNIT_SCOUT", "UNIT_WARRIOR")
+                    esc_item = escalation_units[min(repeat_count - 1, len(escalation_units) - 1)]
+                    resolutions = [
+                        (
+                            CitySetProductionAction(
+                                city_id=a.city_id,
+                                item_kind="UNIT",
+                                item_type=esc_item,
+                            )
+                            if isinstance(a, CitySetProductionAction)
+                            else a
+                        )
+                        for a in resolutions
+                    ]
                 res_outs = self._execute_actions(resolutions)
                 results.extend(res_outs)
                 for res_act, r in zip(resolutions, res_outs, strict=True):

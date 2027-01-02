@@ -1454,5 +1454,173 @@ def test_t55_world_congress_intro_and_load_screen_auto_click() -> None:
     assert ls_clicks == ["BEGIN_GAME"]
 
 
+def test_t38_production_dedup_strict_filters_and_escalation() -> None:
+    """Reproduce T38 Ha Noi production loop: dedup 3 prod blockers, skip built/MustPurchase, rotate escalation."""
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.blocker_resolver import plan_blocker_resolutions
+    from vic6.bridge.live_bridge import BlockerProbeResult, TurnBlocker
+    from vic6.domain.actions import ActionResult, CitySetProductionAction
+    from vic6.domain.hex_grid import HexCoord
+    from vic6.domain.state import CityState, EmpirePrivateState, GameState
+    from vic6.rules.civ_profiles import resolve_civ_profile
+
+    state = GameState(
+        turn=38,
+        game_speed="GAMESPEED_ONLINE",
+        map_width=20,
+        map_height=12,
+        empire=EmpirePrivateState(
+            player_id=0,
+            civ_type="CIVILIZATION_VIETNAM",
+            leader_type="LEADER_BA_TRIEU",
+        ),
+        my_cities=(
+            CityState(
+                city_id=65536,
+                owner_id=0,
+                name="LOC_CITY_HA_NOI",
+                coord=HexCoord(x=6, y=6),
+                is_capital=True,
+                population=4,
+            ),
+        ),
+    )
+    profile = resolve_civ_profile("CIVILIZATION_VIETNAM", "LEADER_BA_TRIEU")
+
+    # 1. Three overlapping production blockers (NOTIF id=240, ENDTURN_BLOCKING=0, CHOOSE_PRODUCTION=65536)
+    #    MUST collapse to ONE single CitySetProductionAction for city_id=65536!
+    probe = BlockerProbeResult(
+        can_end_turn=False,
+        turn_ready=True,
+        blockers=(
+            TurnBlocker(
+                source="NOTIF",
+                blocker_type="NOTIFICATION_CHOOSE_CITY_PRODUCTION",
+                entity_id=240,
+                is_end_turn_blocking=True,
+                message="생산 품목 선택",
+            ),
+            TurnBlocker(
+                source="STATE_BLOCKER",
+                blocker_type="ENDTURN_BLOCKING_PRODUCTION",
+                entity_id=0,
+                is_end_turn_blocking=True,
+                message="FirstEndTurnBlocking",
+            ),
+            TurnBlocker(
+                source="STATE_BLOCKER",
+                blocker_type="CHOOSE_PRODUCTION",
+                entity_id=65536,
+                is_end_turn_blocking=True,
+                message="LOC_CITY_HA_NOI",
+            ),
+        ),
+    )
+    resolutions = plan_blocker_resolutions(probe, state, profile)
+    assert len(resolutions) == 1
+    assert isinstance(resolutions[0], CitySetProductionAction)
+    assert resolutions[0].city_id == 65536
+
+    # 2. CitySetProductionAction skips already-built Monument & MustPurchase buildings,
+    #    passes PARAM_INSERT_MODE + PARAM_MILITARY_FORMATION_TYPE consistently, and queues UNIT_BUILDER!
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    req_params: list[dict[str, object]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec_req = lambda ins, form, uhash: req_params.append(
+        {"ins": ins, "form": form, "uhash": uhash}
+    )
+    lua.execute(
+        """
+        Game = { GetLocalPlayer = function() return 0 end }
+        CityOperationTypes = {
+            BUILD = 1,
+            PARAM_UNIT_TYPE = "U",
+            PARAM_BUILDING_TYPE = "B",
+            PARAM_DISTRICT_TYPE = "D",
+            PARAM_PROJECT_TYPE = "P",
+            PARAM_INSERT_MODE = "INS",
+            VALUE_EXCLUSIVE = 77,
+            PARAM_MILITARY_FORMATION_TYPE = "FORM",
+            PARAM_X = "X",
+            PARAM_Y = "Y",
+        }
+        MilitaryFormationTypes = { STANDARD_MILITARY_FORMATION = 0 }
+        GameInfo = {
+            Buildings = setmetatable({
+                BUILDING_MONUMENT = { Index = 1, Hash = 101, BuildingType = "BUILDING_MONUMENT", IsWonder = false },
+                BUILDING_CATHEDRAL = { Index = 2, Hash = 102, BuildingType = "BUILDING_CATHEDRAL", IsWonder = false, MustPurchase = true },
+            }, { __call = function() return function() return nil end end }),
+            Units = setmetatable({
+                UNIT_BUILDER = { Index = 10, Hash = 201, UnitType = "UNIT_BUILDER", CanTrain = true },
+            }, { __call = function() return function() return nil end end }),
+            Projects = setmetatable({}, { __call = function() return function() return nil end end }),
+        }
+        local bq = {
+            GetSize = function() return 0 end,
+            GetCurrentProductionTypeHash = function() return 0 end,
+            CanProduce = function(_, h, _) return h == 101 or h == 102 or h == 201 end,
+        }
+        local bldgs = {
+            HasBuilding = function(_, idx) return idx == 1 end, -- Monument already built!
+            IsPillaged = function() return false end,
+        }
+        local city = {
+            GetID = function() return 65536 end,
+            GetBuildQueue = function() return bq end,
+            GetBuildings = function() return bldgs end,
+        }
+        CityManager = {
+            GetCity = function(_, cid) return cid == 65536 and city or nil end,
+            CanStartOperation = function(_, _, p)
+                -- Must receive VALUE_EXCLUSIVE and STANDARD_MILITARY_FORMATION for Builder!
+                return p.U == 201 and p.INS == 77 and p.FORM == 0
+            end,
+            RequestOperation = function(_, _, p) _rec_req(p.INS, p.FORM, p.U) end,
+        }
+        """
+    )
+    lua.execute(
+        "(function()\n"
+        + compile_action_lua(
+            CitySetProductionAction(city_id=65536, item_kind="BUILDING", item_type="BUILDING_MONUMENT")
+        )
+        + "\nend)()"
+    )
+    res = parse_action_output("city_set_production", "\n".join(printed))
+    assert res.ok and "UNIT_BUILDER" in res.message and ":q0" in res.message
+    assert req_params == [{"ins": 77, "form": 0, "uhash": 201}]
+
+    # 3. TurnRunner production escalation rotates to UNIT_BUILDER -> UNIT_SCOUT if Pass 1 fails to clear!
+    class _StuckProdBridge:
+        def __init__(self) -> None:
+            self.items: list[str] = []
+
+        def capture_state(self) -> GameState:
+            return state
+
+        def probe_blockers(self) -> BlockerProbeResult:
+            if "UNIT_SCOUT" in self.items:
+                return BlockerProbeResult(can_end_turn=True, turn_ready=True, blockers=())
+            return probe
+
+        def execute(self, action: object) -> ActionResult:
+            if isinstance(action, CitySetProductionAction):
+                self.items.append(action.item_type)
+            return ActionResult(ok=True, action_kind=getattr(action, "kind", ""), message="ok", state_changed=True)
+
+    class _EmptyPlanner:
+        def plan_turn(self, s: GameState, p: object) -> list[object]:
+            return []
+
+    sb = _StuckProdBridge()
+    runner = TurnRunner(sb, planner=_EmptyPlanner(), blocker_settle_s=0.0)  # type: ignore[arg-type]
+    summary = runner.step_turn()
+    assert summary.ended_turn is True
+    assert sb.items == ["UNIT_SETTLER", "UNIT_BUILDER", "UNIT_SCOUT"]
+
+
+
 
 
