@@ -1,277 +1,124 @@
 {
-  "run_id": "run_20270102_035147_g1",
-  "timestamp_utc": "2027-01-02T04:09:29.750887+00:00",
+  "run_id": "run_20270102_064218_g1",
+  "timestamp_utc": "2027-01-02T06:49:05.030522+00:00",
   "reason": "TURN_ADVANCE_STALL",
-  "turn": 109,
+  "turn": 55,
   "live_diag": {
     "meta": {
-      "turn": 109,
+      "turn": 55,
       "local_player_id": 0,
-      "is_turn_active_complete": "true",
+      "is_turn_active_complete": "false",
       "is_processing_messages": "false",
       "ui_can_end_turn": "true",
-      "interface_mode": "SELECTION"
+      "interface_mode": "CINEMATIC"
     },
     "first_blocking": "NO_ENDTURN_BLOCKING",
-    "all_blocking": [
-      "ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN",
-      "ENDTURN_BLOCKING_UNITS"
-    ],
+    "all_blocking": [],
     "notifications": [
       {
-        "id": "92",
+        "id": "35",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "173",
+        "id": "109",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "295",
-        "type": "NOTIFICATION_PLAYER_DEFEATED",
-        "end_turn_blocking": "0",
-        "message": "패배!"
-      },
-      {
-        "id": "359",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "1231",
-        "type": "NOTIFICATION_PLAYER_DEFEATED",
-        "end_turn_blocking": "0",
-        "message": "패배!"
-      },
-      {
-        "id": "1258",
+        "id": "217",
         "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
         "end_turn_blocking": "0",
         "message": "유닛 진급 가능"
       },
       {
-        "id": "1912",
-        "type": "NOTIFICATION_DROUGHT_CLEARED",
+        "id": "286",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "반가운 비"
+        "message": "불가사의 완료"
       },
       {
-        "id": "1940",
-        "type": "NOTIFICATION_CIVIC_BOOST",
+        "id": "303",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
-        "message": "사회 제도 상승"
+        "message": "불가사의 완료"
       },
       {
-        "id": "1941",
-        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "id": "340",
+        "type": "NOTIFICATION_PLAYER_DEFEATED",
         "end_turn_blocking": "0",
-        "message": "새 도시 국가 퀘스트"
+        "message": "패배!"
       },
       {
-        "id": "1942",
-        "type": "NOTIFICATION_GIVE_INFLUENCE_TOKEN",
-        "end_turn_blocking": "-148733181",
-        "message": "사절 파견"
-      },
-      {
-        "id": "1943",
-        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "id": "393",
+        "type": "NOTIFICATION_UNIT_LOST",
         "end_turn_blocking": "0",
-        "message": "전쟁 선포"
+        "message": "유닛 처치됨"
       },
       {
-        "id": "1944",
-        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "id": "401",
+        "type": "NOTIFICATION_BARBARIANS_SIGHTED",
         "end_turn_blocking": "0",
-        "message": "새 도시 국가 퀘스트"
+        "message": "야만인 접근 중"
       },
       {
-        "id": "1945",
-        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
+        "id": "402",
+        "type": "NOTIFICATION_RIVER_FLOODS_SEV0",
         "end_turn_blocking": "0",
-        "message": "전쟁 선포"
-      },
-      {
-        "id": "1946",
-        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
-        "end_turn_blocking": "0",
-        "message": "새 도시 국가 퀘스트"
-      },
-      {
-        "id": "1947",
-        "type": "NOTIFICATION_DECLARE_WAR_CITY_STATE",
-        "end_turn_blocking": "0",
-        "message": "전쟁 선포"
-      },
-      {
-        "id": "1948",
-        "type": "NOTIFICATION_DECLARE_WAR",
-        "end_turn_blocking": "0",
-        "message": "전쟁 선포"
-      },
-      {
-        "id": "1950",
-        "type": "NOTIFICATION_COMMAND_UNITS",
-        "end_turn_blocking": "23669119",
-        "message": "유닛 명령"
+        "message": "강 범람"
       }
     ],
     "open_diplo_sessions": [],
-    "visible_popups": [],
+    "visible_popups": [
+      "WorldCongressIntro"
+    ],
     "ready_units": [
       {
-        "id": "1245184",
-        "type": "UNIT_WARRIOR",
-        "coord": "19,9",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "2293761",
-        "type": "UNIT_WARRIOR",
-        "coord": "13,16",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "2555906",
-        "type": "UNIT_WARRIOR",
-        "coord": "15,11",
-        "moves": "1",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "327683",
-        "type": "UNIT_SETTLER",
-        "coord": "15,12",
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "30,20",
         "moves": "2",
         "ready_to_select": "true",
         "activity": "1797587246"
       },
       {
-        "id": "524292",
-        "type": "UNIT_SETTLER",
-        "coord": "15,12",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "458757",
-        "type": "UNIT_SETTLER",
-        "coord": "15,12",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "2424838",
+        "id": "131073",
         "type": "UNIT_WARRIOR",
-        "coord": "17,9",
+        "coord": "23,13",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "2686983",
-        "type": "UNIT_WARRIOR",
-        "coord": "14,13",
+        "id": "262146",
+        "type": "UNIT_SETTLER",
+        "coord": "25,15",
         "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
+        "ready_to_select": "true",
+        "activity": "1797587246"
       },
       {
-        "id": "2490376",
+        "id": "393219",
         "type": "UNIT_ARCHER",
-        "coord": "14,12",
+        "coord": "23,14",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "917513",
-        "type": "UNIT_WARRIOR",
-        "coord": "17,15",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "2162698",
-        "type": "UNIT_WARRIOR",
-        "coord": "21,10",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "2359307",
-        "type": "UNIT_WARRIOR",
-        "coord": "14,11",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "1179661",
+        "id": "524293",
         "type": "UNIT_ARCHER",
-        "coord": "20,10",
+        "coord": "25,15",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "2752526",
-        "type": "UNIT_WARRIOR",
-        "coord": "14,14",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "2621455",
-        "type": "UNIT_WARRIOR",
-        "coord": "13,15",
-        "moves": "1",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "2883601",
-        "type": "UNIT_WARRIOR",
-        "coord": "15,12",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "2949138",
-        "type": "UNIT_WARRIOR",
-        "coord": "15,12",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "3014675",
-        "type": "UNIT_WARRIOR",
-        "coord": "15,12",
-        "moves": "2",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "3080212",
+        "id": "589830",
         "type": "UNIT_SETTLER",
-        "coord": "15,12",
+        "coord": "23,13",
         "moves": "2",
         "ready_to_select": "true",
         "activity": "1797587246"
@@ -280,84 +127,84 @@
   },
   "recent_turns": [
     {
-      "turn": 100,
-      "win_prob": 0.02,
-      "actions": 23,
-      "blockers": 1,
-      "ended": true,
-      "ms": 2154.56
-    },
-    {
-      "turn": 101,
-      "win_prob": 0.0202,
-      "actions": 23,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1854.01
-    },
-    {
-      "turn": 102,
-      "win_prob": 0.0204,
-      "actions": 23,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1411.18
-    },
-    {
-      "turn": 103,
-      "win_prob": 0.0203,
-      "actions": 24,
-      "blockers": 1,
-      "ended": true,
-      "ms": 2488.7
-    },
-    {
-      "turn": 104,
-      "win_prob": 0.0203,
-      "actions": 22,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1722.65
-    },
-    {
-      "turn": 105,
-      "win_prob": 0.0202,
-      "actions": 19,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1063.12
-    },
-    {
-      "turn": 106,
-      "win_prob": 0.0202,
-      "actions": 19,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1083.43
-    },
-    {
-      "turn": 107,
-      "win_prob": 0.0201,
-      "actions": 25,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1359.27
-    },
-    {
-      "turn": 108,
-      "win_prob": 0.0201,
-      "actions": 25,
-      "blockers": 1,
-      "ended": true,
-      "ms": 2362.31
-    },
-    {
-      "turn": 109,
-      "win_prob": 0.0201,
-      "actions": 29,
+      "turn": 46,
+      "win_prob": 0.0184,
+      "actions": 15,
       "blockers": 5,
       "ended": true,
-      "ms": 4164.8
+      "ms": 1610.76
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0183,
+      "actions": 9,
+      "blockers": 1,
+      "ended": true,
+      "ms": 888.01
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0183,
+      "actions": 8,
+      "blockers": 0,
+      "ended": true,
+      "ms": 1091.06
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0182,
+      "actions": 10,
+      "blockers": 2,
+      "ended": true,
+      "ms": 2405.18
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0181,
+      "actions": 10,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1087.32
+    },
+    {
+      "turn": 51,
+      "win_prob": 0.0181,
+      "actions": 10,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1086.27
+    },
+    {
+      "turn": 52,
+      "win_prob": 0.018,
+      "actions": 11,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1028.09
+    },
+    {
+      "turn": 53,
+      "win_prob": 0.018,
+      "actions": 8,
+      "blockers": 0,
+      "ended": true,
+      "ms": 761.7
+    },
+    {
+      "turn": 54,
+      "win_prob": 0.0177,
+      "actions": 10,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1154.41
+    },
+    {
+      "turn": 55,
+      "win_prob": 0.0176,
+      "actions": 9,
+      "blockers": 0,
+      "ended": true,
+      "ms": 824.55
     }
   ],
   "lua_log_tail": [
@@ -376,6 +223,6 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "remaining_blockers": "NOTIFICATION_GIVE_INFLUENCE_TOKEN(사절 파견), NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_GIVE_INFLUENCE_TOKEN(EndTurnBlocking), ENDTURN_BLOCKING_UNITS(EndTurnBlocking)"
+    "remaining_blockers": "없음"
   }
 }
