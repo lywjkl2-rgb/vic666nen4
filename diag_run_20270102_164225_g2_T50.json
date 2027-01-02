@@ -1,0 +1,243 @@
+{
+  "run_id": "run_20270102_164225_g2",
+  "timestamp_utc": "2027-01-02T16:45:18.021930+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 50,
+  "live_diag": {
+    "meta": {
+      "turn": 50,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "ENDTURN_BLOCKING_UNITS",
+    "all_blocking": [
+      "ENDTURN_BLOCKING_UNITS"
+    ],
+    "notifications": [
+      {
+        "id": "93",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "257",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "636",
+        "type": "NOTIFICATION_COMMAND_UNITS",
+        "end_turn_blocking": "23669119",
+        "message": "유닛 명령"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_MBANZA_KONGO",
+        "pop": "3",
+        "bq_size": "1",
+        "bq_hash": "-798712536",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "42,21",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "38,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "41,22",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "589827",
+        "type": "UNIT_ARCHER",
+        "coord": "39,22",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "393220",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "720901",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "524294",
+        "type": "UNIT_ARCHER",
+        "coord": "41,22",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "655367",
+        "type": "UNIT_ARCHER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "851977",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "917514",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "983051",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.0186,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1089.81
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0186,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 854.95
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0185,
+      "actions": 18,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1400.98
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0185,
+      "actions": 15,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1449.3
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0184,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1084.54
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0183,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 984.52
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0183,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1183.37
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0183,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 955.11
+    },
+    {
+      "turn": 49,
+      "win_prob": 0.0182,
+      "actions": 15,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1300.9
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0182,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1018.81
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T50, P=1.8% x6T)"
+  }
+}

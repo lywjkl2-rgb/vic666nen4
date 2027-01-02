@@ -1,13 +1,13 @@
 {
-  "run_id": "run_20270102_163830_g1",
-  "timestamp_utc": "2027-01-02T16:41:57.684692+00:00",
+  "run_id": "run_20270102_164225_g2",
+  "timestamp_utc": "2027-01-02T16:45:18.021930+00:00",
   "reason": "RESIGNED_HOPELESS",
   "turn": 50,
   "live_diag": {
     "meta": {
-      "turn": 52,
+      "turn": 50,
       "local_player_id": 0,
-      "is_turn_active_complete": "true",
+      "is_turn_active_complete": "false",
       "is_processing_messages": "false",
       "ui_can_end_turn": "true",
       "interface_mode": "SELECTION"
@@ -18,25 +18,19 @@
     ],
     "notifications": [
       {
-        "id": "153",
+        "id": "93",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "482",
+        "id": "257",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "554",
-        "type": "NOTIFICATION_STORM_ARRIVED",
-        "end_turn_blocking": "0",
-        "message": "난폭한 폭풍!"
-      },
-      {
-        "id": "570",
+        "id": "636",
         "type": "NOTIFICATION_COMMAND_UNITS",
         "end_turn_blocking": "23669119",
         "message": "유닛 명령"
@@ -47,208 +41,184 @@
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_MIKISIW_WACIHK",
-        "pop": "5",
+        "name": "LOC_CITY_NAME_MBANZA_KONGO",
+        "pop": "3",
         "bq_size": "1",
-        "bq_hash": "-764771404",
+        "bq_hash": "-798712536",
         "can_builder": "true"
       }
     ],
     "ready_units": [
       {
         "id": "196608",
+        "type": "UNIT_SCOUT",
+        "coord": "42,21",
+        "moves": "3",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_WARRIOR",
+        "coord": "38,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "262146",
         "type": "UNIT_BUILDER",
-        "coord": "41,8",
+        "coord": "41,22",
         "moves": "2",
         "ready_to_select": "true",
         "activity": "1797587246"
       },
       {
-        "id": "131073",
-        "type": "UNIT_WARRIOR",
-        "coord": "41,9",
+        "id": "589827",
+        "type": "UNIT_ARCHER",
+        "coord": "39,22",
         "moves": "2",
         "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "262146",
-        "type": "UNIT_TRADER",
-        "coord": "39,7",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "327683",
-        "type": "UNIT_SETTLER",
-        "coord": "42,8",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
+        "activity": "-793848223"
       },
       {
         "id": "393220",
-        "type": "UNIT_BUILDER",
-        "coord": "43,8",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "655365",
-        "type": "UNIT_ARCHER",
-        "coord": "40,7",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "851974",
         "type": "UNIT_SETTLER",
-        "coord": "40,8",
+        "coord": "39,20",
         "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
+        "ready_to_select": "true",
+        "activity": "1797587246"
       },
       {
-        "id": "589831",
+        "id": "720901",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
+        "moves": "2",
+        "ready_to_select": "true",
+        "activity": "1797587246"
+      },
+      {
+        "id": "524294",
         "type": "UNIT_ARCHER",
-        "coord": "42,9",
+        "coord": "41,22",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "720904",
-        "type": "UNIT_WARRIOR",
-        "coord": "39,6",
+        "id": "655367",
+        "type": "UNIT_ARCHER",
+        "coord": "39,20",
         "moves": "2",
         "ready_to_select": "false",
-        "activity": "75236491"
+        "activity": "-793848223"
       },
       {
-        "id": "786441",
-        "type": "UNIT_ARCHER",
-        "coord": "38,10",
+        "id": "851977",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
         "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
+        "ready_to_select": "true",
+        "activity": "1797587246"
       },
       {
         "id": "917514",
-        "type": "UNIT_TRADER",
-        "coord": "43,8",
+        "type": "UNIT_SETTLER",
+        "coord": "39,20",
         "moves": "2",
-        "ready_to_select": "false",
-        "activity": "1225574625"
+        "ready_to_select": "true",
+        "activity": "1797587246"
       },
       {
         "id": "983051",
-        "type": "UNIT_ARCHER",
-        "coord": "39,9",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "1048588",
-        "type": "UNIT_ARCHER",
-        "coord": "38,6",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "1114125",
         "type": "UNIT_SETTLER",
-        "coord": "39,7",
+        "coord": "39,20",
         "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
+        "ready_to_select": "true",
+        "activity": "1797587246"
       }
     ]
   },
   "recent_turns": [
     {
       "turn": 41,
-      "win_prob": 0.0191,
-      "actions": 15,
-      "blockers": 0,
+      "win_prob": 0.0186,
+      "actions": 12,
+      "blockers": 1,
       "ended": true,
-      "ms": 1382.14
+      "ms": 1089.81
     },
     {
       "turn": 42,
-      "win_prob": 0.0191,
-      "actions": 16,
-      "blockers": 2,
+      "win_prob": 0.0186,
+      "actions": 14,
+      "blockers": 1,
       "ended": true,
-      "ms": 1868.45
+      "ms": 854.95
     },
     {
       "turn": 43,
-      "win_prob": 0.019,
-      "actions": 16,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1414.18
-    },
-    {
-      "turn": 44,
-      "win_prob": 0.0189,
-      "actions": 18,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1612.75
-    },
-    {
-      "turn": 45,
-      "win_prob": 0.0194,
+      "win_prob": 0.0185,
       "actions": 18,
       "blockers": 2,
       "ended": true,
-      "ms": 1507.2
+      "ms": 1400.98
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0185,
+      "actions": 15,
+      "blockers": 2,
+      "ended": true,
+      "ms": 1449.3
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0184,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1084.54
     },
     {
       "turn": 46,
-      "win_prob": 0.0194,
-      "actions": 16,
-      "blockers": 0,
+      "win_prob": 0.0183,
+      "actions": 14,
+      "blockers": 1,
       "ended": true,
-      "ms": 1920.76
+      "ms": 984.52
     },
     {
       "turn": 47,
-      "win_prob": 0.0193,
-      "actions": 19,
-      "blockers": 5,
+      "win_prob": 0.0183,
+      "actions": 15,
+      "blockers": 1,
       "ended": true,
-      "ms": 2697.92
+      "ms": 1183.37
     },
     {
       "turn": 48,
-      "win_prob": 0.0193,
-      "actions": 16,
+      "win_prob": 0.0183,
+      "actions": 14,
       "blockers": 1,
       "ended": true,
-      "ms": 1901.71
+      "ms": 955.11
     },
     {
       "turn": 49,
-      "win_prob": 0.0192,
-      "actions": 16,
-      "blockers": 1,
+      "win_prob": 0.0182,
+      "actions": 15,
+      "blockers": 2,
       "ended": true,
-      "ms": 1284.13
+      "ms": 1300.9
     },
     {
       "turn": 50,
-      "win_prob": 0.0192,
-      "actions": 40,
-      "blockers": 27,
-      "ended": false,
-      "ms": 9445.08
+      "win_prob": 0.0182,
+      "actions": 15,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1018.81
     }
   ],
   "lua_log_tail": [
@@ -268,6 +238,6 @@
   ],
   "extra": {
     "won": false,
-    "reason": "RESIGNED_HOPELESS(T50, P=1.9% x6T)"
+    "reason": "RESIGNED_HOPELESS(T50, P=1.8% x6T)"
   }
 }
