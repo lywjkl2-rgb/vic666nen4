@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_073620_g1",
-  "timestamp_utc": "2027-01-02T07:40:23.505641+00:00",
+  "run_id": "run_20270102_074259_g2",
+  "timestamp_utc": "2027-01-02T07:46:50.479393+00:00",
   "reason": "TURN_END_BLOCKED",
-  "turn": 41,
+  "turn": 39,
   "live_diag": {
     "meta": {
-      "turn": 41,
+      "turn": 39,
       "local_player_id": 0,
       "is_turn_active_complete": "true",
       "is_processing_messages": "false",
@@ -19,43 +19,25 @@
     ],
     "notifications": [
       {
-        "id": "40",
+        "id": "284",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "62",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "255",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
-        "end_turn_blocking": "0",
-        "message": "불가사의 완료"
-      },
-      {
-        "id": "307",
+        "id": "420",
         "type": "NOTIFICATION_CIVIC_DISCOVERED",
         "end_turn_blocking": "0",
-        "message": "초기 제국이(가) 연구 완료"
+        "message": "국가 노동력이(가) 연구 완료"
       },
       {
-        "id": "308",
-        "type": "NOTIFICATION_CIVIC_BOOST",
-        "end_turn_blocking": "0",
-        "message": "사회 제도 상승"
-      },
-      {
-        "id": "309",
+        "id": "421",
         "type": "NOTIFICATION_CHOOSE_CITY_PRODUCTION",
         "end_turn_blocking": "-513644209",
         "message": "생산 품목 선택"
       },
       {
-        "id": "364",
+        "id": "477",
         "type": "NOTIFICATION_COMMAND_UNITS",
         "end_turn_blocking": "23669119",
         "message": "유닛 명령"
@@ -66,18 +48,18 @@
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_KRAKOW",
-        "pop": "4",
+        "name": "LOC_CITY_NAME_BUDA",
+        "pop": "3",
         "bq_size": "0",
         "bq_hash": "0",
         "can_builder": "true"
       },
       {
         "id": "131073",
-        "name": "LOC_CITY_NAME_GDANSK",
+        "name": "LOC_CITY_NAME_PECS",
         "pop": "2",
         "bq_size": "1",
-        "bq_hash": "-2025065568",
+        "bq_hash": "-764771404",
         "can_builder": "true"
       }
     ],
@@ -85,7 +67,7 @@
       {
         "id": "196608",
         "type": "UNIT_SCOUT",
-        "coord": "51,20",
+        "coord": "33,13",
         "moves": "3",
         "ready_to_select": "false",
         "activity": "-793848223"
@@ -93,157 +75,149 @@
       {
         "id": "131073",
         "type": "UNIT_WARRIOR",
-        "coord": "48,21",
+        "coord": "33,10",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "589826",
-        "type": "UNIT_TRADER",
-        "coord": "49,18",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "1225574625"
-      },
-      {
-        "id": "327683",
+        "id": "262146",
         "type": "UNIT_SLINGER",
-        "coord": "51,17",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "-793848223"
-      },
-      {
-        "id": "393220",
-        "type": "UNIT_SLINGER",
-        "coord": "55,17",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "458757",
-        "type": "UNIT_ARCHER",
-        "coord": "53,20",
+        "coord": "36,12",
         "moves": "2",
         "ready_to_select": "true",
         "activity": "1797587246"
       },
       {
-        "id": "524294",
-        "type": "UNIT_SETTLER",
-        "coord": "53,20",
+        "id": "524291",
+        "type": "UNIT_BUILDER",
+        "coord": "33,13",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "75236491"
       },
       {
-        "id": "655367",
-        "type": "UNIT_WARRIOR",
-        "coord": "51,19",
+        "id": "458756",
+        "type": "UNIT_SETTLER",
+        "coord": "36,12",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "589829",
+        "type": "UNIT_ARCHER",
+        "coord": "33,11",
         "moves": "2",
         "ready_to_select": "false",
         "activity": "-793848223"
       },
       {
-        "id": "720904",
-        "type": "UNIT_WARRIOR",
-        "coord": "52,19",
-        "moves": "1",
+        "id": "720903",
+        "type": "UNIT_ARCHER",
+        "coord": "38,14",
+        "moves": "2",
         "ready_to_select": "false",
-        "activity": "1225574625"
+        "activity": "-793848223"
       },
       {
-        "id": "786441",
+        "id": "786440",
         "type": "UNIT_WARRIOR",
-        "coord": "52,20",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
+        "coord": "35,11",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "851977",
+        "type": "UNIT_WARRIOR",
+        "coord": "37,15",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
       }
     ]
   },
   "recent_turns": [
     {
-      "turn": 32,
-      "win_prob": 0.0177,
-      "actions": 11,
+      "turn": 30,
+      "win_prob": 0.0204,
+      "actions": 14,
       "blockers": 1,
       "ended": true,
-      "ms": 1100.57
+      "ms": 1378.23
+    },
+    {
+      "turn": 31,
+      "win_prob": 0.021,
+      "actions": 19,
+      "blockers": 4,
+      "ended": true,
+      "ms": 3626.2
+    },
+    {
+      "turn": 32,
+      "win_prob": 0.0224,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1301.07
     },
     {
       "turn": 33,
-      "win_prob": 0.0177,
+      "win_prob": 0.0222,
       "actions": 11,
-      "blockers": 1,
+      "blockers": 0,
       "ended": true,
-      "ms": 1217.94
+      "ms": 1153.58
     },
     {
       "turn": 34,
-      "win_prob": 0.0193,
-      "actions": 10,
+      "win_prob": 0.0221,
+      "actions": 16,
       "blockers": 1,
       "ended": true,
-      "ms": 1110.81
+      "ms": 1946.11
     },
     {
       "turn": 35,
-      "win_prob": 0.019,
-      "actions": 9,
+      "win_prob": 0.0235,
+      "actions": 13,
       "blockers": 0,
       "ended": true,
-      "ms": 1436.52
+      "ms": 1260.87
     },
     {
       "turn": 36,
-      "win_prob": 0.019,
-      "actions": 11,
+      "win_prob": 0.0225,
+      "actions": 14,
       "blockers": 0,
       "ended": true,
-      "ms": 965.55
+      "ms": 1300.12
     },
     {
       "turn": 37,
-      "win_prob": 0.0191,
-      "actions": 11,
-      "blockers": 1,
+      "win_prob": 0.0223,
+      "actions": 15,
+      "blockers": 0,
       "ended": true,
-      "ms": 1133.4
+      "ms": 1468.32
     },
     {
       "turn": 38,
-      "win_prob": 0.0192,
-      "actions": 16,
-      "blockers": 4,
+      "win_prob": 0.0221,
+      "actions": 14,
+      "blockers": 0,
       "ended": true,
-      "ms": 1531.15
+      "ms": 1332.2
     },
     {
       "turn": 39,
-      "win_prob": 0.0197,
-      "actions": 11,
-      "blockers": 1,
-      "ended": true,
-      "ms": 1094.21
-    },
-    {
-      "turn": 40,
-      "win_prob": 0.0198,
-      "actions": 12,
-      "blockers": 0,
-      "ended": true,
-      "ms": 1105.78
-    },
-    {
-      "turn": 41,
-      "win_prob": 0.0215,
-      "actions": 46,
-      "blockers": 34,
+      "win_prob": 0.022,
+      "actions": 49,
+      "blockers": 35,
       "ended": false,
-      "ms": 4991.33
+      "ms": 5186.97
     }
   ],
   "lua_log_tail": [
@@ -262,7 +236,7 @@
     "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
   ],
   "extra": {
-    "remaining_blockers": "NOTIFICATION_CHOOSE_CITY_PRODUCTION(생산 품목 선택), NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_PRODUCTION(FirstEndTurnBlocking), ENDTURN_BLOCKING_UNITS(EndTurnBlocking), CHOOSE_PRODUCTION(LOC_CITY_NAME_KRAKOW)",
+    "remaining_blockers": "NOTIFICATION_CHOOSE_CITY_PRODUCTION(생산 품목 선택), NOTIFICATION_COMMAND_UNITS(유닛 명령), ENDTURN_BLOCKING_PRODUCTION(FirstEndTurnBlocking), ENDTURN_BLOCKING_UNITS(EndTurnBlocking), CHOOSE_PRODUCTION(LOC_CITY_NAME_BUDA)",
     "failed_actions": [],
     "last_actions": [
       "OK:city_set_production:build:65536:BUILDING_WATER_MILL:q0",
