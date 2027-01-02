@@ -1,0 +1,190 @@
+{
+  "run_id": "run_20270102_173816_g9",
+  "timestamp_utc": "2027-01-02T17:41:18.268495+00:00",
+  "reason": "GAME_OVER",
+  "turn": 47,
+  "live_diag": {
+    "meta": {
+      "turn": 47,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "112",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "237",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "379",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "454",
+        "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
+        "end_turn_blocking": "0",
+        "message": "유닛 진급 가능"
+      },
+      {
+        "id": "483",
+        "type": "NOTIFICATION_UNIT_CAPTURED",
+        "end_turn_blocking": "0",
+        "message": "유닛 생포"
+      },
+      {
+        "id": "491",
+        "type": "NOTIFICATION_UNIT_LOST",
+        "end_turn_blocking": "0",
+        "message": "유닛 처치됨"
+      },
+      {
+        "id": "492",
+        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
+        "end_turn_blocking": "0",
+        "message": "음반자 콩고 도시 총독 제거"
+      },
+      {
+        "id": "493",
+        "type": "NOTIFICATION_GOVERNOR_IDLE",
+        "end_turn_blocking": "0",
+        "message": "한가한 총독"
+      },
+      {
+        "id": "494",
+        "type": "NOTIFICATION_CAPITAL_LOST",
+        "end_turn_blocking": "0",
+        "message": "수도 점령함"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [
+      "EndGameMenu"
+    ],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_MBANZA_KONGO",
+        "pop": "3",
+        "bq_size": "1",
+        "bq_hash": "0",
+        "can_builder": "false"
+      }
+    ],
+    "ready_units": []
+  },
+  "recent_turns": [
+    {
+      "turn": 38,
+      "win_prob": 0.0186,
+      "actions": 18,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2760.8
+    },
+    {
+      "turn": 39,
+      "win_prob": 0.0186,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2324.18
+    },
+    {
+      "turn": 40,
+      "win_prob": 0.0186,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1969.74
+    },
+    {
+      "turn": 41,
+      "win_prob": 0.0181,
+      "actions": 17,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2596.33
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0181,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1936.59
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0183,
+      "actions": 19,
+      "blockers": 8,
+      "ended": true,
+      "ms": 2586.51
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0183,
+      "actions": 10,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1874.7
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0183,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 2041.81
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0182,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1116.19
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0182,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 955.72
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "victory_type": "DEFEAT_ELIMINATED"
+  }
+}

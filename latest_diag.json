@@ -1,11 +1,11 @@
 {
-  "run_id": "run_20270102_173429_g8",
-  "timestamp_utc": "2027-01-02T17:37:48.302923+00:00",
-  "reason": "RESIGNED_HOPELESS",
-  "turn": 50,
+  "run_id": "run_20270102_173816_g9",
+  "timestamp_utc": "2027-01-02T17:41:18.268495+00:00",
+  "reason": "GAME_OVER",
+  "turn": 47,
   "live_diag": {
     "meta": {
-      "turn": 50,
+      "turn": 47,
       "local_player_id": 0,
       "is_turn_active_complete": "false",
       "is_processing_messages": "false",
@@ -16,191 +16,156 @@
     "all_blocking": [],
     "notifications": [
       {
-        "id": "64",
+        "id": "112",
         "type": "NOTIFICATION_WONDER_COMPLETED",
         "end_turn_blocking": "0",
         "message": "불가사의 완료"
       },
       {
-        "id": "190",
+        "id": "237",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "379",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "454",
         "type": "NOTIFICATION_UNIT_PROMOTION_AVAILABLE",
         "end_turn_blocking": "0",
         "message": "유닛 진급 가능"
       },
       {
-        "id": "309",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "id": "483",
+        "type": "NOTIFICATION_UNIT_CAPTURED",
         "end_turn_blocking": "0",
-        "message": "불가사의 완료"
+        "message": "유닛 생포"
       },
       {
-        "id": "321",
-        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "id": "491",
+        "type": "NOTIFICATION_UNIT_LOST",
         "end_turn_blocking": "0",
-        "message": "불가사의 완료"
+        "message": "유닛 처치됨"
       },
       {
-        "id": "373",
-        "type": "NOTIFICATION_BARBARIANS_SIGHTED",
+        "id": "492",
+        "type": "NOTIFICATION_GOVERNOR_FORCED_REMOVAL_FROM_CITY",
         "end_turn_blocking": "0",
-        "message": "야만인 접근 중"
+        "message": "음반자 콩고 도시 총독 제거"
       },
       {
-        "id": "379",
-        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "id": "493",
+        "type": "NOTIFICATION_GOVERNOR_IDLE",
         "end_turn_blocking": "0",
-        "message": "새로운 시대 최초의 사회 제도"
+        "message": "한가한 총독"
       },
       {
-        "id": "380",
-        "type": "NOTIFICATION_CIVIC_DISCOVERED",
+        "id": "494",
+        "type": "NOTIFICATION_CAPITAL_LOST",
         "end_turn_blocking": "0",
-        "message": "정치 철학이(가) 연구 완료"
-      },
-      {
-        "id": "391",
-        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
-        "end_turn_blocking": "0",
-        "message": "첫 1단계 정부"
+        "message": "수도 점령함"
       }
     ],
     "open_diplo_sessions": [],
     "visible_popups": [
-      "WorldCongressIntro"
+      "EndGameMenu"
     ],
     "cities": [
       {
         "id": "65536",
-        "name": "LOC_CITY_NAME_ULUNDI",
-        "pop": "2",
+        "name": "LOC_CITY_NAME_MBANZA_KONGO",
+        "pop": "3",
         "bq_size": "1",
-        "bq_hash": "-798712536",
-        "can_builder": "true"
+        "bq_hash": "0",
+        "can_builder": "false"
       }
     ],
-    "ready_units": [
-      {
-        "id": "917504",
-        "type": "UNIT_SETTLER",
-        "coord": "8,10",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "983041",
-        "type": "UNIT_WARRIOR",
-        "coord": "8,10",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "1225574625"
-      },
-      {
-        "id": "262146",
-        "type": "UNIT_BUILDER",
-        "coord": "11,14",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      },
-      {
-        "id": "655363",
-        "type": "UNIT_SETTLER",
-        "coord": "10,11",
-        "moves": "2",
-        "ready_to_select": "false",
-        "activity": "75236491"
-      },
-      {
-        "id": "786439",
-        "type": "UNIT_ARCHER",
-        "coord": "13,14",
-        "moves": "1",
-        "ready_to_select": "true",
-        "activity": "1797587246"
-      }
-    ]
+    "ready_units": []
   },
   "recent_turns": [
     {
-      "turn": 41,
-      "win_prob": 0.0185,
-      "actions": 11,
+      "turn": 38,
+      "win_prob": 0.0186,
+      "actions": 18,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2760.8
+    },
+    {
+      "turn": 39,
+      "win_prob": 0.0186,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2324.18
+    },
+    {
+      "turn": 40,
+      "win_prob": 0.0186,
+      "actions": 14,
       "blockers": 1,
       "ended": true,
-      "ms": 1410.0
+      "ms": 1969.74
+    },
+    {
+      "turn": 41,
+      "win_prob": 0.0181,
+      "actions": 17,
+      "blockers": 5,
+      "ended": true,
+      "ms": 2596.33
     },
     {
       "turn": 42,
-      "win_prob": 0.0183,
-      "actions": 8,
-      "blockers": 0,
-      "ended": true,
-      "ms": 562.11
-    },
-    {
-      "turn": 43,
       "win_prob": 0.0181,
-      "actions": 8,
-      "blockers": 0,
-      "ended": true,
-      "ms": 628.33
-    },
-    {
-      "turn": 44,
-      "win_prob": 0.018,
-      "actions": 11,
-      "blockers": 2,
-      "ended": true,
-      "ms": 1141.18
-    },
-    {
-      "turn": 45,
-      "win_prob": 0.0178,
-      "actions": 11,
-      "blockers": 0,
-      "ended": true,
-      "ms": 792.73
-    },
-    {
-      "turn": 46,
-      "win_prob": 0.0178,
-      "actions": 9,
-      "blockers": 0,
-      "ended": true,
-      "ms": 754.41
-    },
-    {
-      "turn": 47,
-      "win_prob": 0.0179,
-      "actions": 9,
-      "blockers": 0,
-      "ended": true,
-      "ms": 726.36
-    },
-    {
-      "turn": 48,
-      "win_prob": 0.018,
       "actions": 12,
       "blockers": 1,
       "ended": true,
-      "ms": 1124.38
+      "ms": 1936.59
     },
     {
-      "turn": 49,
+      "turn": 43,
       "win_prob": 0.0183,
-      "actions": 13,
-      "blockers": 2,
+      "actions": 19,
+      "blockers": 8,
       "ended": true,
-      "ms": 2377.53
+      "ms": 2586.51
     },
     {
-      "turn": 50,
-      "win_prob": 0.0182,
-      "actions": 19,
-      "blockers": 6,
+      "turn": 44,
+      "win_prob": 0.0183,
+      "actions": 10,
+      "blockers": 1,
       "ended": true,
-      "ms": 1646.69
+      "ms": 1874.7
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0183,
+      "actions": 12,
+      "blockers": 1,
+      "ended": true,
+      "ms": 2041.81
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0182,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1116.19
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0182,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 955.72
     }
   ],
   "lua_log_tail": [
@@ -220,6 +185,6 @@
   ],
   "extra": {
     "won": false,
-    "reason": "RESIGNED_HOPELESS(T50, P=1.8% x6T)"
+    "victory_type": "DEFEAT_ELIMINATED"
   }
 }
