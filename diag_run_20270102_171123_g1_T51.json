@@ -1,0 +1,249 @@
+{
+  "run_id": "run_20270102_171123_g1",
+  "timestamp_utc": "2027-01-02T17:14:58.208051+00:00",
+  "reason": "RESIGNED_HOPELESS",
+  "turn": 51,
+  "live_diag": {
+    "meta": {
+      "turn": 51,
+      "local_player_id": 0,
+      "is_turn_active_complete": "false",
+      "is_processing_messages": "false",
+      "ui_can_end_turn": "true",
+      "interface_mode": "SELECTION"
+    },
+    "first_blocking": "NO_ENDTURN_BLOCKING",
+    "all_blocking": [],
+    "notifications": [
+      {
+        "id": "211",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "312",
+        "type": "NOTIFICATION_WONDER_COMPLETED",
+        "end_turn_blocking": "0",
+        "message": "불가사의 완료"
+      },
+      {
+        "id": "450",
+        "type": "NOTIFICATION_VOLCANO_ERUPTS_SEV2",
+        "end_turn_blocking": "0",
+        "message": "매우 거대한 화산 폭발!"
+      },
+      {
+        "id": "452",
+        "type": "NOTIFICATION_CITYSTATE_QUEST_GIVEN",
+        "end_turn_blocking": "0",
+        "message": "새 도시 국가 퀘스트"
+      },
+      {
+        "id": "453",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "새로운 시대 최초의 사회 제도"
+      },
+      {
+        "id": "454",
+        "type": "NOTIFICATION_CIVIC_DISCOVERED",
+        "end_turn_blocking": "0",
+        "message": "정치 철학이(가) 연구 완료"
+      },
+      {
+        "id": "468",
+        "type": "NOTIFICATION_PRIDE_MOMENT_RECORDED",
+        "end_turn_blocking": "0",
+        "message": "첫 1단계 정부"
+      }
+    ],
+    "open_diplo_sessions": [],
+    "visible_popups": [],
+    "cities": [
+      {
+        "id": "65536",
+        "name": "LOC_CITY_NAME_TENOCHTITLAN",
+        "pop": "3",
+        "bq_size": "1",
+        "bq_hash": "806902947",
+        "can_builder": "true"
+      },
+      {
+        "id": "131073",
+        "name": "LOC_CITY_NAME_XOCHICALCO",
+        "pop": "2",
+        "bq_size": "1",
+        "bq_hash": "806902947",
+        "can_builder": "true"
+      }
+    ],
+    "ready_units": [
+      {
+        "id": "851968",
+        "type": "UNIT_ARCHER",
+        "coord": "43,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "131073",
+        "type": "UNIT_AZTEC_EAGLE_WARRIOR",
+        "coord": "42,21",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "262146",
+        "type": "UNIT_BUILDER",
+        "coord": "44,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "327683",
+        "type": "UNIT_SLINGER",
+        "coord": "44,18",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "983046",
+        "type": "UNIT_SETTLER",
+        "coord": "43,20",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "1048583",
+        "type": "UNIT_SETTLER",
+        "coord": "44,21",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      },
+      {
+        "id": "655368",
+        "type": "UNIT_ARCHER",
+        "coord": "43,21",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "-793848223"
+      },
+      {
+        "id": "917514",
+        "type": "UNIT_BUILDER",
+        "coord": "43,21",
+        "moves": "2",
+        "ready_to_select": "false",
+        "activity": "75236491"
+      }
+    ]
+  },
+  "recent_turns": [
+    {
+      "turn": 41,
+      "win_prob": 0.018,
+      "actions": 13,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1843.06
+    },
+    {
+      "turn": 42,
+      "win_prob": 0.0178,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1905.98
+    },
+    {
+      "turn": 43,
+      "win_prob": 0.0179,
+      "actions": 14,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1945.23
+    },
+    {
+      "turn": 44,
+      "win_prob": 0.0181,
+      "actions": 19,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2476.41
+    },
+    {
+      "turn": 45,
+      "win_prob": 0.0182,
+      "actions": 17,
+      "blockers": 4,
+      "ended": true,
+      "ms": 2268.74
+    },
+    {
+      "turn": 46,
+      "win_prob": 0.0196,
+      "actions": 11,
+      "blockers": 0,
+      "ended": true,
+      "ms": 690.55
+    },
+    {
+      "turn": 47,
+      "win_prob": 0.0196,
+      "actions": 12,
+      "blockers": 0,
+      "ended": true,
+      "ms": 730.26
+    },
+    {
+      "turn": 48,
+      "win_prob": 0.0195,
+      "actions": 13,
+      "blockers": 0,
+      "ended": true,
+      "ms": 820.42
+    },
+    {
+      "turn": 50,
+      "win_prob": 0.0193,
+      "actions": 16,
+      "blockers": 1,
+      "ended": true,
+      "ms": 1343.53
+    },
+    {
+      "turn": 51,
+      "win_prob": 0.0193,
+      "actions": 22,
+      "blockers": 10,
+      "ended": true,
+      "ms": 3737.3
+    }
+  ],
+  "lua_log_tail": [
+    "DebugHotloadCache: GameDebug initialized!",
+    "Test: Test.LUA loaded!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "FrontEnd: Failed to determine graphics device capabilities. User was informed.",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "Mods: Failed to create mods browser search context!",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true",
+    "JoiningRoom: OnFinishedGameplayContentConfigure() g_waitingForContentConfigure=true"
+  ],
+  "extra": {
+    "won": false,
+    "reason": "RESIGNED_HOPELESS(T51, P=1.9% x6T)"
+  }
+}
