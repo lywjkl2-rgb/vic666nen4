@@ -133,11 +133,36 @@ def find_civ6_hwnd() -> int:
     return found_hwnd
 
 
+def _focus_window_win32(user32: Any, kernel32: Any | None, hwnd: int) -> None:
+    """Reliably bring `hwnd` to foreground on Windows 11 even when called from PowerShell."""
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, _SW_RESTORE)
+        time.sleep(0.2)
+    fg_hwnd = int(user32.GetForegroundWindow())
+    if fg_hwnd == hwnd:
+        return
+    attached = False
+    fg_tid = 0
+    cur_tid = 0
+    try:
+        if kernel32 is not None and fg_hwnd:
+            fg_tid = int(user32.GetWindowThreadProcessId(fg_hwnd, None))
+            cur_tid = int(kernel32.GetCurrentThreadId())
+            if fg_tid and cur_tid and fg_tid != cur_tid:
+                attached = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        if attached and fg_tid and cur_tid:
+            user32.AttachThreadInput(cur_tid, fg_tid, False)
+    time.sleep(0.15)
+
+
 def try_click_civ6_begin_game(
     *,
     attempt: int = 0,
     allow_foreground_if_idle: bool = True,
-    min_idle_s: float = 5.0,
+    min_idle_s: float = 3.0,
 ) -> tuple[bool, str]:
     """Send a click to Civilization VI's LoadScreen 'Begin Game' button on Windows 11.
 
@@ -150,6 +175,7 @@ def try_click_civ6_begin_game(
     user32 = _win32_user32()
     if user32 is None:
         return False, "non_windows"
+    kernel32 = _win32_kernel32()
 
     _ensure_dpi_aware(user32)
     hwnd = find_civ6_hwnd()
@@ -175,10 +201,10 @@ def try_click_civ6_begin_game(
     ch = int(rect.bottom - rect.top)
     points = compute_begin_game_points(cw, ch)
     if not points:
-        # Minimized window has 0x0 client rect — only restore if user is idle and attempt >= 2.
+        # Minimized window has 0x0 client rect — only restore if user is idle and attempt >= 1.
         if (
             allow_foreground_if_idle
-            and attempt >= 2
+            and attempt >= 1
             and user32.IsIconic(hwnd)
             and get_user_idle_seconds() >= min_idle_s
         ):
@@ -209,18 +235,13 @@ def try_click_civ6_begin_game(
     is_fg = int(user32.GetForegroundWindow()) == hwnd
     idle_s = get_user_idle_seconds()
     should_phys_click = is_fg or (
-        allow_foreground_if_idle and attempt >= 2 and idle_s >= min_idle_s
+        allow_foreground_if_idle and attempt >= 1 and idle_s >= min_idle_s
     )
     if not should_phys_click:
         return True, f"postmessage:{cx},{cy}(idle={idle_s:.1f}s)"
 
     if not is_fg:
-        if user32.IsIconic(hwnd):
-            user32.ShowWindow(hwnd, _SW_RESTORE)
-            time.sleep(0.2)
-        user32.SetForegroundWindow(hwnd)
-        time.sleep(0.15)
-        # Re-read client rect after restore
+        _focus_window_win32(user32, kernel32, hwnd)
         if user32.GetClientRect(hwnd, ctypes.byref(rect)):
             cw = int(rect.right - rect.left)
             ch = int(rect.bottom - rect.top)

@@ -131,16 +131,26 @@
       - `WORLD_CONGRESS_RESULTS:<nid>` 전용 해제기를 신설해 해당 알림(`NotificationManager.Dismiss`) 및 모든 차단형 세계 의회 알림 정리 + `WORLD_CONGRESS_LOOKED_AT_RESULTS` / `WORLD_CONGRESS_LOOKED_AT_AVAILABLE` 호출 + 결과 팝업 정리를 일괄 수행.
       - 일반 `DismissPopupAction`이 `BLOCKING_<숫자>`(음수 해시 `-138271579` 포함)를 파싱해 `FindEndTurnBlocking(bt)` 및 일치 알림을 전부 해제하도록 보강하고, AI 턴 대기 루프(`mvp_runner.py`)도 `BLOCKING_*`을 즉시 감지해 해제하도록 연결.
 
-29. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
+29. **로딩 화면 45초 교착(`Win32=NONE`) 근본 해결 & Windows 11 포커스 잠금(`AttachThreadInput`) 해제** ([`cli.py`](../src/vic6/cli.py), [`live_bridge.py`](../src/vic6/bridge/live_bridge.py), [`win32_loadscreen.py`](../src/vic6/bridge/win32_loadscreen.py))
+    - **원인**: 재시작 후 대기 로그가 정확히 44~45초 간격(`31초 → 75초 → 120초 → 164초 → 209초`)으로 **`Win32=NONE`**을 찍으며 멈춰 있던 원인은, 지도자 소개 로딩 화면(`LoadScreen`)이 떠 있는 동안 문명 6가 `InGame` Lua 엔진을 일시정지시켜 두기 때문입니다. 기존 `_wait_for_match_ready()`는 Win32 클릭을 호출하기 **직전에** `try_dismiss_load_screen()`(`InGame`/`Main State` 각 5초 타임아웃 = 10초)과 `capture_state()`(**30초 타임아웃**)를 먼저 호출해 버렸고, 44.5초 만에 타임아웃 예외로 빠져나가면서 **`try_click_civ6_begin_game()` 줄에 단 한 번도 도달하지 못했습니다.**
+    - **수정**:
+      - `live_bridge.py`: `get_current_turn(timeout=2.5)` 초고속 프로브를 추가하고, `try_dismiss_load_screen()`이 절대 `InGame`/`Main State`를 찔러 10초씩 묶이지 않도록 실제 `LoadScreen`/`FrontEnd` 상태가 노출될 때만 조회하게 제한.
+      - `cli.py`: 대기 루프를 30초 `capture_state()` 대신 **5ms `LSQ:` 상태 확인 + 2.5초 `get_current_turn(timeout=2.5)`**로 전면 교체. `InGame` 상태가 `LSQ:`에 나타난 뒤 6초(페이드인 대기)가 지나고 `InGame`이 모달 `LoadScreen` 뒤에서 응답을 멈추면 소켓을 깔끔히 재초기화하고 **즉시 `try_click_civ6_begin_game()`을 실행** (`vic6 play`를 로딩 화면에서 바로 켰을 때도 동일하게 진입). 대기 로그에 `InGame=YES/NO` 표시 추가.
+      - `win32_loadscreen.py`: Windows 11에서 백그라운드 PowerShell이 단순 `SetForegroundWindow`를 부르면 작업표시줄만 깜빡이고 창이 앞으로 안 올라오는 제한을 **`AttachThreadInput` + `BringWindowToTop` + `SetForegroundWindow`**(`_focus_window_win32`)로 정식 해결. 유휴 기준 `5초 → 3초`, 직접 클릭 진입을 `attempt >= 1`(2회차 시도, 약 10초 시점)로 단축.
+
+30. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
     - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **67/67 전체 통과**.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **45초 타임아웃 교착(`capture_state()` Deadlock)**: '게임 시작' 버튼이 떠 있는 동안 문명 6는 아직 게임 안쪽(`InGame`)에 대답을 안 해 주는데, 봇이 "버튼 누르기 전에 일단 맵 전체부터 스캔해 볼게!" 하고 30초 동안 하염없이 기다리다 에러로 돌아가는 바람에 정작 버튼 누르는 코드에 영영 도달하지 못했던 버그입니다.
+- **`LSQ:` 상태 목록 조회 (`refresh_states`)**: 게임 안쪽에 무거운 명령을 보내지 않고, FireTuner 접수처에 "지금 문명 6에 어떤 방(Lua 상태)들이 열려 있어요?"라고 0.005초 만에 명단만 훑어보는 초경량 확인 방식입니다. 맵 생성이 끝나면 이 명단에 `InGame`이 딱 나타납니다.
+- **Windows 11 `AttachThreadInput` 포커스 잠금 해제**: Windows 11은 백그라운드 터미널(PowerShell)이 다른 프로그램 창(문명 6)을 함부로 맨 앞으로 끌어오지 못하도록 `SetForegroundWindow`를 막아 둡니다. 현재 활성 창의 입력 스레드에 잠깐 연결(`AttachThreadInput`)했다가 문명 6를 앞으로 올리고 즉시 연결을 끊는 Windows 공식 기법으로, 사용자가 3초 이상 자리를 비웠을 때 확실하게 '게임 시작'을 누르게 해 줍니다.
 - **`NOTIFICATION_WORLD_CONGRESS_RESULTS` & `BLOCKING_-138271579`**: 세계 의회 투표가 끝나고 각 문명의 투표 결과가 발표될 때 문명 6 확장팩(Gathering Storm)이 띄우는 결과 확인 알림입니다. `-138271579`는 확장팩에서 추가된 이 블로커의 내부 숫자 해시(음수 ID)로, 이를 확인·닫기(`Dismiss`)하기 전까지 다음 턴으로 넘어가지 않습니다.
 - **FrontEnd UI 격리 vs Win32 `HWND` 자동 클릭**: 문명 6는 메인 메뉴·로딩 화면(`FrontEnd`)과 실제 게임 화면(`InGame`)이 서로 다른 방에 격리되어 있어서 `InGame` 쪽 FireTuner에서는 로딩 화면 버튼을 직접 누를 수 없습니다. 대신 Windows 11이 관리하는 문명 6 창 고유 번호(`HWND`)를 찾아 `'게임 시작'` 버튼 위치에 클릭 신호를 직접 보내는 방식으로 해결했습니다.
-- **유휴 감지(`GetLastInputInfo`) & 2단계 안전 클릭**: 노트북으로 다른 작업 중일 때 갑자기 문명 6 창이 튀어나와 마우스를 뺏지 않도록, Windows의 마지막 키보드·마우스 입력 시각(`GetLastInputInfo`)을 확인해 **5초 이상 자리를 비웠거나 문명 6 창을 보고 있을 때만** 실제 클릭을 수행하고 원래 커서 자리로 되돌려 놓는 안전장치입니다.
+- **유휴 감지(`GetLastInputInfo`) & 2단계 안전 클릭**: 노트북으로 다른 작업 중일 때 갑자기 문명 6 창이 튀어나와 마우스를 뺏지 않도록, Windows의 마지막 키보드·마우스 입력 시각(`GetLastInputInfo`)을 확인해 **3초 이상 자리를 비웠거나 문명 6 창을 보고 있을 때만** 실제 클릭을 수행하고 원래 커서 자리로 되돌려 놓는 안전장치입니다.
 - **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
 - **중복 생산 요청(Duplicate `VALUE_EXCLUSIVE` Batch) & 중복 제거(Deduplication)**: 한 도시의 생산이 비면 문명 6가 알림·공식 블로커·도시별 블로커 3개를 동시에 띄우는데, 터보 모드에서 이 3개를 모두 "지금 대기열을 비우고 이걸로 덮어써라(`VALUE_EXCLUSIVE`)" 명령으로 한꺼번에 보내면 서로 덮어쓰거나 헛돌 수 있어, 도시당 딱 1번만 깔끔히 보내도록 묶은 처리입니다.
 - **생산 회전 에스컬레이션(Production Escalation)**: 1차로 시킨 건물·유닛 생산이 어떤 특수 조건 때문에 씹혀서 도시가 계속 비어 있으면, 똑같은 걸 3번 더 시키는 대신 **건설자 → 정찰병 → 전사**처럼 무조건 뽑을 수 있는 품목으로 차례대로 갈아타서 탈출하는 안전장치입니다.
@@ -161,8 +171,9 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 이번 T50 수정은 **투표소에서 투표(세계 의회)까지 마치고 나왔는데, 문 앞 게시판에 붙은 '개표 결과 확인서'(`NOTIFICATION_WORLD_CONGRESS_RESULTS`)를 보고 "아, 또 투표해야 하나?" 하고 투표함만 두드리다 못 나가던 실수를 고친 것**입니다.  
-이제는 개표 결과 알림을 보는 즉시 **확인 도장(`Dismiss` + `WORLD_CONGRESS_LOOKED_AT_RESULTS`)**을 찍고 나오며, 확장팩에 숨어 있는 이름 없는 숫자 코드(`BLOCKING_-138271579` 등)가 뜨더라도 그 번호에 해당하는 알림을 찾아 자동으로 닫아 줍니다.
+비유하자면 방금까지 `Win32=NONE`으로 45초마다 멈춰 있던 상황은 **문이 잠긴 가게 앞에서 "초인종('게임 시작')을 누르기 전에 일단 안에 전화를 걸어 손님이 몇 명인지 물어보고 누르자"고 45초 동안 통화음만 듣다가 끊어져서 정작 초인종은 한 번도 못 누른 셈**이었습니다.  
+이제는 가게 불이 켜진 것(`InGame=YES`)만 확인하고 2.5초 전화해 보고 안 받으면 **곧바로 문명 6 창을 깨워 초인종('게임 시작')을 꾹 누르도록** 고쳤습니다.
+
 
 
 

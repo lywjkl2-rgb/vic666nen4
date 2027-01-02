@@ -226,6 +226,7 @@ def play(
     ) -> bool:
         start_t = time.monotonic()
         last_log_t = start_t
+        ingame_seen_since: float | None = None
         clicked_announced = False
         win32_attempts = 0
         last_click_detail = "NONE"
@@ -237,6 +238,8 @@ def play(
             try:
                 if not live_bridge.client.is_connected:
                     live_bridge.connect()
+                states = live_bridge.client.refresh_states()
+                has_ingame = "InGame" in states.values()
                 ls_status = live_bridge.try_dismiss_load_screen()
                 if ls_status == "CLICKED":
                     if not clicked_announced:
@@ -245,41 +248,61 @@ def play(
                         )
                         clicked_announced = True
                     time.sleep(1.5)
-                st = live_bridge.capture_state()
-                pr = live_bridge.probe_blockers()
-                turn_ok = (st.turn <= 2) if require_early_turn else (st.turn >= 1)
-                if turn_ok:
-                    # Dismiss any Turn-1 InGame intro modal (e.g. ExpansionIntro) blocking turn_ready.
-                    has_ingame_popup = any(
-                        b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP"
-                        for b in pr.blockers
-                    )
-                    if not pr.turn_ready and has_ingame_popup:
-                        for b in pr.blockers:
-                            if b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP":
-                                live_bridge.execute(
-                                    DismissPopupAction(popup_name=f"CINEMATIC_POPUP:{b.message}")
-                                )
-                        time.sleep(0.5)
+
+                if has_ingame:
+                    if ingame_seen_since is None:
+                        ingame_seen_since = time.monotonic()
+                    # Fast 2.5s turn probe (never hang 30s in capture_state while LoadScreen is modal!).
+                    ingame_responsive = False
+                    cur_turn = -1
+                    try:
+                        cur_turn = live_bridge.get_current_turn(timeout=2.5)
+                        ingame_responsive = cur_turn >= 1
+                    except (FireTunerError, OSError, TimeoutError):
+                        # InGame Lua is paused behind modal FrontEnd LoadScreen -> reset socket cleanly!
+                        live_bridge.close()
+                        ingame_responsive = False
+
+                    turn_ok = (1 <= cur_turn <= 2) if require_early_turn else (cur_turn >= 1)
+                    if ingame_responsive and turn_ok:
                         pr = live_bridge.probe_blockers()
-                    if pr.turn_ready:
-                        return True
-                    # Map is 100% loaded (units spawned, InGame active) but FrontEnd LoadScreen is waiting
-                    # for the '게임 시작' button click -> trigger safe Windows 11 auto-click!
-                    if st.my_units and not has_ingame_popup:
+                        has_ingame_popup = any(
+                            b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP"
+                            for b in pr.blockers
+                        )
+                        if not pr.turn_ready and has_ingame_popup:
+                            for b in pr.blockers:
+                                if b.source == "STATE_BLOCKER" and b.blocker_type == "CINEMATIC_POPUP":
+                                    live_bridge.execute(
+                                        DismissPopupAction(popup_name=f"CINEMATIC_POPUP:{b.message}")
+                                    )
+                            time.sleep(0.5)
+                            pr = live_bridge.probe_blockers()
+                        if pr.turn_ready:
+                            return True
+
+                    # InGame context has loaded (map generation finished, '게임 시작' button is visible),
+                    # wait 6s for fade-in then click '게임 시작' via Windows 11 Win32!
+                    if (
+                        ingame_seen_since is not None
+                        and (time.monotonic() - ingame_seen_since) >= 6.0
+                        and (not ingame_responsive or turn_ok)
+                    ):
                         sent, detail = try_click_civ6_begin_game(attempt=win32_attempts)
                         win32_attempts += 1
                         last_click_detail = detail
                         if sent and not clicked_announced:
                             click.echo(
-                                f"  [로딩 화면 자동 클릭] 맵 로딩 완료 감지 → '게임 시작' 버튼 클릭 전송 ({detail})"
+                                f"  [로딩 화면 자동 클릭] 맵 로딩 완료 감지 → '게임 시작' 클릭 전송 ({detail})"
                             )
                             clicked_announced = True
                         elif sent and detail.startswith("foreground_click:"):
                             click.echo(
-                                f"  [로딩 화면 자동 클릭] 유휴 상태 확인 → '게임 시작' 직접 클릭 완료 ({detail})"
+                                f"  [로딩 화면 자동 클릭] '게임 시작' 직접 클릭 완료 ({detail})"
                             )
-                        time.sleep(1.0)
+                        time.sleep(1.5)
+                else:
+                    ingame_seen_since = None
             except (FireTunerError, OSError, TimeoutError):
                 try:
                     live_bridge.close()
@@ -289,9 +312,10 @@ def play(
             now = time.monotonic()
             if now - last_log_t >= 30.0:
                 last_log_t = now
+                ig_tag = "InGame=YES" if ingame_seen_since is not None else "InGame=NO"
                 click.echo(
                     f"  [새 판 로딩 대기 중] {int(now - start_t)}초 경과 "
-                    f"(LoadScreen={ls_status}, Win32={last_click_detail}) — 자동 진입 대기 중 (Ctrl+C로 중단)"
+                    f"({ig_tag}, LoadScreen={ls_status}, Win32={last_click_detail}) — 자동 진입 대기 중 (Ctrl+C로 중단)"
                 )
             time.sleep(2.0)
 
@@ -299,9 +323,21 @@ def play(
     try:
         bridge.connect()
         # If launched while sitting on Civ 6's Leader Loading Screen, auto-click Begin Game & wait!
-        if bridge.try_dismiss_load_screen() in ("CLICKED", "WAITING") or (
-            bridge.client.ingame_state_index is None
-        ):
+        needs_load_wait = (
+            bridge.try_dismiss_load_screen() in ("CLICKED", "WAITING")
+            or bridge.client.ingame_state_index is None
+        )
+        if not needs_load_wait:
+            try:
+                startup_turn = bridge.get_current_turn(timeout=2.5)
+                if startup_turn < 1 or (
+                    startup_turn <= 2 and not bridge.probe_blockers().turn_ready
+                ):
+                    needs_load_wait = True
+            except (FireTunerError, OSError, TimeoutError):
+                bridge.close()
+                needs_load_wait = True
+        if needs_load_wait:
             click.echo("  [로딩 화면 감지] '게임 시작' 자동 클릭 및 1턴 진입 대기 중...")
             if not _wait_for_match_ready(
                 bridge,

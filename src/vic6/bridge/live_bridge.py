@@ -316,11 +316,12 @@ class LiveFireTunerBridge:
         raw = self.client.eval_lua(_GAME_OVER_PROBE_LUA, state_name="InGame")
         return parse_game_over_wire(raw)
 
-    def get_current_turn(self) -> int:
+    def get_current_turn(self, *, timeout: float | None = None) -> int:
         """Ultra-fast (~2ms) turn-number read to avoid full-map scans while AI civs move."""
         raw = self.client.eval_lua(
-            "print('__VIC6_TURN__|' .. tostring((Game.GetCurrentGameTurn and Game.GetCurrentGameTurn()) or -1))\n",
+            "print('__VIC6_TURN__|' .. tostring((Game and Game.GetCurrentGameTurn and Game.GetCurrentGameTurn()) or -1))\n",
             state_name="InGame",
+            timeout=timeout,
         )
         for line in raw.splitlines():
             s = line.strip()
@@ -355,32 +356,26 @@ class LiveFireTunerBridge:
         return "__VIC6_RESTART__|OK" in raw
 
     def try_dismiss_load_screen(self) -> str:
-        """Auto-click Civ 6's Leader Loading Screen 'Begin Game' (`ActivateButton`) once ready.
-
-        Returns:
-            - `'CLICKED'`: `ActivateButton` was visible & enabled and has been clicked.
-            - `'WAITING'`: `LoadScreen` is present, still generating map (`ActivateButton` hidden/disabled).
-            - `'NONE'`: Not currently on a detectable load screen.
-        """
-        load_lua = build_load_screen_dismiss_lua()
+        """Auto-click Civ 6's LoadScreen `ActivateButton` via Lua ONLY if a LoadScreen/FrontEnd state is exposed."""
         try:
             states = self.client.refresh_states()
         except Exception:
             states = dict(self.client.lua_states)
         state_names = list(states.values())
         candidates: list[str] = []
-        # Prioritize any Lua state named LoadScreen (exact or substring), then FrontEnd / InGame / Main State.
+        # Never probe InGame/Main State here (InGame hangs while FrontEnd LoadScreen is modal!).
         for name in state_names:
-            if "loadscreen" in name.lower() and name not in candidates:
+            low = name.lower()
+            if ("loadscreen" in low or low == "frontend") and name not in candidates:
                 candidates.append(name)
-        for fallback in ("FrontEnd", "InGame", "Main State"):
-            if fallback in state_names and fallback not in candidates:
-                candidates.append(fallback)
+        if not candidates:
+            return "NONE"
 
+        load_lua = build_load_screen_dismiss_lua()
         saw_waiting = False
         for sname in candidates:
             try:
-                raw = self.client.eval_lua(load_lua, state_name=sname, timeout=5.0)
+                raw = self.client.eval_lua(load_lua, state_name=sname, timeout=2.5)
             except Exception:
                 continue
             if "__VIC6_LOADSCREEN__|CLICKED" in raw:
