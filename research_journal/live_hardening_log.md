@@ -125,13 +125,20 @@
       - FireTuner로 **맵 로딩 완료 시점**(`st.turn <= 2` & `len(st.my_units) >= 1` & `turn_ready == False` & `InGame` 팝업 0개)을 100% 정확히 감지한 직후, Windows 11 표준 `user32` Win32 API로 Civ 6 창(`HWND`)의 `'게임 시작'` 버튼 좌표(실측 비율 `x=38.44%, y=84.31%`, DPI Per-Monitor V2 보정)에 자동 클릭을 전달합니다.
       - **2단계 안전 클릭**: 1단계는 포커스·마우스를 전혀 건드리지 않는 백그라운드 `PostMessageW`를 먼저 시도하고, DirectX가 백그라운드 클릭을 무시할 경우 **문명 6 창이 이미 활성 상태이거나 사용자가 5초 이상 자리를 비운 유휴 상태(`GetLastInputInfo() >= 5s`)일 때만** 문명 6 창에 물리 클릭을 전달한 뒤 원래 커서 위치로 즉시 복원합니다.
 
-28. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
-    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **66/66 전체 통과**.
+28. **T50 실게임 정지 수정: 세계 의회 결과 알림(`NOTIFICATION_WORLD_CONGRESS_RESULTS`) & 숫자 해시 블로커(`BLOCKING_-138271579`) 자동 해제** ([`blocker_resolver.py`](../src/vic6/bridge/blocker_resolver.py), [`action_compiler.py`](../src/vic6/bridge/action_compiler.py), [`mvp_runner.py`](../src/vic6/engine/mvp_runner.py))
+    - **원인**: 온라인 50턴(`run_20270102_071627_g1`)에서 세계 의회 소개창 닫기와 투표 제출까지 모두 통과한 뒤, 투표 결과가 집계되어 돌아오는 시점에 **`NOTIFICATION_WORLD_CONGRESS_RESULTS`**(알림 ID `334`, 차단 해시 `-138271579`)가 떴습니다. 기존 `blocker_resolver.py`가 `WORLD_CONGRESS` 문자열만 보고 이를 투표 단계(`WORLD_CONGRESS_SESSION`)로 오분류해 알림 `334`를 닫지 못했고, 확장팩 숫자 해시 `BLOCKING_-138271579`도 `EndTurnBlockingTypes[pName]`에서 `nil`이 되어 해제가 누락됐습니다.
+    - **수정**:
+      - `WORLD_CONGRESS_RESULTS:<nid>` 전용 해제기를 신설해 해당 알림(`NotificationManager.Dismiss`) 및 모든 차단형 세계 의회 알림 정리 + `WORLD_CONGRESS_LOOKED_AT_RESULTS` / `WORLD_CONGRESS_LOOKED_AT_AVAILABLE` 호출 + 결과 팝업 정리를 일괄 수행.
+      - 일반 `DismissPopupAction`이 `BLOCKING_<숫자>`(음수 해시 `-138271579` 포함)를 파싱해 `FindEndTurnBlocking(bt)` 및 일치 알림을 전부 해제하도록 보강하고, AI 턴 대기 루프(`mvp_runner.py`)도 `BLOCKING_*`을 즉시 감지해 해제하도록 연결.
+
+29. **회귀 테스트 검증** ([`test_firetuner_e2e.py`](../tests/test_firetuner_e2e.py), [`test_win11_and_telemetry.py`](../tests/test_win11_and_telemetry.py))
+    - `ruff check` 0오류, `mypy` 55개 파일 0오류, `pytest` **67/67 전체 통과**.
 
 ---
 
 ## 2. 💡 용어 쉬운 풀이
 
+- **`NOTIFICATION_WORLD_CONGRESS_RESULTS` & `BLOCKING_-138271579`**: 세계 의회 투표가 끝나고 각 문명의 투표 결과가 발표될 때 문명 6 확장팩(Gathering Storm)이 띄우는 결과 확인 알림입니다. `-138271579`는 확장팩에서 추가된 이 블로커의 내부 숫자 해시(음수 ID)로, 이를 확인·닫기(`Dismiss`)하기 전까지 다음 턴으로 넘어가지 않습니다.
 - **FrontEnd UI 격리 vs Win32 `HWND` 자동 클릭**: 문명 6는 메인 메뉴·로딩 화면(`FrontEnd`)과 실제 게임 화면(`InGame`)이 서로 다른 방에 격리되어 있어서 `InGame` 쪽 FireTuner에서는 로딩 화면 버튼을 직접 누를 수 없습니다. 대신 Windows 11이 관리하는 문명 6 창 고유 번호(`HWND`)를 찾아 `'게임 시작'` 버튼 위치에 클릭 신호를 직접 보내는 방식으로 해결했습니다.
 - **유휴 감지(`GetLastInputInfo`) & 2단계 안전 클릭**: 노트북으로 다른 작업 중일 때 갑자기 문명 6 창이 튀어나와 마우스를 뺏지 않도록, Windows의 마지막 키보드·마우스 입력 시각(`GetLastInputInfo`)을 확인해 **5초 이상 자리를 비웠거나 문명 6 창을 보고 있을 때만** 실제 클릭을 수행하고 원래 커서 자리로 되돌려 놓는 안전장치입니다.
 - **구식화(Obsolete) & 유령 큐(Ghost Queue)**: 기술을 연구해 하위 유닛(예: 투석병 → 궁수)을 더 이상 못 뽑게 된 상태입니다. 구식 유닛을 생산 요청하면 게임이 에러도 안 내고 조용히 무시해 버리며, 가끔 생산 대기열에 빈 항목(`Hash == 0`)이 찌꺼기로 남기도 합니다.
@@ -154,8 +161,9 @@
 
 ## 3. 🧩 일상 비유로 한눈에 정리 (최종 요약)
 
-비유하자면 문명 6의 로딩 화면('게임 시작' 버튼)은 **현관문 바깥쪽(`FrontEnd`)에 달려 있어서 집 안(`InGame` Lua)에서는 손이 닿지 않는 구조**였습니다.  
-그래서 이번에 **집 안에서 "손님 도착!(맵 로딩 완료)" 신호가 울리는 순간, Windows 11 도우미가 문명 6 창의 '게임 시작' 버튼 위치를 정확히 눌러 열어 주도록** 만들었습니다. 다만 사용자님이 다른 작업 중일 때 방해하면 안 되니, **5초 이상 키보드·마우스를 안 만지고 자리를 비웠거나 문명 6 창을 보고 있을 때만** 깔끔하게 대신 눌러 주고 커서도 제자리로 돌려놓습니다.
+비유하자면 이번 T50 수정은 **투표소에서 투표(세계 의회)까지 마치고 나왔는데, 문 앞 게시판에 붙은 '개표 결과 확인서'(`NOTIFICATION_WORLD_CONGRESS_RESULTS`)를 보고 "아, 또 투표해야 하나?" 하고 투표함만 두드리다 못 나가던 실수를 고친 것**입니다.  
+이제는 개표 결과 알림을 보는 즉시 **확인 도장(`Dismiss` + `WORLD_CONGRESS_LOOKED_AT_RESULTS`)**을 찍고 나오며, 확장팩에 숨어 있는 이름 없는 숫자 코드(`BLOCKING_-138271579` 등)가 뜨더라도 그 번호에 해당하는 알림을 찾아 자동으로 닫아 줍니다.
+
 
 
 

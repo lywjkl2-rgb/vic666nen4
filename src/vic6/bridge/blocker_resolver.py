@@ -117,7 +117,10 @@ def resolve_single_blocker(
         other_id = blocker.message.strip() if blocker.message.strip().lstrip("-").isdigit() else "-1"
         return DismissPopupAction(popup_name=f"DIPLO_SESSION:{blocker.entity_id}:{other_id}")
 
-    # 0C. World Congress (Special Session Look or Active Voting Session)
+    # 0C. World Congress (Results notification, Special Session Look, or Active Voting Session)
+    if "WORLD_CONGRESS_RESULTS" in btype:
+        nid = blocker.entity_id if (blocker.source == "NOTIF" and blocker.entity_id > 0) else 0
+        return DismissPopupAction(popup_name=f"WORLD_CONGRESS_RESULTS:{nid}")
     if "WORLD_CONGRESS_LOOK" in btype:
         return DismissPopupAction(popup_name="WORLD_CONGRESS_LOOK")
     if "WORLD_CONGRESS" in btype:

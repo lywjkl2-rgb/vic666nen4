@@ -1621,6 +1621,104 @@ def test_t38_production_dedup_strict_filters_and_escalation() -> None:
     assert sb.items == ["UNIT_SETTLER", "UNIT_BUILDER", "UNIT_SCOUT"]
 
 
+def test_t50_world_congress_results_and_numeric_blocking_hash_dismiss() -> None:
+    """Reproduce T50 stall: NOTIFICATION_WORLD_CONGRESS_RESULTS (id=334) + BLOCKING_-138271579."""
+    import lupa.lua51 as lupa
+
+    from vic6.bridge.blocker_resolver import plan_blocker_resolutions
+    from vic6.bridge.live_bridge import BlockerProbeResult, TurnBlocker
+    from vic6.domain.actions import DismissPopupAction
+    from vic6.domain.state import EmpirePrivateState, GameState
+    from vic6.rules.civ_profiles import resolve_civ_profile
+
+    state = GameState(
+        turn=50,
+        game_speed="GAMESPEED_ONLINE",
+        map_width=20,
+        map_height=12,
+        empire=EmpirePrivateState(player_id=0),
+    )
+    profile = resolve_civ_profile("CIVILIZATION_NUBIA", "LEADER_AMANITORE")
+    probe = BlockerProbeResult(
+        can_end_turn=False,
+        turn_ready=False,
+        blockers=(
+            TurnBlocker(
+                source="NOTIF",
+                blocker_type="NOTIFICATION_WORLD_CONGRESS_RESULTS",
+                entity_id=334,
+                is_end_turn_blocking=True,
+                message="LOC_NOTIFICATION_WORLD_CONGRESS_RESULTS_MESSAGE",
+            ),
+            TurnBlocker(
+                source="STATE_BLOCKER",
+                blocker_type="BLOCKING_-138271579",
+                entity_id=0,
+                is_end_turn_blocking=True,
+                message="FirstEndTurnBlocking",
+            ),
+        ),
+    )
+    actions = plan_blocker_resolutions(probe, state, profile)
+    assert any(isinstance(a, DismissPopupAction) and a.popup_name == "WORLD_CONGRESS_RESULTS:334" for a in actions)
+    assert any(isinstance(a, DismissPopupAction) and a.popup_name == "BLOCKING_-138271579" for a in actions)
+
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    printed: list[str] = []
+    calls: list[tuple[str, str]] = []
+    lua.globals().print = lambda *args: printed.append("\t".join(str(a) for a in args))
+    lua.globals()._rec = lambda tag, val: calls.append((str(tag), str(val)))
+    lua.execute(
+        """
+        Game = {
+            GetLocalPlayer = function() return 0 end,
+            GetWorldCongress = function() return { IsInSession = function() return false end } end,
+        }
+        InterfaceModeTypes = { SELECTION = 0 }
+        PlayerOperations = { WORLD_CONGRESS_LOOKED_AT_RESULTS = 91 }
+        EndTurnBlockingTypes = { NO_ENDTURN_BLOCKING = 0 }
+        UI = {
+            RequestPlayerOperation = function(_, op, _) _rec("OP", op) end,
+            SetInterfaceMode = function(m) _rec("IFACE", m) end,
+        }
+        local n334 = {
+            GetID = function() return 334 end,
+            IsDismissed = function() return false end,
+            GetTypeName = function() return "NOTIFICATION_WORLD_CONGRESS_RESULTS" end,
+            GetEndTurnBlocking = function() return -138271579 end,
+        }
+        NotificationManager = {
+            GetList = function() return { 334 } end,
+            Find = function(_, nid) return nid == 334 and n334 or nil end,
+            FindEndTurnBlocking = function(bt, _) return bt == -138271579 and n334 or nil end,
+            Dismiss = function(_, nid) _rec("DISMISS", nid) end,
+        }
+        """
+    )
+
+    # 1. WORLD_CONGRESS_RESULTS:334 dismisses notification 334 & calls WORLD_CONGRESS_LOOKED_AT_RESULTS!
+    lua.execute(
+        "(function()\n"
+        + compile_action_lua(DismissPopupAction(popup_name="WORLD_CONGRESS_RESULTS:334"))
+        + "\nend)()"
+    )
+    assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
+    assert ("DISMISS", "334") in calls
+    assert ("OP", "91") in calls
+
+    # 2. Generic BLOCKING_-138271579 ALSO parses signed hash -138271579 and dismisses notification 334!
+    printed.clear()
+    calls.clear()
+    lua.execute(
+        "(function()\n"
+        + compile_action_lua(DismissPopupAction(popup_name="BLOCKING_-138271579"))
+        + "\nend)()"
+    )
+    assert parse_action_output("dismiss_popup", "\n".join(printed)).ok
+    assert ("DISMISS", "334") in calls
+
+
+
 
 
 
